@@ -21,13 +21,29 @@ anderen Seite herüber. Es braucht **Menschen als Hülle**. Der Lieferwagen brin
 
 ## Die Kreaturen
 
-| Kreatur | Verhalten | Umsetzung |
-|---|---|---|
-| **Die Hüllen** | Ehemalige Vermisste. Stehen regungslos in dunklen Räumen und **warten**, bis jemand nah genug ist. | Menschen-Modelle (KneeSoup), verdreht, mit Masken (`mask_mx_*`) |
-| **Der Lauscher** | Blind, jagt nur nach **Geräuschen**. Rennen und Schießen locken ihn an. | AI Perception (Hearing); belohnt Schalldämpfer und leisen Nahkampf |
-| **Der Hund** | Schnell, kommt in Rudeln, wenn Alarm ausgelöst wird. | Sound `dog_hybrid_mx_1` |
-| **Der Zeitverzerrer** | Lässt Licht flackern, Räume verändern sich hinter dem Rücken der Spieler. | Sounds `time_warper_mx_1`, `distorted_reality_mx_*` |
-| **Das Wesen** | Endgegner hinter dem Portal. Ab Kapitel 1 aus der Ferne hörbar. | Sounds `unknown_entity_*`, `monster_*` |
+Alle Kreaturen haben ein Skelett und Animationen (außer Spinne und Wespe, siehe unten).
+
+| Kreatur | Modell | Verhalten | Animationen |
+|---|---|---|---|
+| **Die Hüllen** | The Wrapper + Menschen (KneeSoup) | Häufigster Gegner. Ehemalige Vermisste. Stehen still im Dunkeln und **warten**. Wenn einer **schreit**, kommen die anderen. | Idle_Watchful, Walk_Nervous, Run_Frantic, Attack_Lunge, Scream, WallSlam_Recover |
+| **Der Schlepper** | The Dragger | Langsam, hört nie auf zu verfolgen. **Schleppt Opfer weg** (zum Lieferwagen / zum Portal). Kann nicht rennen, aber ist nicht aufzuhalten. | Idle ×3, Walk, Attack, Hit, Death |
+| **Der Hund** | The Tray Hound | Kommt in **Rudeln**. **Schnüffelt** nach Spielern, die sich verstecken. Auf dem Kopf trägt er Chirurgen-Werkzeug. | Idle, Idle_Sniff, Walk, Run, Run_Shred, Attack_Shred |
+| **Der Lauscher** | The Weaver | Blind, **hängt an der Decke** und **horcht**. Reagiert nur auf Geräusche. | Idle_Hang, Idle_Listen, Walk_Hang, Walk, Run, Attack |
+| **Der Verrenkte** | The Contortionist | Spinnenartiger Mensch. Lauert in **Zimmerecken und an Decken**. Klassischer Jumpscare-Gegner. | Idle, Walk, Run, Attack (Kiefer separat animierbar) |
+| **Der Schlund** | The Maw | **Wartet in einem Raum** mit offenem Maul in der Brust. Packt einen Spieler und **frisst** ihn, außer ein Mitspieler rettet ihn rechtzeitig. | Idle_Breathe, Idle_Hungry, Crawl, Run_Chomp, Attack_Swipe, Attack_Eat |
+| **Der Schachtwurm** | The Vent Crawler | Riesiger Tausendfüßler. Kommt aus **Lüftungsschächten** und Gullys. Bäumt sich auf, bevor er zuschlägt. | Idle_Coil, Idle_Ground, Idle_Rear, Run_Snake, Run_Rear, Attack |
+| **Der Wärter** | The Brute | **Mini-Boss**, 2,5 m groß, mit einem Betonblock am Arm. Bewacht im Bunker die Schlüsselkarte der Stufe 4. | Idle, Walk, Run, Attack_Slam, Attack_Swing |
+| **Die Puppe** | Creepy Doll | Bewegt sich **nur, wenn niemand hinschaut**. Steht plötzlich woanders. Reiner Psycho-Schreck. | Idle, Walk |
+| **Die Gemeinde** | The Congregation | **Endgegner.** Alle Vermissten, zu einem Körper verschmolzen. Einer davon ist der vermisste Freund. | Idle ×2, Walk, Run, Run_Spider, Attack_Pound, Attack_Leap |
+
+**Der Zeitverzerrer** ist kein eigenes Monster mehr, sondern ein **Ereignis**: Licht flackert, Flure sehen beim
+Zurückschauen anders aus (Sounds `time_warper_mx_1`, `distorted_reality_mx_*`).
+
+**Spinne (Huntsman Spider) und Wespe (Xeno Wasp)** haben **kein Skelett**. Vorerst nur als Deko
+(z. B. tote Insekten im Labor). Später in Blender riggen und als Schwarm einsetzen.
+
+### Kreatur-Sounds
+`unknown_entity_*`, `monster_*`, `dog_hybrid_mx_1` (Hund), `npc_talk_ufx_*` (Hüllen flüstern), Nahkampf-Treffer aus Rust & Blood.
 
 ---
 
@@ -36,31 +52,38 @@ anderen Seite herüber. Es braucht **Menschen als Hülle**. Der Lieferwagen brin
 ### 1. Die Garagen *(Industriegebiet, nachts)*
 - Den Lieferwagen finden. Im Handschuhfach liegt ein Zettel mit dem halben Code, die andere Hälfte steht
   als Graffiti an einer Garage.
-- Der Code öffnet die Lagerhalle. Dort steht die erste Hülle still im Dunkeln.
+- **Erster Schreck:** Am Ende der Straße sieht man kurz den **Schlepper**, der einen Körper hinter eine Garage zieht.
+- Der Code öffnet die Lagerhalle. Dort steht die erste **Hülle** still im Dunkeln.
+- **Gegner:** Hüllen, ein Rudel **Hunde** beim Rückweg
 - **Assets:** PSX Mega Pack II (Garagen, Lagerhallen, Container, Zäune), PSX Kidnapper's Van, Brutal Skyboxes
 
 ### 2. Das Wohnheim *(Flure, Wohnungen, Aufzug)*
 - Der Strom ist aus. Die Spieler müssen **Sicherungen** in mehreren Wohnungen finden und in den
   Sicherungskasten setzen. Im Koop teilt man sich auf, was gefährlicher ist.
 - Eine **Kassette** im Wohnzimmer verrät die Reihenfolge der Hebel. Danach fährt der Aufzug in den Keller.
+- Die **Puppe** sitzt im Flur und ist bei jedem Zurückschauen etwas näher.
+- In einer Wohnung **wartet der Schlund**, der **Verrenkte** hängt in einem Badezimmer an der Decke.
 - **Assets:** PSX Mega Pack (Flure, Möbel, Aufzug), PSX Tech (Sicherungskasten, Hebel)
 
 ### 3. Die Stollen *(Tunnel, Kanalisation)*
 - Fast ganz dunkel, Batterien für die Taschenlampe sind knapp.
 - Das **Strahlenmessgerät** zeigt, welcher Tunnel sicher ist.
-- Hier jagt der Lauscher: Schleichen statt Schießen.
+- Hier hängt der **Lauscher** an der Decke: Schleichen statt Schießen.
+- Der **Schachtwurm** bricht aus einem Gully.
 - **Assets:** PSX Mega Pack (Tunnel), Modular Retro FPS Kit, PSX Bunkers (Schächte, Gullys)
 
 ### 4. Anlage Tiefenruh *(Bunker)*
 - Schlüsselkarten der **Stufe 1 bis 4** öffnen Schritt für Schritt tiefere Bereiche.
 - **Disketten** enthalten Forschungsprotokolle, die man am Terminal liest.
 - Das **Funkgerät** gibt manchmal falsche Codes durch. Das Wesen lügt.
+- Der **Wärter** bewacht die Karte der Stufe 4 (Mini-Boss). **Schachtwürmer** kommen aus der Lüftung.
 - **Assets:** PSX Bunkers (Panzertür, Generatoren, Computer), PSX Tech (Terminals, Schalttafeln)
 
 ### 5. Der Riss *(Labor mit Portal und Testmaschine)*
 - Finale: Die Maschine muss an mehreren Schalttafeln **gleichzeitig** abgeschaltet werden, während
   Kreaturen aus dem Portal kommen. Allein mit Bots, im Koop verteilt man sich.
-- Der vermisste Freund steht vor dem Portal und trägt eine Maske …
+- Aus dem Portal kriecht **die Gemeinde**: alle Vermissten in einem Körper. Mittendrin das Gesicht
+  des vermissten Freundes …
 - **Assets:** `portal_mx_1`, `test_machine_mx_1`, PSX Tech
 
 ---
@@ -91,12 +114,14 @@ Schlüssel, Schlüsselkarten (Stufe 1–4), Disketten, Kassetten, Funkgerät, St
 
 ## Was noch fehlt
 
-1. **Kreatur-Modelle**: In den Paketen sind nur Menschen. Entweder Monster-Pakete besorgen oder die
-   Menschen-Modelle in Blender verzerren.
-2. **Arme/Hände für die Ego-Perspektive.**
-3. **Weitere Fernkampfwaffen** (z. B. Schrotflinte): Sounds sind vorhanden, Modelle nicht.
-4. **Animationen** für Figuren (z. B. über Mixamo).
-5. Alle Assets liegen als **FBX/GLB** vor und müssen in UE5 importiert werden.
+1. ~~Kreatur-Modelle~~ ✅ (The Facility + Wrapper + Creepy Doll)
+2. ~~Arme für die Ego-Perspektive~~ ✅ (PSX First Person Arms: Messer, Faustkampf, Greifen, Schubsen)
+3. **Pistolen-Animationen für die Arme**: Die Arme haben Messer-Animationen, aber keine für die Pistole.
+   Lösung: Pistole an die Hand hängen und Rückstoß/Nachladen in UE5 selbst animieren.
+4. **Weitere Fernkampfwaffen** (z. B. Schrotflinte): Sounds sind vorhanden, Modelle nicht.
+5. **Animationen für die Menschen-Modelle** (z. B. über Mixamo).
+6. **Spinne und Wespe** riggen (optional).
+7. Alle Assets liegen als **FBX/GLB** vor und müssen in UE5 importiert werden.
 
 ## Nächste Schritte
 
