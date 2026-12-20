@@ -1,0 +1,26 @@
+# Unreal Engine – generierte Ordner (werden automatisch neu erstellt)
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+.vs/
+.vscode/
+.idea/
+
+# Visual Studio / Rider
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# Rohe Asset-Pakete gehören in den Release „Game“, nicht ins Projekt
+*.zip
+*.rar
+*.7z
+
+# Sonstiges
+.DS_Store
+Thumbs.db
