@@ -1,5 +1,11 @@
 # Import-Liste für Kapitel 1 („Die Garagen“)
 
+> ⚠️ **Wichtig:** Die Dateien **nicht** im Windows-Explorer in den Ordner `KoopHorrorShooter\Content\` kopieren!
+> Unreal erkennt dort keine `.fbx`, `.glb`, `.png` oder `.ogg`. Die Dateien müssen **im Unreal-Editor**
+> importiert werden: Explorer-Fenster und Unreal nebeneinander, Datei aus dem Explorer auf das
+> **Content-Browser-Fenster in Unreal** ziehen. Erst dann entstehen `.uasset`-Dateien.
+> Richtig importiert erkennt man es daran, dass GitHub Desktop Dateien mit der Endung **`.uasset`** anzeigt.
+
 **So funktioniert es:**
 1. Alle ZIPs liegen entpackt in einem Ordner **außerhalb** des Repos, z. B. `C:\Projekte\Assets-Rohdaten\`.
 2. Unreal mit `KoopHorrorShooter\KoopHorrorShooter.uproject` öffnen.

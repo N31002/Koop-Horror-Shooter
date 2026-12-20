@@ -24,3 +24,22 @@ Build/
 # Sonstiges
 .DS_Store
 Thumbs.db
+
+# Rohdateien gehören NICHT in den Content-Ordner. Unreal braucht dort nur .uasset und .umap.
+# (Schützt davor, versehentlich entpackte Pakete hochzuladen.)
+KoopHorrorShooter/Content/**/*.fbx
+KoopHorrorShooter/Content/**/*.glb
+KoopHorrorShooter/Content/**/*.gltf
+KoopHorrorShooter/Content/**/*.obj
+KoopHorrorShooter/Content/**/*.mtl
+KoopHorrorShooter/Content/**/*.dae
+KoopHorrorShooter/Content/**/*.blend
+KoopHorrorShooter/Content/**/*.blend1
+KoopHorrorShooter/Content/**/*.png
+KoopHorrorShooter/Content/**/*.jpg
+KoopHorrorShooter/Content/**/*.tga
+KoopHorrorShooter/Content/**/*.wav
+KoopHorrorShooter/Content/**/*.ogg
+KoopHorrorShooter/Content/**/*.mp3
+KoopHorrorShooter/Content/**/*.pdf
+KoopHorrorShooter/Content/**/*.txt
