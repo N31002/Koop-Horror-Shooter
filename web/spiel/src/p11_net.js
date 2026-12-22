@@ -4,7 +4,7 @@
 const REAL_RANDOM = Math.random;
 function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 3, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 4, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -27,7 +27,7 @@ function mpApply(key, who, quiet) {
     return;
   }
   MP.applying = key; try {
-    if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker();
+    if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker(); else if (key === 'S') W.openSchott(); else if (key === 'V') W.openVault();
     else if (key[0] === 'M') {
       const n = +key[1]; for (const [i, t] of [[3, 'lift'], [4, 'escape'], [5, 'stairs'], [6, 'mtrain'], [7, 'cescape']]) if (n >= i) done.add(t);
       if (quiet) { const f = { 2: 'inBunker', 4: 'inOffice', 5: 'inMetro', 6: 'inCity' }[n]; if (f) flags[f] = true; }
@@ -203,7 +203,7 @@ async function mpConnect() {
 function mpPickSeed() {
   let h = null; try { h = JSON.parse(window.name); window.name = ''; } catch (e) {}
   if (h && h.tiefenruh) { MP.seed = num(h.seed, 0, 4294967295); MP.rejoin = h; return; }
-  const inv = invited(); let L = mpPeers().filter(q => num(q.p.seed, 0, 4294967295) > 0).sort((a, b) => num(a.p.t0, 0, 1e15) - num(b.p.t0, 0, 1e15)); if (inv && L.some(q => q.p.g === inv)) L = L.filter(q => q.p.g === inv); MP.seed = L.length ? num(L[0].p.seed, 0, 4294967295) : 1 + Math.floor(REAL_RANDOM() * 4294967000);
+  const inv = invited(); let L = mpPeers().filter(q => num(q.p.seed, 0, 4294967295) > 0).sort((a, b) => num(a.p.t0, 0, 1e15) - num(b.p.t0, 0, 1e15)); if (inv && L.some(q => q.p.g === inv)) L = L.filter(q => q.p.g === inv); MP.seed = window.__seed ? window.__seed : L.length ? num(L[0].p.seed, 0, 4294967295) : 1 + Math.floor(REAL_RANDOM() * 4294967000);
 }
 function worldHash() { let h = 7; const f = v => { h = Math.imul(h ^ Math.round(v * 10), 16777619) >>> 0; }; for (const i of interactables) { f(i.sphere.center.x); f(i.sphere.center.z); } for (const b of bodies) { f(b.p.x); f(b.p.z); } f(walls.length); f(+CODE); return h; }
 function mpReady() { MP.baseIt = addInteract.n; MP.hash = worldHash(); let s = {}; try { s = JSON.parse(localStorage.getItem('tiefenruh_mp') || '{}'); } catch (e) {} MP.name = cleanName(s.n) === 'Spieler' ? '' : cleanName(s.n); MP.c = num(s.c, 0, 3) | 0; $('mpname').value = MP.name; mpSend(); if (MP.rejoin) { const r = MP.rejoin; MP.name = r.n ? cleanName(r.n) : ''; $('mpname').value = MP.name; MP.c = num(r.c, 0, 3) | 0; openLobby(); if (r.g) joinGame(String(r.g).slice(0, 8), true); } else joinInvite(); }

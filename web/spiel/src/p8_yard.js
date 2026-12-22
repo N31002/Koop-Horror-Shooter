@@ -384,7 +384,7 @@ function yardHide() {
   const at = (zones, tag) => { const l = pool.filter(s => !used.has(s) && zones.includes(yardZone(s.p[0], s.p[2]))), t = l.filter(s => (s.tags || ['loot']).includes(tag)), s = t.find(s => !usedH.has(s.hall)) || t[0] || l.find(s => !(s.tags || []).includes('vorrat')) || l[0]; if (!s) { console.warn('kein Fundort', zones, tag); return get(false, tag); } used.add(s); usedH.add(s.hall); return s.p.slice(); };
   return { get, pool, at };
 }
-const SAFE = {}; let safePos = null, safeZone = '', safeBad = 0;
+const SAFE = {}; let safePos = null, safeZone = '', safeBad = 0, safeStill = 0, safeX = 0, safeZ2 = 0;
 function buildSafe() {
   for (const n in NAV) {
     const N = NAV[n], lab = new Int32Array(N.g.length), size = [0]; let id = 0; const st = [];
@@ -408,6 +408,8 @@ function buildSafe() {
 function updateSafe(dt) {
   const p = player.pos, N = navFor(p); if (!N) return; const n = Object.keys(NAV).find(k => NAV[k] === N), k = navIdx(N, p.x, p.z), S = SAFE[n]; if (!S) return;
   if (safeZone !== n) { safeZone = n; safePos = null; safeBad = 0; }
+  // eingeklemmt zwischen Möbeln: wer 2,5 s drückt und nicht vom Fleck kommt, landet an der letzten freien Stelle
+  if (safePos && k >= 0 && !S.keep[k] && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD) && Math.hypot(p.x - safeX, p.z - safeZ2) < 0.35) { safeStill += dt; if (safeStill > 2.5) { safeStill = 0; p.copy(safePos); player.vel.set(0, 0, 0); } } else { safeStill = 0; safeX = p.x; safeZ2 = p.z; }
   const low = p.y < groundY(p.x, p.z) - 1.2; if (n === 'metro' && !low && p.x > MX && p.x < MX + 30) return;
   if (k >= 0 && S.keep[k] && !low) { safePos = safePos ? safePos.copy(p) : p.clone(); safeBad = 0; return; }
   const inLift = lifts.some(L => Math.hypot(L.front.x - p.x, L.front.z - p.z) < 4) || (n === 'yard' || n === 'forest') && Math.abs(p.x) < 3 && p.z < -22 && p.z > -28;

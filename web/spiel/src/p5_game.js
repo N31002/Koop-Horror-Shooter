@@ -19,9 +19,15 @@ const MAPS = [
     { id: 'run', text: () => 'Hinten aus der Kirche raus und zum roten Licht!' },
   ] },
   { id: 'bunker', name: 'Bunker', sub: 'Anlage 7 · unter dem Wald', tasks: [
-    { id: 'levers', text: () => 'Lege die Notstromhebel um (' + leverCount() + '/3)', target: () => nearestOf(W.levers.filter(l => !l.done).map(l => l.m.o.position)) },
-    { id: 'card', text: () => 'Finde die Schlüsselkarte Stufe 2', target: () => W.cardObj.position },
-    { id: 'lift', text: () => 'Öffne den Tresor und nimm den Aufzug', target: () => flags.vaultOpen ? (flags.liftReady ? W.liftB.panel : W.liftB.call).position : W.cardReader.position },
+    { id: 'lager', text: () => 'Folge der gelben Linie' },
+    { id: 'werk', text: () => 'Durch den Schlafsaal in die Werkstatt' },
+    { id: 'levers', text: () => 'Schalte im Generatorraum den Strom ein', target: () => W.leverA.o.position },
+    { id: 'schott', text: () => 'Halte durch, bis das Schott offen ist' },
+    { id: 'card', text: () => 'Durch den Arrest · hol die Schlüsselkarte aus dem Funkraum', target: () => W.cardObj.position },
+    { id: 'hall', text: () => 'Weiter in die Tresorhalle' },
+    { id: 'vault', text: () => 'Öffne den Tresor mit der Karte', target: () => W.cardReader.position },
+    { id: 'vhold', text: () => 'Halte durch, bis der Tresor offen ist' },
+    { id: 'lift', text: () => 'Durch den Tresor und in den Aufzug!', target: () => W.liftB.panel.position },
   ] },
   { id: 'hotel', name: 'Hotel Tiefenruh', sub: 'Keller · Gästezimmer', tasks: [
     { id: 'key', text: () => 'Hol den Generalschlüssel an der Rezeption', target: () => W.masterKey.position },
@@ -43,7 +49,7 @@ function renderTasks() {
   const M = MAPS[mapIdx];
   let h = '<div class="mt">' + M.name + '</div>';
   // Industriegebiet: nur der nächste Schritt steht da, der Weg erklärt sich selbst
-  const T = M.id === 'yard' || M.id === 'forest' ? M.tasks.filter((t, i) => i === M.tasks.findIndex(q => !done.has(q.id))) : M.tasks;
+  const T = M.id === 'yard' || M.id === 'forest' || M.id === 'bunker' ? M.tasks.filter((t, i) => i === M.tasks.findIndex(q => !done.has(q.id))) : M.tasks;
   for (const t of T) h += '<div class="task' + (done.has(t.id) ? ' ok' : '') + '"><i></i><span>' + t.text() + '</span></div>';
   if ($('tasks').dataset.h !== h) { $('tasks').dataset.h = h; $('tasks').innerHTML = h; }
 }
@@ -53,7 +59,7 @@ function mapStart(i, spawn, yaw) {
   checkpoint = { pos: spawn.clone(), yaw, idx: i };
   showZone(M.name, M.sub);
   renderTasks(); if (MP.on && player.down) { mpUp(); player.hp = 50; } if (i > 1) mpSpread();
-  (!MP.on || MP.host) && SPAWN[M.id] && !flags['spawn_' + M.id] && (flags['spawn_' + M.id] = true, SPAWN[M.id]()); if (i > 1 && (!MP.on || MP.host) && !flags['z_' + M.id]) { flags['z_' + M.id] = true; const g0 = M.id; setTimeout(() => { zone = zoneAt(player.pos); if (zone === g0) strewnRandom({ bunker: 7, hotel: 4, office: 7, metro: 7, city: 14 }[g0] || 5); }, 1500); }
+  (!MP.on || MP.host) && SPAWN[M.id] && !flags['spawn_' + M.id] && (flags['spawn_' + M.id] = true, SPAWN[M.id]()); if (i > 2 && (!MP.on || MP.host) && !flags['z_' + M.id]) { flags['z_' + M.id] = true; const g0 = M.id; setTimeout(() => { zone = zoneAt(player.pos); if (zone === g0) strewnRandom({ bunker: 7, hotel: 4, office: 7, metro: 7, city: 14 }[g0] || 5); }, 1500); }
 }
 let zoneTimer = 0;
 function showZone(n, s) { $('zone').innerHTML = n + '<small>' + s + '</small>'; $('zone').style.opacity = 1; zoneTimer = 4; }
@@ -86,15 +92,12 @@ const SPAWN = {
     W.doll = new Doll(V(-26.5, -59.5, FDROP.h + 0.1), { wake: () => flags.axe });
   },
   bunker() {
-    const far = bShuffle(bunker.far.slice()), at = c => V(c.x, c.z, 0), way = n => { const w = []; for (let k = 0; k < n; k++) w.push(at(far[(Math.random() * far.length) | 0])); return w; };
-    const w1 = way(5); new Monster('contort', w1[0].clone(), { mode: 'patrol', way: w1 });
-    const w2 = way(4); new Monster('contort', w2[0].clone(), { mode: 'patrol', way: w2 });
-    const rooms = bShuffle(['lager', 'generator', 'schlaf', 'werkstatt', 'tresor'].map(k => bunker.rooms[k]));
-    new Monster('weaver', V(rooms[0].cx, rooms[0].cz, 0), { mode: 'hang', dir: Math.PI });
-    const dead = far.filter(c => c.dead >= 0), other = far.filter(c => c.axis);
-    const c1 = dead[0] || other[0], c2 = dead[1] || other[1], c3 = dead[2] || other[2];
-    new Monster('hound', at(c1), { mode: 'lurk', dir: 0, wakeR: 9 }); new Monster('hound', at(c2), { mode: 'lurk', dir: 2, wakeR: 8 });
-    new Monster('wrapper', at(c3), { mode: 'lurk', dir: 0.3, wakeR: 9, bigScare: true });
+    const at = (i, j, a = 0, b = 0) => { const [x, z] = bC(i, j), N = NAV.bunker, k = nearestFree(N, navIdx(N, x + a, z + b)); return k < 0 ? null : cellPos(N, k); }, chance = l => l.filter(() => Math.random() < 0.85).map(c => at(...c));
+    // Schlurfende: am Anfang wenige, in den Räumen Gruppen
+    strewn(chance([[3, 1], [1, 1], [0, 2, 1, 1], [1, 2], [0, 4], [0, 5, 2, 0], [1, 5], [0, 6, 0, 2], [2, 6], [3, 5], [4, 6, 1, 1], [3, 3], [5, 4], [6, 3], [7, 0], [8, 1], [9, 1], [7, 4], [8, 4, 2, 0], [9, 5], [6, 6], [6, 7], [8, 6], [9, 6], [9, 8], [5, 8, 2, 0], [4, 9], [6, 9], [3, 8], [5, 7]]), 10);
+    new Monster('hound', at(2, 4), { mode: 'lurk', dir: 0, wakeR: 8 }); new Monster('hound', at(5, 5), { mode: 'lurk', dir: 2, wakeR: 7 });
+    W.wrapperBunker = new Monster('wrapper', at(1, 5, 1.5, 0), { mode: 'lurk', dir: 0.3, wakeR: 7, bigScare: true });
+    new Monster('weaver', at(7, 5), { mode: 'hang', dir: Math.PI }); const w = [at(6, 6), at(6, 7), at(7, 7), at(8, 7), at(7, 7)]; new Monster('contort', w[2].clone(), { mode: 'patrol', way: w });
   },
   hotel() {
     const free = hotel.cells.filter(c => !c.fuse && c.type !== 'lift' && c.type !== 'exit' && c.type !== 'reception' && (c.i + c.j) > 2);
@@ -188,25 +191,28 @@ function setupGame() {
   addInteract(W.powerBox.o, () => flags.bunkerDoor ? 'Strom liegt an' : 'Kein Strom – der Notstromkasten ist in der Kirche', () => { if (!flags.bunkerDoor) { message('Kein Strom. Der Schalter ist in der Kirche.'); play('button_2', 0.6); } }, { range: 2.4, radius: 0.5 });
 
   // ---------- Bunker
-  W.levers = [W.leverA, W.leverB, W.leverC].map(m => ({ m, done: false }));
-  for (const L of W.levers) addInteract(L.m.o, () => L.done ? 'Hebel umgelegt' : 'Notstromhebel umlegen', () => {
-    if (L.done) return; L.done = true; play('lever_1', 1); play('blunt_hit_metal', 0.6); renderTasks(); noise(player.pos, 14);
-    L.m.o.rotation.z += 0.3;
-    if (leverCount() === 3) powerBunker(); else { flickerT = 0.5; message('Hebel ' + leverCount() + ' von 3.'); }
+  W.levers = [{ m: W.leverA, done: false }]; const LV = W.levers[0];
+  addInteract(LV.m.o, () => LV.done ? 'Strom ist an' : 'Haupthebel umlegen', () => {
+    if (LV.done) return; LV.done = true; play('lever_1', 1); play('blunt_hit_metal', 0.6); noise(player.pos, 40); LV.m.o.rotation.z += 0.3; powerBunker();
   }, { range: 2.4, radius: 0.5 });
-  W.cardObj = pickup('keycard_1_authorization_level_2', bunker.cardPos, 'Schlüsselkarte nehmen', () => { inv.card = true; complete('card', 'Schlüsselkarte „Stufe 2“. Für den Tresor.'); }, { s: 2.2, r: 20, color: 0x9ad0ff });
+  W.openSchott = () => { if (flags.schott) return; flags.schott = true; bunkerRun.hold = 0; complete('schott', '<b>Das Schott ist offen! Weiter, der gelben Linie nach!</b>'); play('heavy_door_lock-unlock_1', 1); playAt(new THREE.Vector3(bunker.gate.x, 1.5, bunker.gate.z), 'heavy_door_open-close_1', 1.2, 14); bunker.gate.target = 1; W.gateLampB.color.set(0x2aff5a); W.gateLampB.flick = 0; };
+  W.openVault = () => {
+    if (flags.vaultOpen) return; flags.vaultOpen = true; bunkerRun.hold = 0; complete('vhold', '<b>Der Tresor ist offen! Rein da, zum Aufzug!</b>'); play('heavy_door_lock-unlock_1', 1); bunker.vault.target = 1; W.cardLamp.color.set(0x2aff5a);
+    flags.liftB = true; setTimeout(() => { flags.liftReady = true; W.liftB.lamp.on = 1; liftOpen(W.liftB); }, 2500);
+  };
+  W.cardObj = pickup('keycard_1_authorization_level_2', bunker.cardPos, 'Schlüsselkarte nehmen', () => { inv.card = true; complete('card', 'Schlüsselkarte „Stufe 2“. Damit geht der Tresor auf.'); flickerT = 1.6; play('monster_approaching_distant_1', 0.8); }, { s: 2.2, r: 20, color: 0x9ad0ff });
   { const [gx, gy, gz] = bunker.gunPos, L = bunker.loot;
     pickup(buildGun('ak'), [gx, gy + 0.018, gz], takeLabel('rifle'), () => { giveWeapon('rifle'); player.rmag = 30; player.rres += 30; message('Eine alte AK-47. 30 Schuss im Magazin – laut, aber stark. <b>[1]</b> auswählen.'); }, { r: 0, rx: Math.PI / 2, color: 0xffd9a0 });
     pickup('ammo_box_mp_1', bunker.gunAmmo, 'Gewehrpatronen nehmen', () => { player.rres += 60; message('+60 Gewehrpatronen'); }, { color: 0xffb070 });
-    const give = [['ammo_box_mp_1', 'Munition nehmen', () => giveAmmo()], ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); }],
-      ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }]];
-    L.forEach((p, k) => pickup(give[k % 3][0], p, give[k % 3][1], give[k % 3][2])); }
-  addInteract(W.cardReader, () => flags.vaultOpen ? 'Tresor offen' : 'Kartenleser', () => {
-    if (flags.vaultOpen) return;
+    const give = { ammo: ['ammo_box_mp_1', 'Munition nehmen', () => giveAmmo()], band: ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); }],
+      bat: ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }] };
+    for (const [k, p] of L) pickup(give[k][0], p, give[k][1], give[k][2]); }
+  addInteract(W.cardReader, () => flags.vaultOpen ? 'Tresor offen' : flags.vaultRun ? 'Tresor öffnet sich …' : 'Tresor mit der Karte öffnen', () => {
+    if (flags.vaultRun) return;
     if (!flags.bunkerPower) { message('Der Leser ist dunkel. Kein Strom.'); play('button_2', 0.6); return; }
     if (!inv.card) { message('Zugang verweigert. Ich brauche eine Karte der Stufe 2.'); play('button_2', 0.8); return; }
-    flags.vaultOpen = true; play('button_1', 0.8); play('heavy_door_lock-unlock_1', 1); bunker.vaultTarget = 1; W.cardLamp.color.set(0x2aff5a);
-    message('Die Tresortür gleitet auf. Dahinter: ein Aufzug.');
+    flags.vaultRun = true; complete('hall'); complete('vault', 'Der Tresor fährt hoch. <b>60 Sekunden – haltet durch!</b>'); play('button_1', 0.8); play('heavy_door_lock-unlock_1', 1); W.cardLamp.color.set(0xffc02a); W.cardLamp.flick = 0.6; noise(player.pos, 60);
+    bunkerRun.stage = 2; bunkerRun.wave = 0; bunkerRun.hold = 60; bunkerRun.sn = 0;
   }, { range: 2.4, radius: 0.5 });
   addInteract(W.liftB.call, () => flags.liftB ? 'Aufzug kommt …' : 'Aufzug rufen', () => {
     if (flags.liftB) return;
@@ -248,7 +254,8 @@ function setupGame() {
   setupNewMaps();
 }
 function powerBunker() {
-  flags.bunkerPower = true; complete('levers', 'Der Notstrom ist da. Die Anlage erwacht.');
+  flags.bunkerPower = true; complete('lager'); complete('werk'); complete('levers', 'Der Strom ist da – aber das Schott braucht Zeit. <b>Halte durch!</b>');
+  bunkerRun.stage = 1; bunkerRun.wave = 0; bunkerRun.hold = 45; bunkerRun.sn = 1;
   play('heavy_door_lock-unlock_1', 0.8); flickerT = 2;
   let k = 0;
   for (const L of lamps) {
@@ -256,11 +263,6 @@ function powerBunker() {
     if (L.group === 'bunker' && L !== W.liftB.lamp) { const l = L; l.on = 0; setTimeout(() => { l.on = 1; playAt(l.p, 'button_1', 0.3, 3, 0.5); }, 200 + 90 * k++); }
   }
   W.cardLamp.color.set(0xffc02a);
-  // Der Schlepper erscheint im Tunnel
-  setTimeout(() => {
-    const far = bunker.far.filter(c => { const d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z); return d > 16 && d < 40; }), way = []; if (!far.length) far.push(...bunker.far); for (let k = 0; k < 4; k++) { const c = pick(far); way.push(V(c.x, c.z, 0)); }
-    const d = new Monster('dragger', way[0].clone(), { mode: 'patrol', way }); play3D(d.group, 'monster_approaching_distant_1', 1.2, 8); message('Da unten bewegt sich etwas Großes.');
-  }, 4000);
 }
 let finale = null;
 function startFinale() {
@@ -368,7 +370,7 @@ function respawn(fall, reset = !MP.on) {
     if (m.kind === 'brute') { m.pos.copy(m.home); m.startChase(); continue; }
     m.pos.copy(m.home); m.path = null; m.setState(m.mode === 'hang' ? 'hang' : m.mode === 'patrol' ? 'patrol' : 'idle'); m.cool = 1.5;
   }
-  if (finale && reset) finale.t = Math.max(finale.t, 30); if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (flags.siren && !flags.bunkerDoor && reset) { forestRun.hold = Math.max(forestRun.hold, 45); forestRun.wave = Math.min(forestRun.wave, 1); } if (reset) { horde.q = 0; horde.next = Math.max(horde.next, 35); } if (player.down) mpUp(); mpSpread();
+  if (finale && reset) finale.t = Math.max(finale.t, 30); if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (flags.siren && !flags.bunkerDoor && reset) { forestRun.hold = Math.max(forestRun.hold, 45); forestRun.wave = Math.min(forestRun.wave, 1); } if (bunkerRun.hold > 0 && reset) { bunkerRun.hold = Math.max(bunkerRun.hold, 35); bunkerRun.wave = Math.min(bunkerRun.wave, 1); } if (reset) { horde.q = 0; horde.next = Math.max(horde.next, 35); } if (player.down) mpUp(); mpSpread();
   if (!fall) { setState('play'); lock(); }
 }
 
@@ -560,11 +562,7 @@ function updateWorld(dt, t) {
     bunker.outerBox.off = bunker.outerOpen > 0.6;
     if (bunker.outerOpen > 0.6 && zone === 'forest' && player.pos.z < bunker.outerPos.z + 0.6 && Math.abs(player.pos.x) < 1.6) enterBunker();
   }
-  if (bunker.vaultDoor) {
-    bunker.vaultOpen += (bunker.vaultTarget - bunker.vaultOpen) * Math.min(1, dt * 0.9);
-    bunker.vaultDoor.position.x = bunker.vaultDoorX + bunker.vaultOpen * 2.3;
-    bunker.vaultBox.off = bunker.vaultOpen > 0.6;
-  }
+  updateBunkerGates(dt);
   // Hoteltüren
   for (const d of hotel.doors) {
     const sp = d.fast ? 7 : 2.5;
@@ -577,8 +575,8 @@ function updateWorld(dt, t) {
     finale.t -= dt;
     if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! REIN DA und Knopf drücken!</b>', 5); }
     $('timer').textContent = flags.exitOpen ? '' : 'Aufzug: ' + Math.ceil(Math.max(0, finale.t)) + ' s';
-  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
-  updateYardRun(dt); updateForestRun(dt); updateHorde(dt); cleanCorpses();
+  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : bunkerRun.hold > 0 ? (bunkerRun.stage === 1 ? 'Schott' : 'Tresor') + ' offen in ' + Math.ceil(bunkerRun.hold) + ' s' : flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
+  updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHorde(dt); cleanCorpses();
   // Kartenwechsel Hof → Wald
   if (mapIdx === 0 && flags.gateOpen && player.pos.z < -33 && mpOnce('M1')) mapStart(1, new THREE.Vector3(0, 0, -30), 0);
   // Atmosphäre
@@ -663,7 +661,7 @@ function frame() {
   await new Promise(r => setTimeout(r, 30)); seedRandom(MP.seed);
   CODE = String(1 + Math.floor(Math.random() * 9)) + String(Math.floor(Math.random() * 1000)).padStart(3, '0');
   buildSky(); ground(); { const s0 = new Set(scene.children); buildYard(); const s1 = new Set(scene.children); buildForest(); buildBunkerEntrance(); const light = o => o.isLight || o === camera; W.yardRoots = scene.children.filter(o => s1.has(o) && !s0.has(o) && !light(o)); W.forestRoots = scene.children.filter(o => !s1.has(o) && !light(o)); } buildBunker(); buildHotel(); buildOfficeMaze(); buildMetro(); buildCity(); buildDust();
-  for (const b of [W.gateBox, bunker.outerBox, bunker.vaultBox, office.stairBox]) if (b) b.dyn = true;
+  for (const b of [W.gateBox, bunker.outerBox, office.stairBox]) if (b) b.dyn = true;
   buildCollider(); snapMounts(); buildCollider();
   setupArms();
   setupGame();
@@ -676,7 +674,7 @@ function frame() {
   buildNav('office', OX - 1, OZ - 1, OX + ON * OC + 1, OZ + ON * OC + 1, 0.5);
   buildNav('metro', MX + 9.5, -1, MX + 19.5, 92, 0.5);
   buildNav('city', CXo - 1, CZo - 1, CXo + CG * CT + 1, CZo + CG * CT + 1, 1);
-  buildSafe(); initPhysics();
+  buildSafe(); bunkerNav(bunker.gate, false); bunkerNav(bunker.vault, false); initPhysics();
   player.pos.copy(yard.start); player.yaw = 0.35; player.pitch = -0.05;
   camera.position.set(player.pos.x, EYE, player.pos.z); camera.rotation.set(player.pitch, player.yaw, 0);
   updateWorld(0.016, 0);
@@ -689,7 +687,7 @@ function frame() {
 window.__t = {
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },
-  yardRun, forestRun, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
+  yardRun, forestRun, bunkerRun, bC, BWAY, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
   CODE: () => CODE, light: v => player.light = v, god: v => player.god = v, focus: () => focus && (typeof focus.label === 'function' ? focus.label() : focus.label), use: () => focus && focus.fn(), ia: () => interactables,
   pos: () => [player.pos.x.toFixed(2), player.pos.y.toFixed(2), player.pos.z.toFixed(2)].join(','), zone: () => zone, NAV, findPath, scene, THREE, lamps,
   useIt: it => { focus = it; useFocus(); }, netHitT: m => m.damage(1.5, true, new THREE.Vector3(0, 0.1, 1), 3), director,
