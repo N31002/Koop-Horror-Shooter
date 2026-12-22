@@ -149,7 +149,7 @@ const WEAPONS = {
   knife: { name: 'MESSER', dmg: 1.4, cool: 0.45, range: 2.2, key: 1, slot: 'main', nom: 'Messer' },
   axe: { name: 'AXT', dmg: 3.5, cool: 1.0, range: 2.6, key: 1, slot: 'main', nom: 'Axt' },
   pistol: { name: 'GLOCK', dmg: 1.6, cool: 0.3, key: 2, slot: 'side', nom: 'Glock' },
-  rifle: { name: 'AK-47', dmg: 3.2, cool: 0.42, key: 1, slot: 'main', nom: 'AK-47' },
+  rifle: { name: 'AK-47', dmg: 3.2, cool: 0.3, key: 1, slot: 'main', nom: 'AK-47' },
 };
 // Platz 1: Sturmgewehr ODER Nahkampfwaffe, Platz 2: Pistole, Fäuste gehen immer
 const ORDER = ['rifle', 'crowbar', 'knife', 'axe', 'pistol', 'fists'];
@@ -157,7 +157,7 @@ const inSlot = s => ORDER.find(w => player.owned[w] && WEAPONS[w].slot === s);
 // Beschriftung beim Aufheben: zeigt, was dafür abgelegt wird
 const takeLabel = w => () => { const o = inSlot(WEAPONS[w].slot); return WEAPONS[w].nom + ' nehmen' + (o && o !== w ? ' (' + WEAPONS[o].nom + ' ablegen)' : ''); };
 // Munition je Schusswaffe
-const AMMO = { pistol: { m: 'mag', r: 'reserve', max: 8 }, rifle: { m: 'rmag', r: 'rres', max: 10 } };
+const AMMO = { pistol: { m: 'mag', r: 'reserve', max: 15 }, rifle: { m: 'rmag', r: 'rres', max: 30 } };
 const isGun = w => !!AMMO[w];
 function selectWeapon(w, force) {
   if (!player.owned[w]) return;
@@ -192,15 +192,16 @@ function attack() {
     shotRay.origin.copy(camera.position); shotRay.direction.copy(camDir);
     const wall = collider.boundsTree.raycastFirst(shotRay, THREE.DoubleSide);
     const wallD = wall ? wall.distance : 1e9;
-    let best = null, bd = 1e9;
+    let best = null, bd = 1e9, head = false;
     for (const c of monsters) {
       if (!c.alive() || c.ghost) continue;
+      if (c.rayHit) { const h = c.rayHit(shotRay); if (h && h.d < bd && h.d < wallD) { bd = h.d; best = c; head = h.head; } continue; }
       const s = new THREE.Sphere(c.hitCenter(new THREE.Vector3()), c.cfg.hitR);
       const p = shotRay.intersectSphere(s, new THREE.Vector3());
       if (p) { const d = p.distanceTo(camera.position); if (d < bd && d < wallD) { bd = d; best = c; } }
     }
     kickView(rif ? 0.85 : 0.6, rnd(-0.3, 0.3)); shootBodies(shotRay, Math.min(wallD, bd < 1e9 ? bd + 1.5 : 60), rif ? 26 : 17);
-    if (best) best.damage(WEAPONS[w].dmg * (bd < 4 ? 1.3 : 1), true, camDir.clone().setY(Math.max(0.12, camDir.y)), rif ? 4.5 : 3.2);
+    if (best) best.damage(best.cfg.z ? (head ? 5 : 1) : WEAPONS[w].dmg * (bd < 4 ? 1.3 : 1), true, camDir.clone().setY(Math.max(0.12, camDir.y)), rif ? 4.5 : 3.2);
   } else {
     const Wp = WEAPONS[player.weapon];
     player.cool = Wp.cool; player.side ^= 1; mpEv('a', WLIST.indexOf(player.weapon));

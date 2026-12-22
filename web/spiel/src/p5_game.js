@@ -11,9 +11,12 @@ const MAPS = [
     { id: 'gate', text: () => flags.gateOpen ? 'Lauf durch das Nordtor' : 'Halte durch, bis das Tor offen ist' },
   ] },
   { id: 'forest', name: 'Wald', sub: 'Der Pfad zur Anlage 7', tasks: [
-    { id: 'hut', text: () => 'Finde die Försterhütte', target: () => W.hut.position },
-    { id: 'batt', text: () => 'Sammle Autobatterien (' + inv.batteries + '/3)', target: () => nearestOf(W.batteries.filter(o => !o.userData.gone).map(o => o.position)) },
-    { id: 'bdoor', text: () => 'Bring den Strom zur Bunkertür', target: () => W.powerBox.o.position },
+    { id: 'house', text: () => 'Folge den Laternen zum Forsthaus' },
+    { id: 'store', text: () => 'Über die Mauer zur Straße und durch den Laden' },
+    { id: 'mine', text: () => 'Hinter dem Laden durch den alten Stollen' },
+    { id: 'siren', text: () => 'Leg in der Kirche den Notstrom der Anlage 7 um' },
+    { id: 'bdoor', text: () => 'Halte durch, bis die Bunkertür offen ist' },
+    { id: 'run', text: () => 'Hinten aus der Kirche raus und zum roten Licht!' },
   ] },
   { id: 'bunker', name: 'Bunker', sub: 'Anlage 7 · unter dem Wald', tasks: [
     { id: 'levers', text: () => 'Lege die Notstromhebel um (' + leverCount() + '/3)', target: () => nearestOf(W.levers.filter(l => !l.done).map(l => l.m.o.position)) },
@@ -40,7 +43,7 @@ function renderTasks() {
   const M = MAPS[mapIdx];
   let h = '<div class="mt">' + M.name + '</div>';
   // Industriegebiet: nur der nächste Schritt steht da, der Weg erklärt sich selbst
-  const T = M.id === 'yard' ? M.tasks.filter((t, i) => i === M.tasks.findIndex(q => !done.has(q.id))) : M.tasks;
+  const T = M.id === 'yard' || M.id === 'forest' ? M.tasks.filter((t, i) => i === M.tasks.findIndex(q => !done.has(q.id))) : M.tasks;
   for (const t of T) h += '<div class="task' + (done.has(t.id) ? ' ok' : '') + '"><i></i><span>' + t.text() + '</span></div>';
   if ($('tasks').dataset.h !== h) { $('tasks').dataset.h = h; $('tasks').innerHTML = h; }
 }
@@ -50,7 +53,7 @@ function mapStart(i, spawn, yaw) {
   checkpoint = { pos: spawn.clone(), yaw, idx: i };
   showZone(M.name, M.sub);
   renderTasks(); if (MP.on && player.down) { mpUp(); player.hp = 50; } if (i > 1) mpSpread();
-  (!MP.on || MP.host) && SPAWN[M.id] && !flags['spawn_' + M.id] && (flags['spawn_' + M.id] = true, SPAWN[M.id]());
+  (!MP.on || MP.host) && SPAWN[M.id] && !flags['spawn_' + M.id] && (flags['spawn_' + M.id] = true, SPAWN[M.id]()); if (i > 1 && (!MP.on || MP.host) && !flags['z_' + M.id]) { flags['z_' + M.id] = true; const g0 = M.id; setTimeout(() => { zone = zoneAt(player.pos); if (zone === g0) strewnRandom({ bunker: 7, hotel: 4, office: 7, metro: 7, city: 14 }[g0] || 5); }, 1500); }
 }
 let zoneTimer = 0;
 function showZone(n, s) { $('zone').innerHTML = n + '<small>' + s + '</small>'; $('zone').style.opacity = 1; zoneTimer = 4; }
@@ -69,16 +72,18 @@ const SPAWN = {
     // Weg nach Osten: Hülle im Lager oder im Depot, ein Hund auf der Umgehung und der Oststraße
     W.wrapperYard = new Monster('wrapper', G ? at(28, 16) : at(17, 9), { mode: 'lurk', dir: -Math.PI / 2, wakeR: 7, bigScare: true });
     const e = [at(31, 14), at(32, 21), at(27, 21), at(31, 18)]; new Monster('hound', e[0].clone(), { mode: 'patrol', way: e });
+    // Schlurfende Zombies ab der Verladung
+    strewn([[6, 22], [8, 16], [13, 16], [17, 14], [19, 18], [16, 20], [29, 18], [31, 16], [26, 13], [23, 9], [13, 4], [20, 5]].map(([c, r]) => at(c, r)), 16);
     // Pumpenhaus: Weberin an der Decke
     new Monster('weaver', at(27, 10), { mode: 'hang', dir: 0 });
   },
   forest() {
-    new Monster('hound', V(-12, -70), { mode: 'patrol', way: [V(-12, -70), V(-20, -96), V(-6, -112), V(8, -92), V(4, -66)] });
-    new Monster('hound', V(22, -100), { mode: 'patrol', way: [V(22, -100), V(34, -120), V(14, -132), V(6, -110)] });
-    new Monster('hound', V(20, -50), { mode: 'patrol', way: [V(20, -50), V(36, -66), V(20, -78), V(10, -60)] });
-    W.wrapperWreck = new Monster('wrapper', V(-35.5, -131), { mode: 'lurk', dir: 0.6, wakeR: 7, bigScare: true });
-    W.doll = new Doll(V(-29, -83.5), { wake: () => flags.axe });
-    new Monster('contort', V(-40, -145), { mode: 'patrol', way: [V(-40, -145), V(-20, -150), V(-8, -138), V(-30, -120)] });
+    const at = (x, z) => { const N = NAV.forest, k = nearestFree(N, navIdx(N, x, z)); return k < 0 ? null : cellPos(N, k); };
+    // Schlurfende am Weg, mehr werden es an den Häusern
+    strewn([[-10, -45], [-24, -50], [-29, -53], [-24, -61], [-22, -67], [-30, -72], [-8, -82], [4, -79], [12, -84], [27, -82], [22, -91], [33, -94], [19, -96], [28, -104], [20, -106], [-15, -107], [-31, -113], [-41, -115], [-47, -124], [-50, -130], [-33, -126], [-38, -134], [28, -46], [46, -110]].filter(() => Math.random() < 0.85).map(([x, z]) => at(x, z)));
+    new Monster('hound', V(47, -114), { mode: 'lurk', wakeR: 9 }); W.wrapperWreck = new Monster('wrapper', V(-47.5, -128), { mode: 'lurk', dir: 0.6, wakeR: 8, bigScare: true });
+    new Monster('weaver', V(-16, -108), { mode: 'hang', dir: Math.PI / 2 });
+    W.doll = new Doll(V(-26.5, -59.5, FDROP.h + 0.1), { wake: () => flags.axe });
   },
   bunker() {
     const far = bShuffle(bunker.far.slice()), at = c => V(c.x, c.z, 0), way = n => { const w = []; for (let k = 0; k < n; k++) w.push(at(far[(Math.random() * far.length) | 0])); return w; };
@@ -139,8 +144,8 @@ function setupGame() {
   W.codeNote = pickup('note_1', hide.at([1, 2], 'note'), 'Zettel lesen', () => {
     showNote('Sicherheitsdienst – Nachtschicht<br>Die Hauptstraße ist dicht. Wer raus will, muss <b>über die Dächer</b> in den großen Hof und dann im Bogen nach Norden.<br>Das Tor hat keinen Strom. Der Generator steht daneben, Benzin und Batterie sind in den Hallen am Nordhof.<br>Aber: Der Motor ist <u>laut</u>, und das Tor braucht fast eine Minute.<br>Haltet zusammen. – Kowalski');
   }, { s: 1.5 }).position;
-  pickup(buildGun('glock'), (p => [p[0], p[1] + 0.03, p[2]])(hide.at([1, 2], 'gun')), takeLabel('pistol'), () => { giveWeapon('pistol'); player.mag = 6; player.reserve += 6; message('Eine Glock. Noch 6 Schuss im Magazin. <b>[R]</b> nachladen.'); }, { r: 30, rx: Math.PI / 2 });
-  const LOOT = { a: ['ammo_box_mp_1', 'Munition nehmen', () => { player.reserve += 8; message('+8 Schuss'); }], v: ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt. <b>[H]</b> heilt dich.'); }], l: ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }] };
+  pickup(buildGun('glock'), (p => [p[0], p[1] + 0.03, p[2]])(hide.at([1, 2], 'gun')), takeLabel('pistol'), () => { giveWeapon('pistol'); player.mag = 15; player.reserve += 30; message('Eine Glock mit 45 Schuss. <b>Kopfschuss tötet sofort.</b> <b>[R]</b> nachladen.'); }, { r: 30, rx: Math.PI / 2 });
+  const LOOT = { a: ['ammo_box_mp_1', 'Munition nehmen', () => giveAmmo()], v: ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt. <b>[H]</b> heilt dich.'); }], l: ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }] };
   // Beute am Weg: Umwege lohnen sich, vor dem letzten Abschnitt liegt immer Nachschub
   for (const [k, z, tag] of [['v', [1, 2], 'loot'], ['a', [3], 'loot'], ['l', [3], 'loot'], ['a', [4], 'loot'], ['v', [4], 'loot'], [pick(['a', 'v']), [5], 'loot'], [pick(['a', 'l']), [6, 7], 'loot'], ['a', [8], 'vorrat'], ['v', [8], 'vorrat'], ['l', [8], 'vorrat'], ['a', [9], 'loot']]) pickup(LOOT[k][0], hide.at(z, tag), LOOT[k][1], LOOT[k][2]);
   { const walls0 = bShuffle(yard.plain.slice()), put = (e, y, txt, o) => sprayDecal(txt, yard.at(e, 0, 0.02, y), e.rot, o), near = (c, r) => { const [x, z] = ypos(c, r); return walls0.filter(e => !e.used).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; };
@@ -166,31 +171,21 @@ function setupGame() {
     message('Die Torsteuerung ist tot. Kein Strom.'); play('button_2', 0.6);
   }, { range: 2.4, radius: 0.5 });
 
-  // ---------- Wald
-  const hx = -26, hz = -86;
-  pickup('axe_mx_1', [hx + 2.5, H(hx + 2.6, hz + 1.8) + 0.98, hz + 1.6], takeLabel('axe'), () => {
-    giveWeapon('axe'); flags.axe = true; complete('hut', 'Eine schwere Axt. Und ein Zettel daneben…');
-    setTimeout(() => { if (W.hutDoor) { flags.hutDoorOpen = true; playAt(W.hut.position.clone().setY(1.2), 'heavy_door_open-close_1', 1.2, 4, 0.6); } play('sfx_someone_is_watching_you_mx_1', 0.7); }, 2500);
-  }, { r: 10, s: 1 });
-  pickup('note_1', [hx + 2.0, H(hx + 2.6, hz + 1.8) + 0.98, hz + 2.1], 'Zettel lesen', () => {
-    showNote('Die Tür zur Anlage geht nur mit Strom auf.<br>Ich habe die drei Batterien aus dem Wagen versteckt:<br>– am <b>Hochstand</b> im Nordosten<br>– an der <b>Feuerstelle</b> im Osten<br>– beim <b>Wrack</b> im Westen<br>Bleib auf dem Weg. Die Hunde riechen Angst.');
-  }, { s: 1.5 });
-  pickup('bandage_mp_1', [hx + 1.8, H(hx + 1.8, hz - 2.2) + 0.02, hz - 2.2], 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); });
-  W.batteries = [];
-  const batt = (p) => { const o = pickup('car_battery_1', p, 'Autobatterie nehmen', () => { inv.batteries++; renderTasks(); message('Autobatterie (' + inv.batteries + '/3)'); if (inv.batteries >= 3) complete('batt', 'Alle drei Batterien. Jetzt zum Bunker am Ende des Weges.'); if (inv.batteries === 2) setTimeout(() => phantom('runner') || phantom('watcher'), 2500); }, { s: 1 }); W.batteries.push(o); };
-  batt([29 - 0.4, H(28.6, -111.8) + 0.37, -112 + 0.2]);
-  batt([29 + 1.6, H(30.6, -61.2) + 0.02, -61.2]);
-  batt([-33 + 2.8, H(-30.2, -129.6) + 0.02, -129.6]);
-  pickup('knife_mp_1', [29 - 1.3, H(27.7, -59) + 0.03, -59], takeLabel('knife'), () => { giveWeapon('knife'); message('Ein Jagdmesser. Schnell, aber kurz.'); }, { s: 1.2 });
-  pickup('ammo_box_mp_1', [29 + 0.8, H(29.8, -112.6) + 0.02, -112.6], 'Munition nehmen', () => { player.reserve += 8; message('+8 Schuss'); });
-  addInteract(W.powerBox.o, () => flags.bunkerDoor ? 'Strom liegt an' : 'Batterien einsetzen (' + inv.batteries + '/3)', () => {
-    if (flags.bunkerDoor) return;
-    if (inv.batteries < 3) { message('Ich brauche drei Batterien. Ich habe ' + inv.batteries + '.'); play('button_2', 0.6); return; }
-    flags.bunkerDoor = true; complete('bdoor', 'Klonk. Irgendwo tief unten springt etwas an.');
-    play('lever_1', 0.9); W.bunkerLamp.on = 1;
-    setTimeout(() => { play('heavy_door_lock-unlock_1', 1); bunker.outerTarget = 1; }, 1200);
-    setTimeout(() => phantom('watcher'), 3500);
-  }, { range: 2.4, radius: 0.5 });
+  // ---------- Wald: Beute liegt am Weg, die Umwege lohnen sich
+  { const y = FDROP.h + 0.09, put = (k, x, z, yy) => pickup(LOOT[k][0], [x, yy ?? H(x, z) + 0.02, z], LOOT[k][1], LOOT[k][2]);
+    pickup('axe_mx_1', [-22.4, y + 0.03, -61.4], takeLabel('axe'), () => { giveWeapon('axe'); flags.axe = true; message('Eine schwere Axt. Ein Hieb reicht für einen Infizierten.'); setTimeout(() => play('sfx_someone_is_watching_you_mx_1', 0.7), 2500); }, { r: 10, s: 1 });
+    pickup('note_1', [-21, y, -59.4], 'Zettel lesen', () => showNote('Wenn das jemand findet:<br>Sie kommen in Rudeln. <b>Schießt auf den Kopf.</b><br>Der Weg zur Anlage 7: über die Gartenmauer auf die Straße, <b>durch den Laden</b>, dahinter <b>durch den Stollen</b> zur Kirche.<br>In der Kirche hängt der Notstromkasten. Er öffnet die Bunkertür – aber die Sirene weckt den ganzen Wald.<br>Folgt den Laternen. Ich habe sie für euch angezündet.'), { s: 1.5 });
+    put('v', -26.6, -64.8, y); put('a', -21.2, -67.6, y); put('a', 29.6, -51.2); put('v', 27.2, -50.8); put('a', -48.6, -60.2); put('l', -45.4, -63.8);
+    pickup('knife_mp_1', [-45, H(-45, -60.4) + 0.03, -60.4], takeLabel('knife'), () => { giveWeapon('knife'); message('Ein Jagdmesser. Schnell, aber kurz.'); }, { s: 1.2 });
+    put('a', 22.4, -93.2, 0.1); put('a', 32.4, -92.4, 0.1); put('v', 16, -94.6, 0.1); put('a', 48.6, -113.4); put('v', 47.6, -117.4); put('a', -20.6, -107.2, 0.04);
+    // vor dem großen Angriff liegt genug für alle bereit
+    put('a', -39.6, -139, 0.1); put('a', -38.8, -138.6, 0.1); put('v', -33.4, -138.8, 0.1); put('v', -34, -138.2, 0.1); put('a', -31.6, -142.4, 0.1); put('a', 22.4, -129); put('v', 21, -132.6); }
+  W.openBunker = () => { if (flags.bunkerDoor) return; flags.bunkerDoor = true; forestRun.hold = 0; complete('bdoor', '<b>Die Bunkertür ist offen! Raus hier, zum roten Licht!</b>'); play('heavy_door_lock-unlock_1', 1); W.bunkerLamp.on = 1; bunker.outerTarget = 1; };
+  addInteract(W.churchBox.o, () => flags.siren ? 'Notstrom läuft' : 'Notstrom der Anlage 7 einschalten', () => {
+    if (flags.siren) return; flags.siren = true; forestRun.hold = 60; forestRun.wave = 0; complete('house'); complete('store'); complete('mine'); complete('siren', 'Die Sirene heult durch den Wald. <b>Haltet durch!</b>');
+    play('lever_1', 1); W.churchBoxLamp.color.set(0x2aff5a); noise(player.pos, 60);
+  }, { range: 2.6, radius: 0.5 });
+  addInteract(W.powerBox.o, () => flags.bunkerDoor ? 'Strom liegt an' : 'Kein Strom – der Notstromkasten ist in der Kirche', () => { if (!flags.bunkerDoor) { message('Kein Strom. Der Schalter ist in der Kirche.'); play('button_2', 0.6); } }, { range: 2.4, radius: 0.5 });
 
   // ---------- Bunker
   W.levers = [W.leverA, W.leverB, W.leverC].map(m => ({ m, done: false }));
@@ -201,9 +196,9 @@ function setupGame() {
   }, { range: 2.4, radius: 0.5 });
   W.cardObj = pickup('keycard_1_authorization_level_2', bunker.cardPos, 'Schlüsselkarte nehmen', () => { inv.card = true; complete('card', 'Schlüsselkarte „Stufe 2“. Für den Tresor.'); }, { s: 2.2, r: 20, color: 0x9ad0ff });
   { const [gx, gy, gz] = bunker.gunPos, L = bunker.loot;
-    pickup(buildGun('ak'), [gx, gy + 0.018, gz], takeLabel('rifle'), () => { giveWeapon('rifle'); player.rmag = 10; player.rres += 10; message('Eine alte AK-47. 10 Schuss im Magazin – laut, aber stark. <b>[1]</b> auswählen.'); }, { r: 0, rx: Math.PI / 2, color: 0xffd9a0 });
-    pickup('ammo_box_mp_1', bunker.gunAmmo, 'Gewehrpatronen nehmen', () => { player.rres += 10; message('+10 Gewehrpatronen'); }, { color: 0xffb070 });
-    const give = [['ammo_box_mp_1', 'Munition nehmen', () => { player.reserve += 10; message('+10 Schuss'); }], ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); }],
+    pickup(buildGun('ak'), [gx, gy + 0.018, gz], takeLabel('rifle'), () => { giveWeapon('rifle'); player.rmag = 30; player.rres += 30; message('Eine alte AK-47. 30 Schuss im Magazin – laut, aber stark. <b>[1]</b> auswählen.'); }, { r: 0, rx: Math.PI / 2, color: 0xffd9a0 });
+    pickup('ammo_box_mp_1', bunker.gunAmmo, 'Gewehrpatronen nehmen', () => { player.rres += 60; message('+60 Gewehrpatronen'); }, { color: 0xffb070 });
+    const give = [['ammo_box_mp_1', 'Munition nehmen', () => giveAmmo()], ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); }],
       ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }]];
     L.forEach((p, k) => pickup(give[k % 3][0], p, give[k % 3][1], give[k % 3][2])); }
   addInteract(W.cardReader, () => flags.vaultOpen ? 'Tresor offen' : 'Kartenleser', () => {
@@ -233,7 +228,7 @@ function setupGame() {
     const o = pickup('battery_mp_1', [c.cx + rnd(-0.8, 0.8), 0.03, c.cz + rnd(-0.8, 0.8)], 'Sicherung nehmen', () => { inv.fuses++; renderTasks(); message('Sicherung (' + inv.fuses + '/3)'); if (inv.fuses >= 3) complete('fuses', 'Drei Sicherungen. Jetzt zum Aufzug in der hintersten Ecke.'); else setTimeout(() => phantom('door') || phantom('lightsout'), 2000); }, { s: 1.6, color: 0x9ad0ff });
     W.fuses.push(o);
   }
-  for (let k = 0; k < 4; k++) { const c = pick(hotel.cells.filter(c => !c.fuse && c.type !== 'lift')); pickup(k % 2 ? 'ammo_box_mp_1' : 'bandage_mp_1', [c.cx + rnd(-1.2, 1.2), 0.02, c.cz + rnd(-1.2, 1.2)], k % 2 ? 'Munition nehmen' : 'Verband nehmen', () => { if (k % 2) { player.reserve += 8; message('+8 Schuss'); } else { inv.bandages++; message('Verband eingesteckt.'); } }); }
+  for (let k = 0; k < 4; k++) { const c = pick(hotel.cells.filter(c => !c.fuse && c.type !== 'lift')); pickup(k % 2 ? 'ammo_box_mp_1' : 'bandage_mp_1', [c.cx + rnd(-1.2, 1.2), 0.02, c.cz + rnd(-1.2, 1.2)], k % 2 ? 'Munition nehmen' : 'Verband nehmen', () => { if (k % 2) giveAmmo(); else { inv.bandages++; message('Verband eingesteckt.'); } }); }
   for (const [di, d] of hotel.doors.entries()) {
     d.locked = hotel.locked.has(d.k);
     if (d.locked) d.open = d.target = 0;
@@ -305,8 +300,8 @@ function updateYardRun(dt) {
   }
   if (!flags.gen || flags.gateOpen) return;
   // Durchhalten: drei Angriffe mit wenigen, gefährlichen Kreaturen
-  yardRun.hold -= dt; const more = mates().length ? 1 : 0, W3 = [[50, ['hound', 'hound']], [32, more ? ['contort', 'hound'] : ['contort']], [15, more ? ['hound', 'hound'] : ['hound']]];
-  if (host && yardRun.wave < 3 && yardRun.hold < W3[yardRun.wave][0]) { const n = yardRun.wave++; if (monsters.filter(m => m.alive() && !m.ghost && yardZone(m.pos.x, m.pos.z) >= 8 && m.pos.x < 200 && m.pos.z > -26).length < 4) for (const k of W3[n][1]) yardSpawn(k, YSPAWN); play(n === 1 ? 'monster_approaching_distant_1' : 'dog_hybrid_1', 0.9); message(['Da kommt etwas!', 'Etwas Großes … von der Seite!', 'Gleich ist das Tor offen!'][n], 3); }
+  yardRun.hold -= dt; const W3 = [[50, ['hound'], 9], [32, ['contort'], 9], [15, ['hound'], 8]];
+  if (host && yardRun.wave < 3 && yardRun.hold < W3[yardRun.wave][0]) { const n = yardRun.wave++; if (monsters.filter(m => m.alive() && !m.ghost && yardZone(m.pos.x, m.pos.z) >= 8 && m.pos.x < 200 && m.pos.z > -26).length < 4) for (const k of W3[n][1]) yardSpawn(k, YSPAWN); callHorde(W3[n][2], ['Sie kommen!', 'Noch eine Welle … und etwas Großes!', 'Gleich ist das Tor offen!'][n]); }
   yardRun.nz = (yardRun.nz || 0) - dt; if (host && yardRun.nz <= 0) { yardRun.nz = 7; noise(W.generator.position, 40); }     // der Motor lockt an, was in der Nähe ist
   if (yardRun.hold <= 0 && mpOnce('K')) W.openGate();
 }
@@ -366,13 +361,14 @@ function respawn(fall, reset = !MP.on) {
   if (!checkpoint) return location.reload();
   if (scare) { scareScene.remove(scare.model); scare = null; }
   document.body.classList.remove('scaring'); canvas.style.transform = ''; $('static').style.opacity = 0; post.uniforms.uWarp.value = 0;
-  player.hp = 100; player.battery = Math.max(player.battery, 60); player.reserve = Math.max(player.reserve, player.owned.pistol ? 8 : 0); player.rres = Math.max(player.rres, player.owned.rifle ? 10 : 0);
+  player.hp = 100; player.battery = Math.max(player.battery, 60); player.reserve = Math.max(player.reserve, player.owned.pistol ? 30 : 0); player.rres = Math.max(player.rres, player.owned.rifle ? 30 : 0);
   player.pos.copy(checkpoint.pos); player.yaw = checkpoint.yaw; player.pitch = 0; player.vel.set(0, 0, 0); player.shake = 0;
   if (reset && (!MP.on || MP.host)) for (const m of monsters) if (m.alive() && !m.ghost && m.zone === zoneAt(checkpoint.pos)) {
+    if (m.cfg.z) { if (m.horde || m.state === 'chase') m.remove(); else { m.pos.copy(m.home); m.setState('idle'); } continue; }
     if (m.kind === 'brute') { m.pos.copy(m.home); m.startChase(); continue; }
     m.pos.copy(m.home); m.path = null; m.setState(m.mode === 'hang' ? 'hang' : m.mode === 'patrol' ? 'patrol' : 'idle'); m.cool = 1.5;
   }
-  if (finale && reset) finale.t = Math.max(finale.t, 30); if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (player.down) mpUp(); mpSpread();
+  if (finale && reset) finale.t = Math.max(finale.t, 30); if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (flags.siren && !flags.bunkerDoor && reset) { forestRun.hold = Math.max(forestRun.hold, 45); forestRun.wave = Math.min(forestRun.wave, 1); } if (reset) { horde.q = 0; horde.next = Math.max(horde.next, 35); } if (player.down) mpUp(); mpSpread();
   if (!fall) { setState('play'); lock(); }
 }
 
@@ -569,7 +565,6 @@ function updateWorld(dt, t) {
     bunker.vaultDoor.position.x = bunker.vaultDoorX + bunker.vaultOpen * 2.3;
     bunker.vaultBox.off = bunker.vaultOpen > 0.6;
   }
-  if (W.hutDoor && flags.hutDoorOpen) W.hutDoor.rotation.y += ((W.hutDoorRot + 1.6) - W.hutDoor.rotation.y) * Math.min(1, dt * 0.7);
   // Hoteltüren
   for (const d of hotel.doors) {
     const sp = d.fast ? 7 : 2.5;
@@ -582,8 +577,8 @@ function updateWorld(dt, t) {
     finale.t -= dt;
     if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! REIN DA und Knopf drücken!</b>', 5); }
     $('timer').textContent = flags.exitOpen ? '' : 'Aufzug: ' + Math.ceil(Math.max(0, finale.t)) + ' s';
-  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : '';
-  updateYardRun(dt);
+  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
+  updateYardRun(dt); updateForestRun(dt); updateHorde(dt); cleanCorpses();
   // Kartenwechsel Hof → Wald
   if (mapIdx === 0 && flags.gateOpen && player.pos.z < -33 && mpOnce('M1')) mapStart(1, new THREE.Vector3(0, 0, -30), 0);
   // Atmosphäre
@@ -615,6 +610,7 @@ function updateMonsters(dt) {
     if (m.ghost) continue;
     const near = m.zone === zone || (m.pos.x < 200 && player.pos.x < 200 && Math.abs(m.pos.z - player.pos.z) < 45);
     m.group.visible = near && !m.off;
+    if (m.cfg.z && m.state !== 'gone') { const dx = m.pos.x - camera.position.x, dz = m.pos.z - camera.position.z, d = Math.hypot(dx, dz); if (d > 80 || d > 7 && dx * camDir.x + dz * camDir.z < -d * 0.1) m.group.visible = false; const sh = d < 16; if (m.sh !== sh) { m.sh = sh; m.model.traverse(o => { if (o.isMesh) o.castShadow = sh; }); } }
     if (!MP.on) { if (!near) continue; m.blind = false; m.update(dt); }
     else if (MP.host) {
       const t = mpTarget(m); m.blind = !t; if (!t && !near) continue;
@@ -623,7 +619,7 @@ function updateMonsters(dt) {
     if (near && !m.off && (m.state === 'chase' || m.state === 'attack' || m.state === 'scream') && (!MP.on || m.pos.distanceTo(player.pos) < 30)) n++;
     if (m.state === 'dead' && !m.counted) { m.counted = true; flags.kills = (flags.kills || 0) + 1; }
   }
-  if (n && !chaseCount) { play(pick(['sfx_stinger_mx_2', 'sfx_stinger_mx_4']), 0.55); }
+  if (n && !chaseCount && performance.now() - (flags.stT || 0) > 20000) { flags.stT = performance.now(); play(pick(['sfx_stinger_mx_2', 'sfx_stinger_mx_4']), 0.55); }
   chaseCount = n;
   updateGhosts(dt);
   updateBlood(dt);
@@ -674,7 +670,7 @@ function frame() {
   Math.random = REAL_RANDOM; $('loadtxt').textContent = 'Wege werden berechnet …';
   await new Promise(r => setTimeout(r, 30));
   buildNav('yard', -68, -27, 68, 96.5, 0.5);
-  buildNav('forest', -62, -166, 62, -24, 1);
+  buildNav('forest', -62, -166, 62, -24, 0.5);
   buildNav('bunker', BX - 34, -73, BX + 34, 4, 0.5);
   buildNav('hotel', HX - 1, HZ - 1, HX + HN * CS + 1, HZ + HN * CS + 1, 0.5);
   buildNav('office', OX - 1, OZ - 1, OX + ON * OC + 1, OZ + ON * OC + 1, 0.5);
@@ -693,7 +689,7 @@ function frame() {
 window.__t = {
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },
-  yardRun, yardZone, yardH, ypos, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
+  yardRun, forestRun, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
   CODE: () => CODE, light: v => player.light = v, god: v => player.god = v, focus: () => focus && (typeof focus.label === 'function' ? focus.label() : focus.label), use: () => focus && focus.fn(), ia: () => interactables,
   pos: () => [player.pos.x.toFixed(2), player.pos.y.toFixed(2), player.pos.z.toFixed(2)].join(','), zone: () => zone, NAV, findPath, scene, THREE, lamps,
   useIt: it => { focus = it; useFocus(); }, netHitT: m => m.damage(1.5, true, new THREE.Vector3(0, 0.1, 1), 3), director,

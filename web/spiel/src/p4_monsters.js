@@ -3,20 +3,21 @@
 const NAV = {};
 function buildNav(name, x0, z0, x1, z1, cs) {
   const nx = Math.ceil((x1 - x0) / cs), nz = Math.ceil((z1 - z0) / cs);
-  const g = new Uint8Array(nx * nz), h = name === 'yard' ? new Float32Array(nx * nz) : null;
+  const g = new Uint8Array(nx * nz), h = name === 'yard' || name === 'forest' ? new Float32Array(nx * nz) : null, wood = name === 'forest';
   const box = new THREE.Box3(), I = new THREE.Matrix4(), r = 0.3;
   const near = circles.filter(c => c[0] > x0 - 2 && c[0] < x1 + 2 && c[1] > z0 - 2 && c[1] < z1 + 2);
   const wl = walls.filter(b => !b.dyn && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, y = groundY(x, z); if (h) h[j * nx + i] = y;
     box.min.set(x - r, y + 0.45, z - r); box.max.set(x + r, y + 1.7, z + r);
-    let free = !collider.boundsTree.intersectsBox(box, I);
+    let free = !(wood && (z < -28 ? fd(x, z) > -r : Math.abs(x) > 4)) && !collider.boundsTree.intersectsBox(box, I);
     if (free) for (const c of near) if ((c[0] - x) ** 2 + (c[1] - z) ** 2 < (c[2] + r) ** 2) { free = false; break; }
     if (free) for (const b of wl) if (x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r) { free = false; break; }
     g[j * nx + i] = free ? 1 : 0;
   }
   // Absprungkanten: der Streifen unten an der Mauer gilt als frei, damit Kreaturen hinterherspringen können (hoch geht nicht)
-  if (h) for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
+  if (wood) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, k = j * nx + i; if (x > -27.6 && x < -19.6 && z < -74.4 && z > -77.4) { g[k] = 1; h[k] = z > -76.6 ? FDROP.h : 0; } }
+  if (h && !wood) for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
   // winzige eingeschlossene Flecken zwischen Möbeln zählen nicht, sonst finden Kreaturen keinen Weg zu jemandem, der daneben steht
   if (h) { const seen = new Uint8Array(g.length); for (let s = 0; s < g.length; s++) { if (!g[s] || seen[s]) continue; const l = [s]; seen[s] = 1; for (let q = 0; q < l.length; q++) { const k = l[q], i = k % nx; for (const [n, ok] of [[k + 1, i < nx - 1], [k - 1, i > 0], [k + nx, 1], [k - nx, 1]]) if (ok && g[n] && !seen[n]) { seen[n] = 1; l.push(n); } } if (l.length < 40) for (const k of l) g[k] = 0; } }
   NAV[name] = { x0, z0, x1, z1, nx, nz, cs, g, h, f: new Float32Array(nx * nz), gs: new Float32Array(nx * nz), from: new Int32Array(nx * nz), mark: new Uint32Array(nx * nz), gen: 1 };
@@ -113,8 +114,8 @@ class Monster {
     const g = gltfs[kind];
     this.model = SkeletonUtils.clone(g.scene);
     this.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
-    const box = new THREE.Box3().setFromObject(this.model);
-    this.model.scale.setScalar(this.cfg.h / (box.max.y - box.min.y));
+    if (!g.sc) { const box = new THREE.Box3().setFromObject(this.model); g.sc = 1 / (box.max.y - box.min.y); }
+    this.model.scale.setScalar(this.cfg.h * g.sc);
     this.group = new THREE.Group(); this.group.add(this.model); scene.add(this.group);
     this.mixer = new THREE.AnimationMixer(this.model); this.actions = {};
     for (const c of g.animations) this.actions[c.name] = this.mixer.clipAction(c);

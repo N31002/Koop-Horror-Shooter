@@ -16,6 +16,7 @@ const pick = arr => arr[(Math.random() * arr.length) | 0];
 
 // ---------------------------------------------------------------- Dateien
 const MODELS = [
+  'z_man', 'z_woman', 'z_cop', 'z_nurse', 'z_mech', 'z_haz', 'h_cottage', 'h_store', 'h_church', 'mine_tunnel', 'mine_barrel', 'mine_barrel2', 'mine_crate', 'mine_crate2', 'mine_generator', 'mine_tnt', 'mine_wagon', 'mine_fence',
   'car_01', 'car_02', 'car_03', 'car_04', 'car_05', 'metro_station', 'ub_busstop', 'ub_busstop_graffiti', 'ub_construction_cone', 'ub_duct', 'ub_dumpster_diagonal_closed', 'ub_dumpster_full_lid_open_red', 'ub_dumpster_lid_closed_blue', 'ub_flat_lshape', 'ub_flat_lshape_brick', 'ub_flat_lshape_large_alt', 'ub_flat_square_brick', 'ub_flat_square_brick_alt', 'ub_flat_square_concrete', 'ub_flat_square_concrete_alt', 'ub_hangar1', 'ub_jersey_barrier', 'ub_jersey_barrier_broken_center_dirty', 'ub_metaltrashcan_beaten', 'ub_metaltrashcan_beaten_overflowing', 'ub_pipe_rusted', 'ub_plackard_broken', 'ub_plackard_closed', 'ub_road_3_corner', 'ub_road_3_junction', 'ub_road_3_straight', 'ub_road_3_tjunction', 'ub_street_light', 'ub_traffic_cone_round', 'ub_traffic_light', 'ub_trash_can_overflowing', 'ub_type_3_barrier_3_planks', 'ub_valve_red_with_handle',
   'gun_ak47', 'gun_glock', 'of_armchair_green', 'of_book_case', 'of_coffee_machine', 'of_computer_keyboard', 'of_computer_monitor', 'of_conference_chair_grey', 'of_couch_blue', 'of_desk1_alt_weathered', 'of_desk1_weathered', 'of_desk2_alt_weathered', 'of_desk2_weathered', 'of_desk_phone_with_cable', 'of_desktop_brick', 'of_divider_wood_low', 'of_file_cabinet_large', 'of_file_cabinet_large_open', 'of_file_cabinet_largest', 'of_file_cabinet_small', 'of_file_cabinet_small_open', 'of_mug', 'of_office_chair_black', 'of_office_chair_grey', 'of_office_chair_grey_alt', 'of_paper_single_sheet', 'of_paper_stack', 'of_square_desklamp', 'of_wall_clock', 'of_water_cooler_bottle_attached', 'of_whiteboard',
   // Industriegebiet
@@ -192,6 +193,8 @@ loader.manager.setURLModifier(u => imgURL[u] || u);
 // Modelle liegen gebündelt in models/pack_NN.json ({name: glTF}), Liste in models/packs.json
 async function loadPack(file) {
   const pack = JSON.parse(await fetchText('models/' + file, file));
+  // neuere Pakete bringen ihre Texturen gleich mit (#tex: Pfad → base64)
+  for (const u in pack['#tex'] || {}) imgCache.set(u, Promise.resolve(URL.createObjectURL(new Blob([Uint8Array.from(atob(pack['#tex'][u]), c => c.charCodeAt(0))], { type: u.endsWith('.jpg') ? 'image/jpeg' : 'image/png' }))));
   for (const n in pack) if (MODELS.includes(n)) { try { await buildModel(n, pack[n]); } catch (e) { console.warn(n, e); } }
 }
 async function buildModel(n, j) {
@@ -213,6 +216,7 @@ async function buildModel(n, j) {
 }
 const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 const loadTex = (url, key) => within(new Promise(res => texLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; texs[key] = t; res(); }, undefined, () => res())), 40000);
+let ZANIM = null;
 async function loadAll() {
   const jobs = [];
   // nicht alles gleichzeitig anfragen
@@ -223,10 +227,11 @@ async function loadAll() {
     e => { progress[n] = [e.loaded, e.total || e.loaded]; showProgress(); }, () => res())), 60000));
   jobs.push(fetchText('models/arms_anim.json', 'armanim').then(t => { ARMANIM = JSON.parse(t); }).catch(e => console.warn('Armanimationen fehlen', e)));
   jobs.push(fetchText('models/char_anim.json', 'charanim').then(t => { CHANIM = JSON.parse(t); }).catch(e => console.warn('Figurenanimationen fehlen', e)));
+  jobs.push(fetchText('models/zom_anim.json', 'zomanim').then(t => { ZANIM = JSON.parse(t); }));
   for (const n of TEXS) jobs.push(loadTex('tex/' + n + '.png', n));
   jobs.push(loadTex('sky_yard.jpg', 'sky_yard'), loadTex('sky_forest.jpg', 'sky_forest'), loadTex('blood.png', 'blood'));
   const watch = setInterval(() => { if (performance.now() - lastProg > 15000) $('loadtxt').textContent = 'Verbindung langsam – es wird weiter versucht …'; }, 3000);
-  await Promise.all(jobs); clearInterval(watch);
+  await Promise.all(jobs); clearInterval(watch); zombieClips(ZANIM);
   $('bar').firstElementChild.style.width = '100%';
   { const failed = MODELS.filter(n => !gltfs[n]); if (failed.length > 12) throw new Error(failed.length + ' Modelle fehlen'); if (failed.length) console.warn('fehlend', failed); }
 }

@@ -2,17 +2,6 @@
 // ================================================================ WELT
 // Industriegebiet: Hof (z -26..35) + Containerlager im Süden (z 35..82)
 // Wald: z -26..-168 · Bunker: x ≈ 300 · Hotel: x ≈ 600
-const pathX = z => (4 * Math.sin(z * 0.045) + 2.2 * Math.sin(z * 0.11 + 1)) * ss(-40, -62, z);
-function H(x, z) {
-  const f = ss(-27, -46, z); if (f <= 0) return 0;
-  let n = 0.9 * Math.sin(x * 0.13 + z * 0.07) + 0.6 * Math.sin(x * 0.31 - z * 0.19) + 0.3 * Math.sin(x * 0.7 + z * 0.53) + 0.35;
-  const d = Math.abs(x - pathX(z));
-  n *= 0.2 + 0.8 * ss(1.6, 7, d);
-  n *= 1 - ss(-128, -138, z) * (1 - ss(6, 14, Math.abs(x)));     // flach vor dem Bunker
-  for (const c of CLEARINGS) { const dd = Math.hypot(x - c[0], z - c[1]); n *= ss(c[2] * 0.6, c[2] * 1.3, dd) * 0.85 + 0.15; }
-  return n * f;
-}
-const CLEARINGS = [[-26, -86, 7], [29, -60, 6], [29, -112, 6], [-33, -128, 7]];     // Hütte, Feuerstelle, Hochstand, Wrack
 const groundY = (x, z) => (x > 200 ? 0 : z > -24.5 ? yardH(x, z) : H(x, z));
 // Bodenhöhe für das Sicherheitsnetz (Innenkarten liegen auf y = 0)
 const floorAt = (x, z) => groundY(x, z);
@@ -20,19 +9,7 @@ const floorAt = (x, z) => groundY(x, z);
 function ground() {
   const yard = new THREE.Mesh(new THREE.PlaneGeometry(172, 132).rotateX(-Math.PI / 2), texMat('asphalt_hr_1', 72, 55, 0xc8bda8));
   yard.position.set(0, 0, 39); yard.receiveShadow = true; scene.add(yard); yard.updateMatrixWorld(); statics.push(yard);
-  const W = 160, D = 141, geo = new THREE.PlaneGeometry(W, D, 128, 120).rotateX(-Math.PI / 2);
-  geo.translate(0, 0, -27 - D / 2);
-  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, H(x, z));
-    const d = Math.abs(x - pathX(z)), p = 1 - ss(1.2, 2.8, d);
-    const k = z < -30 ? 1 : 0;
-    const v = 0.62 + 0.25 * p * k + 0.06 * Math.sin(x * 1.7 + z * 2.3);
-    col[i * 3] = v * 1.05; col[i * 3 + 1] = v * 0.92; col[i * 3 + 2] = v * 0.78;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const m = texMat('dirt_3', 64, 60, 0xffffff).clone(); m.vertexColors = true;
-  const f = new THREE.Mesh(geo, m); f.receiveShadow = true; scene.add(f); f.updateMatrixWorld(); statics.push(f);
+  forestGround();
 }
 
 const W = {};     // benannte Weltobjekte
@@ -44,92 +21,6 @@ const fenceRun = (x1, z1, x2, z2, kind = 'concrete', collide = true) => {
   }
 };
 const ring = (n, cx, cz, r, names, opt = {}) => { for (let i = 0; i < n; i++) { const a = R(0, 6.28), d = R(0, r); deco(RP(names), [cx + Math.cos(a) * d, groundY(cx, cz), cz + Math.sin(a) * d], R(0, 360), opt); } };
-
-// ---------------------------------------------------------------- Wald
-function buildForest() {
-  const trees = { pine_tree_n_1: [], pine_tree_n_2: [], pine_tree_n_1_1: [], pine_tree_n_2_2: [], pine_tree_n_3: [], pine_tree_n_3_2: [], tree_5: [], tree_6: [], tree_7: [], tree_8: [] };
-  const leafy = ['tree_5', 'tree_6', 'tree_7', 'tree_8'];
-  const occ = [];
-  const free = (x, z, r) => { for (const o of occ) if ((o[0] - x) ** 2 + (o[1] - z) ** 2 < (o[2] + r) ** 2) return false; return true; };
-  const inYard = (x, z) => z > -27.5;
-  const nearBuilding = (x, z) => (z > -150 && z < -139 && Math.abs(x) < 6)
-    || CLEARINGS.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]);
-  const pathClear = (x, z, r) => z < -23 && Math.abs(x - pathX(z)) < 2.6 + r;
-  let tries = 0;
-  while (tries++ < 9000) {
-    const x = R(-78, 78), z = R(-160, -27.5);
-    if (inYard(x, z) || nearBuilding(x, z)) continue;
-    if (z > -23.5 && Math.abs(x) < 39) continue;
-    if (pathClear(x, z, 1.2)) continue;
-    if (z > -42 && z < -22 && Math.abs(x) < 10) continue;
-    const r = 1.6 + R(0, 1.2);
-    if (!free(x, z, r)) continue;
-    occ.push([x, z, r]);
-    const n = (z < -60 && R() < 0.2) ? RP(leafy) : R() < 0.06 ? RP(['pine_tree_n_3', 'pine_tree_n_3_2']) : RP(['pine_tree_n_1', 'pine_tree_n_2', 'pine_tree_n_1_1', 'pine_tree_n_2_2']);
-    const s = R(0.85, 1.35);
-    trees[n].push([x, H(x, z) - 0.15, z, R(0, 6.3), s]);
-    circles.push([x, z, 0.32 * s]);
-    if (occ.length > 430) break;
-  }
-  for (const n in trees) scatter(n, trees[n]);
-
-  const under = { fern_1: [], fern_2: [], fern_3: [], grass_3: [], grass_4: [], grass_1: [], wheat_1: [], tree_1: [], tree_9: [], mushroom_n_1: [], mushroom_n_3: [], stone_4: [], stone_5: [] };
-  for (let i = 0; i < 12000; i++) {
-    const x = R(-62, 62), z = R(-156, -24);
-    if (z > -42 && Math.abs(x) < 10) { if (Math.abs(x) < 3 || R() < 0.7) continue; }
-    if (nearBuilding(x, z)) { if (R() < 0.85) continue; }
-    const d = Math.abs(x - pathX(z));
-    if (d < 1.3) continue;
-    const y = H(x, z);
-    let n; const r = R();
-    if (d < 3.2) n = r < 0.5 ? 'grass_3' : r < 0.8 ? 'grass_4' : r < 0.9 ? 'stone_4' : 'stone_5';
-    else n = r < 0.28 ? 'fern_1' : r < 0.33 ? 'fern_2' : r < 0.37 ? 'fern_3' : r < 0.62 ? 'grass_3' : r < 0.76 ? 'grass_1' : r < 0.84 ? 'wheat_1' : r < 0.875 ? 'tree_1' : r < 0.9 ? 'tree_9' : r < 0.91 ? 'mushroom_n_1' : r < 0.92 ? 'mushroom_n_3' : 'grass_4';
-    if ((n === 'tree_1' || n === 'tree_9') && d < 5) n = 'fern_2';
-    under[n].push([x, y - 0.03, z, R(0, 6.3), R(0.7, 1.3)]);
-  }
-  for (const n in under) scatter(n, under[n], { shadow: n.startsWith('tree') || n === 'fern_3', veg: true });
-
-  const rocks = { stone_1: [], stone_2: [], stone_3: [], tree_log_1: [], tree_stump_1: [] };
-  for (let i = 0; i < 160; i++) {
-    const x = R(-60, 60), z = R(-150, -40); const d = Math.abs(x - pathX(z));
-    if (d < 4 || nearBuilding(x, z) || !free(x, z, 1)) continue;
-    const n = RP(['stone_1', 'stone_1', 'stone_2', 'stone_3', 'tree_log_1', 'tree_stump_1', 'tree_stump_1']);
-    rocks[n].push([x, H(x, z) - 0.1, z, R(0, 6.3), R(0.7, 1.2)]);
-    if (n !== 'tree_log_1') circles.push([x, z, n === 'stone_1' || n === 'tree_stump_1' ? 0.5 : 1.3]);
-  }
-  for (const n in rocks) scatter(n, rocks[n]);
-
-  // Försterhütte (Lichtung West)
-  const hx = -26, hz = -86, hy = H(hx, hz);
-  W.hut = place('shed_ax_1', [hx, hy, hz], 90);
-  W.hut.traverse(o => { if (o.name === 'door_hr_7') W.hutDoor = o; });
-  if (W.hutDoor) { W.hutDoorRot = W.hutDoor.rotation.y; W.hutDoor.rotation.y += 0.75; W.hutDoor.traverse(m => m.userData.noCollide = true); }
-  place('table_large_3', [hx + 2.6, H(hx + 2.6, hz + 1.8), hz + 1.8], 90);
-  deco('chair_wooden_1', [hx + 3.5, H(hx + 3.5, hz + 1.6), hz + 1.6], -80);
-  W.hutLamp = lamp([hx + 2.5, hy + 1.25, hz + 2.4], 0xffa050, 5, 8, { flick: 0.25, glow: 0.7 });
-  for (const [dx, dz] of [[-2, -2.4], [2.2, -2.2], [-1.6, 2.6]]) deco(RP(['wood_pallet_1', 'wooden_crate_1', 'tree_log_1']), [hx + dx, H(hx + dx, hz + dz), hz + dz], R(0, 360));
-  deco('sign_2', [pathX(-80) - 2.4, H(pathX(-80) - 2.4, -80), -80], 60);
-  // Feuerstelle (Ost)
-  const fx = 29, fz = -60, fy = H(fx, fz);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; deco('stone_5', [fx + Math.cos(a) * 0.8, fy, fz + Math.sin(a) * 0.8], R(0, 360), { s: 0.6 }); }
-  for (const a of [0.4, 2.2, 4.1]) deco('tree_log_1', [fx + Math.cos(a) * 2.4, H(fx + Math.cos(a) * 2.4, fz + Math.sin(a) * 2.4), fz + Math.sin(a) * 2.4], a / DEG + 90, { s: 0.8 });
-  W.fire = lamp([fx, fy + 0.4, fz], 0xff6a20, 7, 9, { flick: 0.9, glow: 1.0 });
-  // Hochstand (Nordost)
-  const sx = 29, sz = -112, sy = H(sx, sz);
-  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) slab(sx + dx, sy + 1.6, sz + dz, 0.16, 3.2, 0.16, 'wood_wall_1', { tint: 0x7a6a58 });
-  slab(sx, sy + 3.2, sz, 2.4, 0.12, 2.4, 'wood_wall_1', { tint: 0x7a6a58 });
-  slab(sx, sy + 3.75, sz - 1.15, 2.4, 1.0, 0.08, 'wood_wall_1', { tint: 0x7a6a58 }); slab(sx - 1.15, sy + 3.75, sz, 0.08, 1.0, 2.4, 'wood_wall_1', { tint: 0x7a6a58 });
-  deco('ladder_hr_1_long', [sx + 0.2, sy + 3.3, sz + 1.25], 0, { s: [1, 0.41, 1], rx: -14 });
-  place('wooden_crate_1', [sx - 0.4, sy, sz + 0.2], 20);
-  // Wrack (West, tiefer im Wald)
-  const wx = -33, wz = -128, wy = H(wx, wz);
-  W.wreck = place('van_1', [wx, wy + 1.55, wz], 30, { rz: 88 });
-  ring(6, wx + 3, wz + 2, 3, ['scrap_metal_mx_1', 'tire_1', 'glass_bottle_mx_3_broken']);
-  deco('sign_2', [pathX(-122) + 2.4, H(pathX(-122) + 2.4, -122), -122], -50);
-
-  buildBeams();
-  boundary(-80, -170, -60, -24); boundary(60, -170, 80, -24); boundary(-80, -172, 80, -158);
-}
 
 let beams = null;
 const SUN_DIR = new THREE.Vector3(-0.35, 0.3, -1).normalize();
@@ -150,7 +41,7 @@ function buildBeams() {
     for (let k = 0; k < 2; k++) {
       const m = new THREE.Mesh(g, mat);
       m.quaternion.copy(q); m.rotateY(k * Math.PI / 2 + R(0, 1));
-      const z = R(-140, -50), x0 = pathX(z) + (R() < 0.5 ? -1 : 1) * R(4, 18);
+      const q0 = RP(ROUTE), z = Math.min(-34, q0[1] + R(-6, 6)), x0 = q0[0] + (R() < 0.5 ? -1 : 1) * R(3, 12);
       m.position.set(x0, H(x0, z) - 0.5, z);
       m.renderOrder = 5; beams.add(m);
     }
@@ -171,7 +62,7 @@ function buildBunkerEntrance() {
   deco('keypad_1', [1.9, 1.45, z0 + 0.8], 0);
   W.bunkerLamp = lamp([0, 3.0, z0 + 0.9], 0xffd27a, 6, 10, { flick: 0.25, glow: 1, on: 0 });
   deco('lamp_0', [0, 3.1, z0 + 0.9], 0);
-  for (const [x, z] of [[-4, -138], [4.5, -137], [-5, -142]]) deco(RP(['wooden_crate_8', 'water_barrel_1', 'supply_box_1']), [x, 0, z], R(0, 90));
+  for (const [x, z] of [[-6.5, -138], [7, -139], [-7, -145.5]]) deco(RP(['wooden_crate_8', 'water_barrel_1', 'supply_box_1']), [x, 0, z], R(0, 90));
   bunker.outerPos = new THREE.Vector3(0, 0, z0 + 0.4);
   const dk = { tint: 0x0b0a08, cast: false };
   slab(0, 1.5, z0 - 3.2, 3.6, 3.2, 0.2, 'concrete_wall_12', dk); slab(-1.75, 1.5, z0 - 1.6, 0.2, 3.2, 3.4, 'concrete_wall_12', dk);
@@ -512,6 +403,7 @@ function collide(pos, vel, radius, height, dt, isPlayer = true) {
     const d = Math.hypot(dx, dz); if (d < rr && d > 1e-4) { const k = (rr - d) / d; seg.start.x += dx * k; seg.start.z += dz * k; seg.end.x += dx * k; seg.end.z += dz * k; }
   }
   for (const b of walls) if (!b.off) pushOutOfBox(seg, b, radius, height);
+  if (seg.start.z < -25.5 && seg.start.x < 200) { const x = seg.start.x, z = seg.start.z; forestClamp(seg.start, radius); seg.end.x += seg.start.x - x; seg.end.z += seg.start.z - z; }
   if (isPlayer && pos.x > 500) for (const d of hotel.doors) if (d.open < 0.35) pushOutOfBox(seg, d.box, radius, height);
   tv.set(seg.start.x, seg.start.y - radius, seg.start.z);
   const delta = tv2.subVectors(tv, pos);

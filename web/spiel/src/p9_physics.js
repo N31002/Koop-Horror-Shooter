@@ -137,7 +137,7 @@ const booms = [];
 class Ragdoll {
   constructor(m, dir, power) {
     m.model.updateMatrixWorld(true); this.m = m; this.P = []; this.C = []; this.t = 0; this.still = 0; this.awake = true;
-    const h = m.cfg.h, map = new Map(), skip = /^root$|ik|pole|_end|neutral|mouth|finger|toe|frame|head_lower/i;
+    const h = m.cfg.h, map = new Map(), skip = m.cfg.z ? /^root$|_0\d_[lr]$|^ball_|^clavicle/i : /^root$|ik|pole|_end|neutral|mouth|finger|toe|frame|head_lower/i;
     m.model.traverse(b => {
       if (!b.isBone || skip.test(b.name)) return; const p = b.getWorldPosition(new THREE.Vector3()); let a = b.parent; while (a && !map.has(a)) a = a.parent; const par = a ? map.get(a) : null;
       if (!par && this.P.length || this.P.some(o => o.p.distanceTo(p) < 0.03 * h)) return;

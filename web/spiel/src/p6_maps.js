@@ -396,8 +396,8 @@ function setupNewMaps() {
     setTimeout(() => { const c = RP(office.cells.filter(x => Math.hypot(x.cx - player.pos.x, x.cz - player.pos.z) > 12)); if (!c) return; const m = new Monster('contort', V(c.cx, c.cz, 0), { mode: 'lurk' }); m.last.copy(player.pos); m.alert(); }, 6000);
   }, { s: 2.2, r: 20, color: 0x9ad0ff });
   W.dcard.userData.p = W.dcard.position.clone();
-  for (let k = 0; k < 5; k++) { const c = RP(office.cells.filter(c => c.type !== 'start' && c.type !== 'exit')); pickup(k % 2 ? 'ammo_box_mp_1' : 'bandage_mp_1', [c.cx + rnd(-1, 1), 0.02, c.cz + rnd(-1, 1)], k % 2 ? 'Munition nehmen' : 'Verband nehmen', () => { if (k % 2) { player.reserve += 8; message('+8 Schuss'); } else { inv.bandages++; message('Verband eingesteckt.'); } }); }
-  { const c = RP(office.cells.filter(c => c.type === 'storage' || c.type === 'files')) || RP(office.cells); pickup('ammo_box_mp_1', [c.cx + 0.6, 0.02, c.cz - 0.6], 'Gewehrpatronen nehmen', () => { player.rres += 10; message('+10 Gewehrpatronen'); }, { color: 0xffb070 }); }
+  for (let k = 0; k < 5; k++) { const c = RP(office.cells.filter(c => c.type !== 'start' && c.type !== 'exit')); pickup(k % 2 ? 'ammo_box_mp_1' : 'bandage_mp_1', [c.cx + rnd(-1, 1), 0.02, c.cz + rnd(-1, 1)], k % 2 ? 'Munition nehmen' : 'Verband nehmen', () => { if (k % 2) giveAmmo(); else { inv.bandages++; message('Verband eingesteckt.'); } }); }
+  { const c = RP(office.cells.filter(c => c.type === 'storage' || c.type === 'files')) || RP(office.cells); pickup('ammo_box_mp_1', [c.cx + 0.6, 0.02, c.cz - 0.6], 'Gewehrpatronen nehmen', () => { player.rres += 60; message('+60 Gewehrpatronen'); }, { color: 0xffb070 }); }
   addInteract(W.stairDoor, () => !inv.dcard ? 'Treppenhaus (Zugangskarte nötig)' : office.servers.filter(s => s.on).length < 3 ? 'Kartenleser ohne Strom' : 'Treppenhaus öffnen', () => {
     if (!inv.dcard) { message('Der Kartenleser blinkt rot. Ich brauche eine Zugangskarte.'); play('button_2', 0.6); return; }
     if (office.servers.filter(s => s.on).length < 3) { message('Der Kartenleser ist tot. Erst die Server hochfahren.'); play('button_2', 0.6); return; }
@@ -409,7 +409,7 @@ function setupNewMaps() {
       pickup('battery_mp_1', [MX + 16.8, 0.03, 5.6], 'Sicherung nehmen', () => { inv.mfuses = (inv.mfuses || 0) + 1; renderTasks(); metroFuse(); }),
       pickup('battery_mp_1', [MX + 18.2, 0.48, 61.5], 'Sicherung nehmen', () => { inv.mfuses = (inv.mfuses || 0) + 1; renderTasks(); metroFuse(); }),
     ];
-    pickup('ammo_box_mp_1', [MX + 17.6, 0.02, 47], 'Munition nehmen', () => { player.reserve += 10; message('+10 Schuss'); });
+    pickup('ammo_box_mp_1', [MX + 17.6, 0.02, 47], 'Munition nehmen', () => giveAmmo());
     pickup('bandage_mp_1', [MX + 11.2, 0.02, 20], 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); });
     addInteract(W.metroBox.o, () => flags.metroPower ? 'Strom läuft' : (inv.mfuses || 0) >= 2 ? 'Sicherungen einsetzen' : 'Stromkasten (' + (inv.mfuses || 0) + '/2 Sicherungen)', () => {
       if (flags.metroPower) return;
@@ -425,7 +425,7 @@ function setupNewMaps() {
   // ---------- Stadt
   pickup('key_mp_2', city.key, 'Autoschlüssel nehmen', () => { inv.ckey = true; complete('ckey', 'Ein Autoschlüssel mit einem roten Anhänger.'); }, { s: 1.4, color: 0xffe08a });
   pickup('jerrycan_mx_1', city.fuel, 'Benzinkanister nehmen', () => { inv.cfuel = true; complete('cfuel', 'Der Kanister ist voll.'); }, { r: 30, s: 1 });
-  pickup('ammo_box_mp_1', [ctC(5, 5)[0] - 7, 0.32, ctC(5, 5)[1] - 7], 'Gewehrpatronen nehmen', () => { player.rres += 10; message('+10 Gewehrpatronen'); }, { color: 0xffb070 });
+  pickup('ammo_box_mp_1', [ctC(5, 5)[0] - 7, 0.32, ctC(5, 5)[1] - 7], 'Gewehrpatronen nehmen', () => { player.rres += 60; message('+60 Gewehrpatronen'); }, { color: 0xffb070 });
   pickup('bandage_mp_1', [ctC(1, 1)[0] + 7, 0.32, ctC(1, 1)[1] + 7], 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); });
   addInteract(W.escapeCar, () => city.ready ? 'Losfahren!' : city.started ? 'Motor stottert …' : !inv.ckey ? 'Auto (abgeschlossen)' : !inv.cfuel ? 'Auto (Tank leer)' : 'Tanken und starten', () => {
     if (city.ready) { complete('cescape'); winChapter(); return; }

@@ -4,7 +4,7 @@
 const REAL_RANDOM = Math.random;
 function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 2, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 3, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -27,7 +27,7 @@ function mpApply(key, who, quiet) {
     return;
   }
   MP.applying = key; try {
-    if (key === 'K') W.openGate();
+    if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker();
     else if (key[0] === 'M') {
       const n = +key[1]; for (const [i, t] of [[3, 'lift'], [4, 'escape'], [5, 'stairs'], [6, 'mtrain'], [7, 'cescape']]) if (n >= i) done.add(t);
       if (quiet) { const f = { 2: 'inBunker', 4: 'inOffice', 5: 'inMetro', 6: 'inCity' }[n]; if (f) flags[f] = true; }
@@ -57,7 +57,7 @@ const anySees = f => { if (f()) return true; if (MP.on) for (const a of mates())
 const mActs = {}; const actNames = m => mActs[m.kind] ||= Object.keys(m.actions);
 function packMonsters() {
   const T = [player, ...mates()], L = []; for (const m of monsters) { if (m.ghost || ((m.state === 'dead' || m.state === 'gone') && (m.deadT = (m.deadT || performance.now())) < performance.now() - 5000)) continue; let d = 1e9; for (const t of T) d = Math.min(d, t.pos.distanceTo(m.pos)); if (d < 110) L.push([d, m]); }
-  return L.sort((a, b) => a[0] - b[0]).slice(0, 22).map(([, m]) => { m.nid ||= MP.nid++; const dead = m.state === 'dead' || m.state === 'gone', h = m.hitDir;
+  return L.sort((a, b) => a[0] - b[0]).slice(0, 26).map(([, m]) => { m.nid ||= MP.nid++; const dead = m.state === 'dead' || m.state === 'gone', h = m.hitDir;
     return [m.nid, KINDS.indexOf(m.kind), Math.round(m.pos.x * 20), Math.round(m.pos.y * 20), Math.round(m.pos.z * 20), Math.round((dead && h ? Math.atan2(h.x, h.z) : Math.atan2(Math.sin(m.dir), Math.cos(m.dir))) * 50), dead ? Math.round((m.hitPow || 1) * 10) : actNames(m).indexOf(m.an ? m.an[0] : ''), m.an ? Math.round(m.an[1] * 10) : 10, ((m.pc || 0) % 50) * 2 + (m.an && m.an[2] ? 1 : 0), STS.indexOf(dead ? 'dead' : m.state), Math.round(m.hp * 10)]; });
 }
 function unpackMonsters(L) {
@@ -65,7 +65,7 @@ function unpackMonsters(L) {
   for (const a of L.slice(0, 30)) {
     if (!Array.isArray(a)) continue; const [nid, ki, x, y, z, dir, an, ts, pc, st, hp] = a.map(v => num(v, -1e6, 1e6)); const kind = KINDS[ki]; if (!kind || !STS[st]) continue;
     let m = monsters.find(q => q.nid === nid); const s = STS[st]; MP.nid = Math.max(MP.nid, nid + 1);
-    if (!m) { if (s === 'dead') continue; m = new Monster(kind, new THREE.Vector3(x / 20, y / 20, z / 20), { net: true, mode: s === 'hang' ? 'hang' : 'lurk', dir: dir / 50 }); if (kind === 'doll') Object.setPrototypeOf(m, Doll.prototype); m.nid = nid; m.state = s; m.npc = -1; }
+    if (!m) { if (s === 'dead') continue; m = mkMon(kind, new THREE.Vector3(x / 20, y / 20, z / 20), { net: true, mode: s === 'hang' ? 'hang' : 'lurk', dir: dir / 50 }); if (kind === 'doll') Object.setPrototypeOf(m, Doll.prototype); m.nid = nid; m.state = s; m.npc = -1; }
     if (m.state === 'dead' || m.state === 'gone') continue;
     if (s === 'dead') { m.hitDir = new THREE.Vector3(Math.sin(dir / 50), 0.3, Math.cos(dir / 50)); m.hitPow = an / 10; m.hp = 0; if (kind === 'doll') { m.state = 'dead'; m.remove(); } else m.die(); continue; }
     const np = m.np || (m.np = m.pos.clone()), dt = Math.max(0.05, (now - (m.nt || now)) / 1000); m.nv = m.nt && np.distanceTo(tv.set(x / 20, y / 20, z / 20)) < 3 ? new THREE.Vector3(x / 20 - np.x, 0, z / 20 - np.z).divideScalar(dt) : new THREE.Vector3(); np.set(x / 20, y / 20, z / 20); m.nd = dir / 50; m.nt = now; m.hp = hp / 10; m.off = false;
@@ -96,6 +96,7 @@ function mpEvent(a, ev) {
     case 'o': if (!a.down) a.fig?.overlay('hit', 0.45); playAt(a.pos.clone().setY(a.pos.y + 1.2), 'sharp_hit_light_bloody', 0.8, 4, 0.8); return;
     case 'S': if (mine && a.id === MP.hostId && KINDS[v[1]]) startScare(KINDS[v[1]], num(v[2], 0.3, 1.5), () => { flickerT = 1; }); return;
     case 'D': if (mine && a.id === MP.hostId) { const k = KINDS[v[2]], q = monsters.find(q => q.nid === v[3]); hurtPlayer(num(v[1], 0, 60), MCFG[k]?.why || '', k, q); } return;
+    case 'H': if (a.id === MP.hostId) hordeCry(String(v[0] || '').slice(0, 80)); return;
     case 'R': if (mine && player.down) mpRevive(a); return;
     case 'w': if (WLIST[v[1]] && drops.length < 40) spawnDrop(WLIST[v[1]], new THREE.Vector3(n(2), n(3), n(4)), new THREE.Vector3(num(v[5], -9, 9), num(v[6], -9, 9), num(v[7], -9, 9)), n(8), num(v[9], 0, 10), String(v[0]).slice(0, 24), a.pos.clone()); return;
     case 'W': { const b = drops.find(b => b.key === v[0]); if (b) removeDrop(b); return; }
