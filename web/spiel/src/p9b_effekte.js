@@ -66,7 +66,7 @@ function fxImpact(p, n, dir, k = 1, snd = true) {
 let hitDir = null;
 // Blut: Tropfen, feiner Nebel und Flecken an Wand oder Boden dahinter
 function spawnBlood(p, dir = hitDir, k = 1) {
-  if (!FX.ready) return; const d = dir ? _fv.copy(dir).normalize() : _fv.set(rnd(-1, 1), 0.3, rnd(-1, 1)).normalize(), dx = d.x, dy = d.y, dz = d.z;
+  if (!FX.ready || noBlood) return; const d = dir ? _fv.copy(dir).normalize() : _fv.set(rnd(-1, 1), 0.3, rnd(-1, 1)).normalize(), dx = d.x, dy = d.y, dz = d.z;
   for (let i = 0; i < 16 * k; i++) { const back = i % 4 === 0 ? -0.5 : 1, s = rnd(0.8, 4.4) * back, g = rnd(0.12, 0.34); fxPoint(FX.bit, p.x + rnd(-0.05, 0.05), p.y + rnd(-0.05, 0.05), p.z + rnd(-0.05, 0.05), dx * s + rnd(-1, 1), dy * s + rnd(-0.2, 2.2), dz * s + rnd(-1, 1), g, g * 0.05, g * 0.04, 1, rnd(0.014, 0.036), rnd(0.45, 0.9), 11); }
   fxSmoke(p, _b.set(dx * 1.1, dy * 1.1 + 0.2, dz * 1.1), 0.16, 1.1, 0.62, 0.34, 0x4a0404); fxSmoke(p, _b.set(dx * 0.3, 0.1, dz * 0.3), 0.22, 0.6, 0.5, 0.26, 0x5e0606);
   if (p.distanceToSquared(camera.position) > 900) return;

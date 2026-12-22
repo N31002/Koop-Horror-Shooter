@@ -119,14 +119,15 @@ function shootBodies(ray, max, power) {
   for (const r of ragdolls) for (const p of r.P) { const t = _b.subVectors(p.p, ray.origin).dot(ray.direction); if (t < 0 || t > max || _c.copy(ray.direction).multiplyScalar(t).add(ray.origin).distanceTo(p.p) > 0.28) continue; r.awake = true; r.still = 0; r.t = Math.min(r.t, 5); p.o.addScaledVector(ray.direction, -power * 0.08 * PH); spawnBlood(p.p, ray.direction, 0.6); playAt(p.p.clone(), sv('i_flesh'), 0.7, 4); break; }
 }
 let boomLight = null;
-function explode(b) {
-  if (b.gone) return; b.gone = true; scene.remove(b.o); const c = b.p.clone(); if (!MP.remote) mpEv('x', b.id);
+function explode(b) { if (b.gone) return; b.gone = true; scene.remove(b.o); if (!MP.remote) mpEv('x', b.id); blast(b.p.clone(), { r: 6.5, dm: 16, dp: 55, why: 'Die Gasflasche hat dich zerrissen.' }, b); }
+function blast(c, E, b) {
   FX.quick = 0; boomLight.color.set(0xff9a40); boomLight.position.copy(c).y += 0.8; boomLight.intensity = 260; playAt(c, 'sfx_impact_mx_5', 2.2, 12); playAt(c, sv('x_boom'), 1.6, 18, rnd(0.94, 1.04));
   for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flames()[0], transparent: true, depthWrite: false, color: 0xffc080 })); s.position.copy(c); s.scale.setScalar(rnd(0.8, 1.8)); scene.add(s); booms.push({ s, v: new THREE.Vector3(rnd(-4, 4), rnd(1, 6), rnd(-4, 4)), t: rnd(0.35, 0.7) }); }
   const dP = player.pos.distanceTo(c); player.shake = Math.max(player.shake, Math.max(0, 1.1 - dP / 14));
   const open = q => { const o = c.clone(); o.y += 0.25; return !blocked(o, q); };
-  if (dP < 5.5 && open(camera.position)) { const k = 1 - dP / 5.5; hurtPlayer(Math.round(55 * k), 'Die Gasflasche hat dich zerrissen.'); kickPlayer(_a.subVectors(player.pos, c).setY(0).normalize(), 7 * k); }
-  if (!MP.on || MP.host) for (const m of monsters) { if (!m.alive() || m.ghost || !m.group.visible) continue; const h = m.hitCenter(new THREE.Vector3()), d = h.distanceTo(c); if (d > 6.5 || !open(h)) continue; const k = 1 - d / 7, dir = h.sub(c).normalize(); dir.y = Math.max(dir.y, 0.45); m.knock(dir, 9 * k); m.damage(Math.ceil(16 * k), true, dir, 9 * k); }
+  if (dP < 5.5 && open(camera.position)) { const k = 1 - dP / 5.5; hurtPlayer(Math.round(E.dp * k), E.why); kickPlayer(_a.subVectors(player.pos, c).setY(0).normalize(), 7 * k); }
+  if (!MP.on || MP.host) for (const m of monsters) { if (!m.alive() || m.ghost || !m.group.visible) continue; const h = m.hitCenter(new THREE.Vector3()), d = h.distanceTo(c); if (d > E.r || !open(h)) continue; const k = 1 - d / (E.r + 0.5), dir = h.sub(c).normalize(); dir.y = Math.max(dir.y, 0.45); m.knock(dir, 9 * k); hurtSrc = 'blast'; try { m.damage(Math.ceil(E.dm * k), true, dir, 9 * k); } finally { hurtSrc = null; } }
+  for (const t of threads) if (!t.cut && t.m.distanceTo(c) < E.r) cutThread(t);
   for (const o of bodies) { if (o.gone || o === b) continue; const d = o.p.distanceTo(c); if (d > 6) continue; if (o.name === 'gas_cylinder_mx_1' && d < 3) { setTimeout(() => explode(o), rnd(90, 260)); continue; } const k = (1 - d / 6.5) * 9 * Math.min(1, 16 / o.m); applyImpulse(o, _a.subVectors(o.p, c).normalize().setY(0.7).normalize().multiplyScalar(k * o.m), o.p.clone().add(_b.set(rnd(-0.1, 0.1), -0.1, rnd(-0.1, 0.1)))); }
   for (const r of ragdolls) for (const p of r.P) { const d = p.p.distanceTo(c); if (d < 5) { r.awake = true; r.still = 0; r.t = 2; p.o.addScaledVector(_a.subVectors(p.p, c).normalize().setY(0.6), -7 * (1 - d / 5) * PH); } }
   noise(c, 60);

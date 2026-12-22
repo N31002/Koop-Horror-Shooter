@@ -131,7 +131,7 @@ class Zombie extends Monster {
       this.wpT = rnd(0.18, 0.3); const dist = distY(pp, this.pos);
       if (!N || dist < 1.6 || dist < 14 && navLine(N, this.pos.x, this.pos.z, pp.x, pp.z, this.pos.y, pp.y)) { this.wp = null; this.far = 0; }
       else {
-        const F = flowTo(N, MP.tgt || player, pp); let k = nearestFree(N, navIdx(N, this.pos.x, this.pos.z, this.pos.y)), best = null; this.far = k < 0 ? 1e9 : F.d[k];
+        const F = flowTo(N, this.lure || MP.tgt || player, pp); let k = nearestFree(N, navIdx(N, this.pos.x, this.pos.z, this.pos.y)), best = null; this.far = k < 0 ? 1e9 : F.d[k];
         if (k >= 0 && F.d[k] < 1e9) for (let s = 0; s < 12; s++) {
           let b = k, bd = F.d[k];
           if (N.links) for (const [top, l] of N.links) for (const [a, L] of l) if (a === k && F.d[top] < bd) { if (s < 2) { this.climb = L; this.wpT = 0; } best = cellPos(N, k); s = 99; b = -1; }
@@ -158,6 +158,7 @@ class Zombie extends Monster {
     if (this.wasStun) { this.wasStun = false; if (this.state === 'idle') this.play(c.idle, 0.2, 0.9); else this.startChase(); }
     switch (this.state) {
       case 'chase':
+        { const L = this.lure = lureFor(this); if (L) { this.lostT = 0; if (L.p.distanceTo(this.pos) < 1.2) { this.face(L.p, dt); this.move(0, dt); if (this.gait === 'run' && this.an[0] !== 'Agony') this.play('Agony', 0.2, 1.3); } else { if (this.an && this.an[0] !== c.runA) this.play(c.runA, 0.2, c.run / ZGAIT[c.runA]); this.follow(L.p, c.run * 1.1, dt); } return; } if (this.an && this.an[0] === 'Agony') this.startChase(); }
         if (this.blind) { this.move(0, dt); return; } this.follow(pp, c.run, dt);
         if (this.gait === 'run' && !this.enter && dist > 6 && dist < 25 && Math.random() < dt * 0.018) return this.fall(c.run);          // stolpert im Lauf
         if (!this.enter && dist < c.range && dy < 1.5 && this.cool <= 0 && attackers(this) < 5) { this.state = 'attack'; this.t = 0; this.hitDone = false; const n = this.gait === 'crawl' || this.gait === 'four' ? 'Bite2' : pick(['Attack', 'Attack2', 'Attack2', 'Attack3', 'Punch2', 'Kick', 'Kick2', 'Headbutt', 'NeckBite']); this.atk = ZATK[n]; this.play(n, 0.1, this.atk[0], true); }
@@ -202,7 +203,7 @@ function hordeSpot(min = 12, max = 34) {
   return alt ? { pos: alt } : null;
 }
 function callHorde(n, txt) {
-  if (MP.on && !MP.host) return; horde.q += Math.round(n * (1 + 0.45 * mates().length)); horde.n++; hordeCry(txt); mpEv('H', txt || '');
+  if (MP.on && !MP.host) return; horde.q += Math.round(n * dif().horde * (1 + 0.45 * mates().length)); horde.n++; hordeCry(txt); mpEv('H', txt || '');
 }
 function hordeCry(txt) {
   const a = rnd(0, 6.28); playAt(new THREE.Vector3(player.pos.x + Math.cos(a) * 14, player.pos.y + 2, player.pos.z + Math.sin(a) * 14), 'zombie_roar_2', 2.2, 9, 0.75); play('monster_approaching_distant_1', 0.8); setTimeout(() => play('sfx_stinger_mx_2', 0.45), 700); if (txt) message(esc(txt), 3.5);
@@ -211,12 +212,12 @@ const armed = () => squad().some(a => a === player ? !!(inSlot('main') || inSlot
 function updateHorde(dt) {
   if (MP.on && !MP.host || !live()) return;
   // Körper räumen: höchstens 14 bleiben liegen, die ältesten zuerst weg
-    if (horde.zone !== zone) { horde.zone = zone; horde.next = rnd(45, 70); horde.q = 0; }
+    if (horde.zone !== zone) { horde.zone = zone; horde.next = rnd(45, 70); horde.q = 0; regie.ph = 'ruhe'; regie.t = rnd(28, 45); regie.sp = rnd(25, 45); }
   const max = MP.on ? 20 : 16;
   if (horde.q > 0) { horde.acc -= dt; if (horde.acc <= 0) { horde.acc = 0.22; if (hordeAlive() < max) { const s = hordeSpot(); if (s) { horde.q--; const z = new Zombie(pick(ZKINDS), s.pos, { horde: true, enter: s.enter, dir: rnd(0, 6.28) }); z.last.copy(player.pos); } else horde.acc = 0.6; } } return; }
   const C = HCFG[zone]; if (!C || hordeAlive() > 4 || finale || flags.gen && !flags.gateOpen || forestRun.hold > 0 || bunkerRun.hold > 0 || hotelRun.hold > 0 || !armed()) return;
   if (zone === 'yard' && (yardRun.far < -4 || flags.gateOpen)) return;
-  horde.next -= dt; if (horde.next <= 0) { horde.next = rnd(C[1], C[2]); callHorde(C[0], horde.n === 0 ? 'Eine Horde! Rücken an die Wand!' : horde.n < 3 ? 'Da kommt wieder eine Horde!' : ''); }
+  const hn = regieStep(dt, C); if (hn) { callHorde(hn, horde.n === 0 ? 'Eine Horde! Rücken an die Wand!' : horde.n < 3 ? 'Da kommt wieder eine Horde!' : ''); }
 }
 // Körper räumen: höchstens 14 bleiben liegen, die ältesten zuerst weg
 function cleanCorpses(dt) {

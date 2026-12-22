@@ -123,11 +123,14 @@ function weaponSpot(b, len) {
   }
   return null;
 }
-function placeWeapons() {
+function lootBase() {
   const base = {}; for (const q of pickups) if (q.loot) { const z = zoneAt(q.o.position); (base[z] ||= []).push(q.o.position.toArray()); }
   for (let z = 12; z < 90; z += 9) for (const x of [11.2, 17.6]) (base.metro ||= []).push([MX + x, 0.02, z]);
   for (let i = 0; i < CG; i++) for (let j = 0; j < CG; j++) for (const [u, v] of [[-7, -7], [7, 7], [7, -7], [-7, 7]]) { const c = ctC(i, j); (base.city ||= []).push([c[0] + u, 0.32, c[1] + v]); }
-  const out = placeWeapons.log = [];
+  return base;
+}
+function placeWeapons() {
+  const base = lootBase(), out = placeWeapons.log = [];
   for (const z in WPLACE) {
     const B = bShuffle((base[z] || []).slice()), used = [];
     for (const w of bShuffle(WPLACE[z].slice())) {

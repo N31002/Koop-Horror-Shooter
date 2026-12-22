@@ -186,13 +186,13 @@ function shoot(w) {
   for (let i = 0; i < (W.pel || 1); i++) {
     const a = rnd(0, 6.283), r = spr * Math.sqrt(Math.random()); shotDir.copy(camDir).addScaledVector(rgt, Math.cos(a) * r).addScaledVector(upv, Math.sin(a) * r).normalize();
     const H = castShot(shotDir), n = 1 + (W.pierce || 0), hit = H.l.slice(0, n), stop = H.l.length >= n ? hit[n - 1].d + 0.4 : H.wallD; ends.push(shotRay.origin.clone().addScaledVector(shotDir, Math.min(60, stop)));
-    shootBodies(shotRay, Math.min(H.wallD, stop < H.wallD ? stop + 1 : 60), (W.pel ? 6 : 13 + W.kick * 8));
+    shootThreads(shotRay, Math.min(H.wallD, 60)); shootBodies(shotRay, Math.min(H.wallD, stop < H.wallD ? stop + 1 : 60), (W.pel ? 6 : 13 + W.kick * 8));
     if (H.wall && stop >= H.wallD) { const nn = H.wall.face.normal.clone(); if (nn.dot(shotDir) > 0) nn.negate(); fxImpact(H.wall.point.clone(), nn, shotDir.clone(), W.pel ? 0.45 : 1, sparks++ === 0); }
     for (const h of hit) { const o = hurt.get(h.c) || { n: 0, head: 0, d: h.d, dir: shotDir.clone() }, far = W.pel ? THREE.MathUtils.clamp(1.25 - h.d / 15, 0.12, 1) : 1; if (h.head) o.head++; o.n += (h.c.cfg.z ? W.z : W.dmg * (h.d < 4 ? 1.3 : 1)) * far; hurt.set(h.c, o); }
   }
   kickView(W.kick * rnd(0.85, 1.15), rnd(-0.4, 0.4) * W.kick); player.pitch = Math.min(1.45, player.pitch + W.kick * (W.auto && !W.pel ? 0.0032 : 0.006)); player.yaw += rnd(-1, 1) * W.kick * 0.0022;
-  fxShot(w, ends);
-  for (const [c, o] of hurt) { const z = c.cfg.z, n = z ? (o.head && (!W.pel || o.head > 1 || o.d < 7) ? 5 : Math.min(4.4, o.n)) : Math.min(8 * (W.pierce > 5 ? 2 : 1), o.n); hitDir = o.dir; const p = Math.min(9, 2.6 + W.kick * 2.2); play3D(c.group, sv(z && o.head && n >= 4.5 ? 'i_head' : 'i_flesh'), 1, 5, rnd(0.93, 1.07)); try { c.damage(n, true, o.dir.clone().setY(Math.max(0.12, o.dir.y)), p); } finally { hitDir = null; } }
+  fxShot(w, ends); ST.sh++; if (hurt.size) ST.hit++;
+  for (const [c, o] of hurt) { const z = c.cfg.z, n = z ? (o.head && (!W.pel || o.head > 1 || o.d < 7) ? 5 : Math.min(4.4, o.n)) : Math.min(8 * (W.pierce > 5 ? 2 : 1), o.n); hitDir = o.dir; const p = Math.min(9, 2.6 + W.kick * 2.2); if (z && o.head && n >= 4.5) ST.hs++; if (!armored(c, o.dir)) play3D(c.group, sv(z && o.head && n >= 4.5 ? 'i_head' : 'i_flesh'), 1, 5, rnd(0.93, 1.07)); try { c.damage(n, true, o.dir.clone().setY(Math.max(0.12, o.dir.y)), p); } finally { hitDir = null; } }
 }
 function strike(w) {
   const Wp = WEAPONS[w]; player.cool = Wp.cool; player.side ^= 1; mpEv('a', WLIST.indexOf(w)); 
@@ -206,6 +206,7 @@ function strike(w) {
       try { c.damage(Wp.dmg, false, camDir.clone().setY(0.25), Wp.kn ?? 2.5); } finally { hitDir = null; } hitAny = true; if (Wp.st) c.stagger(Wp.st);
       player.shake = Math.max(player.shake, Wp.hv ? 0.26 : 0.18); kickView(Wp.hv ? -0.7 : -0.35, player.side ? 0.4 : -0.4);
     }
+    if (hackThreads(Wp.range)) hitAny = true;
     if (!hitAny) for (const b of bodies) if (!b.gone) { const to = b.p.clone().sub(camera.position), d = to.length(); if (d < Wp.range + b.r * 0.6 && to.divideScalar(d).dot(camDir) > 0.75) { if (b.name === 'glass_bottle_1') { b.gone = true; scene.remove(b.o); play('impact_glass', 0.7); } else applyImpulse(b, camDir.clone().multiplyScalar(4 * Math.min(b.m, 12)).add(new THREE.Vector3(0, 1.2 * Math.min(b.m, 12), 0)), b.p.clone().add(new THREE.Vector3(rnd(-0.1, 0.1), 0.1, rnd(-0.1, 0.1)))); hitAny = true; play(sv(MSND[w][1]), 0.6, MSND[w][3] * rnd(0.95, 1.08)); break; } }
     if (!hitAny) {
       shotRay.origin.copy(camera.position); shotRay.direction.copy(camDir);
@@ -216,13 +217,13 @@ function strike(w) {
   }, Wp.hv ? 240 : Wp.cool < 0.5 ? 110 : 150);
 }
 function attack() {
-  if (player.down || player.cool > (WEAPONS[player.weapon].auto ? 0.0001 : 0)) return;
+  if (player.down && !isGun(player.weapon) || player.cool > (WEAPONS[player.weapon].auto ? 0.0001 : 0)) return;
   if (player.reloading > 0) { if (!player.shells || player[AMMO[player.weapon].m] <= 0) return; player.reloading = 0; player.shells = false; armsPlay('r_idle', 0.12); }   // Patronen einzeln laden lässt sich abbrechen
   if (isGun(player.weapon)) shoot(player.weapon); else strike(player.weapon);
 }
 function reload() {
   const w = player.weapon, A = AMMO[w], W = WEAPONS[w];
-  if (!A || player.down || player.reloading > 0 || player[A.m] >= A.max || player[A.r] <= 0) return;
+  if (!A || player.reloading > 0 || player[A.m] >= A.max || player[A.r] <= 0) return;
   setZoom(false); const n = Math.min(A.max - player[A.m], player[A.r]), T = W.shell ? W.shell * n + 0.25 : W.rt; mpEv('r', WLIST.indexOf(w), Math.round(T * 10) / 10); player.shells = !!W.shell; player.reloading = player.rt = W.shell ? W.shell : T;
   const still = fn => () => { if (player.weapon === w && player.reloading > 0) fn(); };
   if (isLong(w)) { const a = arms.actions.r_reload; if (a) { a.timeScale = a.getClip().duration / T; armsPlay('r_reload', 0.15); } }
@@ -233,7 +234,7 @@ function reload() {
 }
 function heal() {
   if (inv.bandages <= 0 || player.hp >= 100 || player.down) return;
-  inv.bandages--; player.hp = Math.min(100, player.hp + 45); play('medkit_use', 0.8); message('Du verbindest deine Wunden.');
+  inv.bandages--; SOLO.n = 0; ST.heal++; if (player.mark > 0) { player.mark = 0; message('Die Blutspur ist gestoppt.', 2.5); } player.hp = Math.min(100, player.hp + 45); play('medkit_use', 0.8); if (msgTimer < 2.4) message('Du verbindest deine Wunden.');
 }
 
 // ---------------------------------------------------------------- Interaktion
@@ -324,12 +325,13 @@ function updatePlayer(dt) {
   wish.set(0, 0, 0);
   if (keys.KeyW) wish.add(fwd); if (keys.KeyS) wish.sub(fwd);
   if (keys.KeyD) wish.add(right); if (keys.KeyA) wish.sub(right);
+  if (player.twist > 0) wish.negate();                                              // Das Echo verdreht die Schritte
   const moving = wish.lengthSq() > 0;
   const sprint = sprintKey && moving && player.stamina > 0.02 && !player.exhausted;
   const crouch = player.crouch = !!(keys.ControlLeft || keys.KeyC);
   if (moving) wish.normalize();
   // schwer verletzt humpelt man, nach einem Treffer wird man kurz langsamer
-  const speed = (sprint ? 5.7 : crouch ? 1.5 : 2.9) * (WEAPONS[player.weapon].heavy || 1) * (player.aim ? 0.6 : 1) * (player.hp < 25 ? 0.78 : player.hp < 40 ? 0.9 : 1) * (player.slowT > 0 ? 0.6 : 1);
+  const speed = (sprint ? 5.7 : crouch ? 1.5 : 2.9) * (WEAPONS[player.weapon].heavy || 1) * (player.aim ? 0.6 : 1) * (player.down ? 0 : player.calm > 0 ? 1 : (player.hp < 25 ? 0.78 : player.hp < 40 ? 0.9 : 1) * (player.slowT > 0 ? 0.6 : 1));
   player.stamina = THREE.MathUtils.clamp(player.stamina + (sprint ? -dt / 5.5 : dt / 7), 0, 1);
   if (player.stamina <= 0.02) player.exhausted = true; if (player.stamina > 0.35) player.exhausted = false;
   const steps = 3;
@@ -381,6 +383,7 @@ function updatePlayer(dt) {
   let li = player.light && player.battery > 0 ? 48 : 0;
   if (player.battery < 15 && li) li *= Math.random() < 0.08 ? 0.1 : 1;
   if (flickerT > 0) { flickerT -= dt; if (Math.random() < 0.35) li *= 0.03; }
+  li *= 1 - 0.7 * (player.dim || 0);
   flashlight.intensity = li;
   player.cool = Math.max(-0.05, player.cool - dt); muzzle.intensity *= Math.exp(-dt * 34); player.bloom = Math.max(0, player.bloom - dt * 3.2);
   if (player.trig && WEAPONS[player.weapon].auto && state === 'play') attack();
@@ -398,12 +401,13 @@ function updatePlayer(dt) {
 let flickerT = 0;
 function hurtPlayer(n, why, kind, mon) {
   if (MP.tgt) { mpEv('D', MP.tgt.id, n, KINDS.indexOf(kind), mon ? mon.nid : 0); return; }
-  if (!live() || player.god || player.down || MP.on && flags.fading) return;
-  mpEv('o');
+  if (!live() || player.god || MP.on && flags.fading) return; n = Math.max(1, Math.round(n * dif().dmg)); if (player.down) { if (!MP.on) downHit(n, why, kind); return; }
+  mpEv('o'); ST.dt += Math.min(n, player.hp); if (SPEC[kind]) specHit(kind, mon); player.ten = Math.min(1, (player.ten || 0) + n * 0.013);
   player.hp -= n; player.shake = Math.max(player.shake, 0.55); player.hurtT = 1; player.regenT = 6; player.slowT = 0.55; kickView(rnd(-1.1, -0.5), (Math.random() < 0.5 ? -1 : 1) * rnd(0.8, 1.6));
   if (kind === 'brute' || kind === 'dragger') { const m = mon || monsters.find(m => m.kind === kind && m.state === 'attack'); if (m) kickPlayer(new THREE.Vector3(player.pos.x - m.pos.x, 0, player.pos.z - m.pos.z).normalize(), kind === 'brute' ? 7.5 : 4); }
   play('sharp_hit_light_bloody', 0.9, 0.8); play('blunt_hit_body', 0.7, 0.8);
-  if (player.hp <= 0 && MP.on) { mpDown(); if (kind && SCARE[kind]) startScare(kind, 1); return; }
+  if (player.hp <= 0 && MP.on) { goDown(); if (kind && SCARE[kind]) startScare(kind, 1); return; }
+  if (player.hp <= 0 && SOLO.n < 2) return goDown(why, kind);
   if (player.hp <= 0) { player.hp = 0; if (kind && SCARE[kind]) startScare(kind, 1.3, () => die(why), true); else die(why); }
 }
 function die(why) {

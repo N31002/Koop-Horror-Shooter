@@ -16,6 +16,7 @@ const pick = arr => arr[(Math.random() * arr.length) | 0];
 
 // ---------------------------------------------------------------- Dateien
 const MODELS = [
+  'pills_bottle_1',
   'bench_mx_1_1', 'catwalk_1', 'ceiling_lamp_4_off', 'ceiling_lamp_4_on', 'cement_bags_mp_1_pallet_1', 'chair_mp_3', 'coffee_table_1', 'door_mp_1_loose', 'door_mp_6_loose', 'garage_hl_2', 'garage_hm_2', 'gear_mx_1', 'hanging_shelf_mx_1', 'mail_box_mx_1', 'pc_mp_1', 'photo_frame_mp_1', 'pickles_jar_mp_1_medium', 'pickles_jar_mp_1_small', 'pipe_valve_holder_large_2', 'platform_b_handrail_1', 'platform_mx_1', 'saw_blade_1', 'shed_ax_3', 'shed_ax_4', 'shelf_mx_1', 'shelf_mx_6', 'shelf_mx_8', 'sofa_4', 'spring_mx_1_large', 'stand_mx_1', 'stand_mx_2', 'stool_mx_1_1', 'toilet_cabin_mp_1', 'tv_mp_1', 'vending_machine_1', 'vent_mp_1', 'walkie_talkie_1', 'wall_top_part_hr_1', 'wall_top_part_hs_1', 'wall_top_part_rg_1', 'warehouse_mx_3', 'warehouse_mx_4', 'wires_hr_1', 'wires_hr_2', 'wooden_barrel_1',
   'di_bag', 'di_bags', 'di_booth', 'di_boxes', 'di_coffee', 'di_cooler', 'di_cubicles', 'di_fridge', 'di_fryer', 'di_hood', 'di_oven', 'di_plant', 'di_prep', 'di_rack', 'di_shelf', 'di_sink', 'di_soda', 'di_stool', 'di_stove', 'di_stoves', 'di_table', 'di_toilet', 'di_trash', 'di_vending', 'di_washbasin', 'ho_cart', 'ho_curtain', 'ho_pillow', 'ho_plank', 'ho_plaster', 'ho_radiator', 'ho_tile',
   'z_man', 'z_woman', 'z_cop', 'z_nurse', 'z_mech', 'z_haz', 'h_cottage', 'h_store', 'h_church', 'mine_tunnel', 'mine_barrel', 'mine_barrel2', 'mine_crate', 'mine_crate2', 'mine_generator', 'mine_tnt', 'mine_wagon', 'mine_fence',
@@ -75,7 +76,7 @@ renderer.autoClear = false;
 let quality = 1;
 let psx = false;
 // Einstellungen (im Browser gespeichert)
-const SET_DEF = { sens: 1, vol: 0.85, fov: 72, bright: 1, inv: false, psx: false, low: false, mparms: true };
+const SET_DEF = { sens: 1, vol: 0.85, fov: 72, bright: 1, inv: false, psx: false, low: false, mparms: true, mus: 0.8, diff: 1 };
 const SET = Object.assign({}, SET_DEF);
 try { Object.assign(SET, JSON.parse(localStorage.getItem('tiefenruh_settings') || '{}')); } catch (e) {}
 psx = !!SET.psx;

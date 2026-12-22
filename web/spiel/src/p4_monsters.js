@@ -132,17 +132,17 @@ const distY = (a, b) => { const dy = Math.max(0, Math.abs(a.y - b.y) - 1.6); ret
 const monsters = [];
 const MCFG = {
   hound: { h: 0.95, radius: 0.42, hitR: 0.75, hp: 4, walk: 1.4, run: 6.4, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack_Shred'], death: 'Death', hit: 'Hit', alertA: 'Idle_Sniff',
-    walkRate: 1.1, runRate: 1.75, range: 1.8, hitT: 0.38, endT: 0.9, dmg: 13, cool: 0.5, sight: 22, voices: ['dog_hybrid_1', 'monster_mx_1'], roar: 'dog_hybrid_1', why: 'Die Bestie hat dich zerfetzt.' },
+    walkRate: 1.1, runRate: 1.75, range: 1.8, hitT: 0.38, endT: 0.9, dmg: 13, cool: 0.5, sight: 22, voices: ['dog_hybrid_1', 'monster_mx_1'], roar: 'dog_hybrid_1', why: 'Der Spürer hat dich zerfetzt.' },
   wrapper: { h: 1.95, radius: 0.4, hitR: 0.6, hp: 7, walk: 1.2, run: 5.1, idle: 'Idle_Watchful', walkA: 'Walk_Nervous', runA: 'Run_Frantic', atk: ['Attack_Lunge'], scream: 'Scream.lol',
-    walkRate: 1, runRate: 1.3, range: 1.75, hitT: 0.35, endT: 0.85, dmg: 22, cool: 0.5, sight: 17, voices: ['monster_2', 'unknown_entity_mx_2'], roar: 'monster_roar_1', why: 'Die Hülle hat dich erwischt.' },
+    walkRate: 1, runRate: 1.3, range: 1.75, hitT: 0.35, endT: 0.85, dmg: 22, cool: 0.5, sight: 17, voices: ['monster_2', 'unknown_entity_mx_2'], roar: 'monster_roar_1', why: 'Der Lichtfresser hat dich erwischt.' },
   contort: { h: 1.5, radius: 0.4, hitR: 0.6, hp: 6, walk: 1.3, run: 5.7, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack'], death: 'Death', hit: 'Hit',
-    walkRate: 1, runRate: 1.45, range: 1.8, hitT: 0.33, endT: 0.85, dmg: 16, cool: 0.45, sight: 19, voices: ['monster_1', 'unknown_entity_1', 'zombie_roar_2'], roar: 'zombie_roar_1', why: 'Der Verrenkte hat dich erwischt.' },
+    walkRate: 1, runRate: 1.45, range: 1.8, hitT: 0.33, endT: 0.85, dmg: 16, cool: 0.45, sight: 19, voices: ['monster_1', 'unknown_entity_1', 'zombie_roar_2'], roar: 'zombie_roar_1', why: 'Das Echo hat dich erwischt.' },
   brute: { h: 2.6, radius: 0.7, hitR: 1.0, hp: 26, walk: 2.0, run: 4.5, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack_Slam', 'Attack_Swing'], death: 'Death',
     walkRate: 1.2, runRate: 1.1, range: 2.6, hitT: 0.65, endT: 1.4, dmg: 34, cool: 0.8, stunMul: 0.3, sight: 30, voices: ['monster_2', 'daemon_roar_1'], roar: 'daemon_roar_1', steps: 0.5, why: 'Der Wärter hat dich zerquetscht.' },
   weaver: { h: 2.2, radius: 0.45, hitR: 0.6, hp: 7, walk: 1.2, run: 4.6, idle: 'Idle_Listen', hang: 'Idle_Hang', walkA: 'Walk', runA: 'Run', atk: ['Attack'], death: 'Death', hit: 'Hit',
-    walkRate: 1, runRate: 1.1, range: 1.9, hitT: 0.5, endT: 1.05, dmg: 22, cool: 0.6, sight: 16, voices: ['unknown_entity_1', 'monster_1'], roar: 'monster_roar_2', why: 'Der Lauscher hat dich gehört.' },
+    walkRate: 1, runRate: 1.1, range: 1.9, hitT: 0.5, endT: 1.05, dmg: 22, cool: 0.6, sight: 16, voices: ['unknown_entity_1', 'monster_1'], roar: 'monster_roar_2', why: 'Die Weberin hat dich eingesponnen.' },
   dragger: { h: 2.2, radius: 0.5, hitR: 0.7, hp: 12, walk: 1.0, run: 3.4, idle: 'Idle_01', walkA: 'Walk', runA: 'Walk', atk: ['Attack'], death: 'Death', hit: 'Hit',
-    walkRate: 1, runRate: 2.3, range: 2.0, hitT: 0.6, endT: 1.2, dmg: 28, cool: 0.8, sight: 18, voices: ['unknown_entity_distant_1', 'unknown_entity_mx_3'], roar: 'monster_roar_1', why: 'Der Schlepper hat dich geholt.' },
+    walkRate: 1, runRate: 2.3, range: 2.0, hitT: 0.6, endT: 1.2, dmg: 28, cool: 0.8, sight: 18, voices: ['unknown_entity_distant_1', 'unknown_entity_mx_3'], roar: 'monster_roar_1', why: 'Der Fesselmann hat dich geholt.' },
   doll: { h: 0.75, radius: 0.25, hitR: 0.35, hp: 3, idle: 'Idle', walkA: 'Walk', runA: 'Walk', atk: [], sight: 30, dmg: 15, why: 'Die Puppe war schneller.' },
 };
 const _v = new THREE.Vector3(), _eye = new THREE.Vector3();
@@ -161,7 +161,7 @@ class Monster {
     this.mixer.addEventListener('finished', e => this.onFinished(e.action.getClip().name));
     this.pos = this.group.position; this.pos.copy(pos); this.vel = new THREE.Vector3();
     this.home = pos.clone(); this.dir = opts.dir ?? rnd(0, 6.28); this.group.rotation.y = this.dir;
-    this.hp = this.cfg.hp; this.t = 0; this.cool = 0; this.stun = 0; this.voiceT = rnd(3, 9);
+    this.hp = this.cfg.hp * (SPEC[kind] ? dif().hp : 1); this.t = 0; this.cool = 0; this.stun = 0; this.voiceT = rnd(3, 9);
     this.path = null; this.pi = 0; this.repath = 0; this.last = new THREE.Vector3(); this.lostT = 0; this.stuckT = 0;
     this.mode = opts.mode || 'lurk'; this.way = opts.way || null; this.wi = 0; this.waitT = 0;
     this.zone = zoneAt(pos); this.ghost = !!opts.ghost;
@@ -394,7 +394,7 @@ function noise(p, r) {
 }
 // Treffer melden; true = der Leiter rechnet ihn aus
 function netHit(m, n, shot, dir, power = 2) {
-  if (!MP.on || MP.fromNet) return false; mpEv('h', m.nid || 0, Math.round(n * 100), shot ? 1 : 0, dir ? Math.round(dir.x * 100) : 0, dir ? Math.round(dir.y * 100) : 0, dir ? Math.round(dir.z * 100) : 0, Math.round(power * 10));
+  if (!MP.on || MP.fromNet) return false; if (hurtSrc) return !MP.host; mpEv('h', m.nid || 0, Math.round(n * 100), shot ? 1 : 0, dir ? Math.round(dir.x * 100) : 0, dir ? Math.round(dir.y * 100) : 0, dir ? Math.round(dir.z * 100) : 0, Math.round(power * 10));
   if (MP.host) return false; if (!hitDir) play3D(m.group, sv('i_flesh'), 0.9, 4); spawnBlood(m.hitCenter(new THREE.Vector3())); return true;
 }
 // Schreckmoment bei dem Spieler, den das Monster gerade meint

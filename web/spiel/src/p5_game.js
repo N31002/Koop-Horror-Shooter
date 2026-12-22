@@ -324,7 +324,7 @@ function winChapter() {
   fadeOut(() => {
     setState('win'); document.exitPointerLock?.();
     const min = Math.round((performance.now() - flags.t0) / 60000);
-    $('wintxt').innerHTML = 'Der Motor heult auf. Im Rückspiegel bleibt die Stadt zurück –<br>und mit ihr alles, was dort wartet.<br><br>Spielzeit: ' + min + ' Min. · Besiegte Kreaturen: ' + (flags.kills || 0);
+    drawStats.h = ''; drawStats(); $('wintxt').innerHTML = 'Der Motor heult auf. Im Rückspiegel bleibt die Stadt zurück –<br>und mit ihr alles, was dort wartet.<br><br>Spielzeit: ' + min + ' Min. · Schwierigkeit: ' + dif().n;
   }, 1500);
 }
 function fadeOut(fn, ms = 1200, txt = '') {
@@ -342,7 +342,7 @@ function respawn(fall, reset = !MP.on) {
     if (m.kind === 'brute') { m.pos.copy(m.home); m.startChase(); continue; }
     m.pos.copy(m.home); m.path = null; m.setState(m.mode === 'hang' ? 'hang' : m.mode === 'patrol' ? 'patrol' : 'idle'); m.cool = 1.5;
   }
-  if (finale && !flags.exitOpen && reset) { finale.t = Math.max(finale.t, 40); hotelRun.fw = Math.min(hotelRun.fw, 1); } if (hotelRun.hold > 0 && reset) { hotelRun.hold = Math.max(hotelRun.hold, 35); hotelRun.wave = Math.min(hotelRun.wave, 1); } if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (flags.siren && !flags.bunkerDoor && reset) { forestRun.hold = Math.max(forestRun.hold, 45); forestRun.wave = Math.min(forestRun.wave, 1); } if (bunkerRun.hold > 0 && reset) { bunkerRun.hold = Math.max(bunkerRun.hold, 35); bunkerRun.wave = Math.min(bunkerRun.wave, 1); } if (reset) { horde.q = 0; horde.next = Math.max(horde.next, 35); } if (player.down) mpUp(); mpSpread();
+  if (finale && !flags.exitOpen && reset) { finale.t = Math.max(finale.t, 40); hotelRun.fw = Math.min(hotelRun.fw, 1); } if (hotelRun.hold > 0 && reset) { hotelRun.hold = Math.max(hotelRun.hold, 35); hotelRun.wave = Math.min(hotelRun.wave, 1); } if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (flags.siren && !flags.bunkerDoor && reset) { forestRun.hold = Math.max(forestRun.hold, 45); forestRun.wave = Math.min(forestRun.wave, 1); } if (bunkerRun.hold > 0 && reset) { bunkerRun.hold = Math.max(bunkerRun.hold, 35); bunkerRun.wave = Math.min(bunkerRun.wave, 1); } if (reset) { horde.q = 0; regie.ph = 'ruhe'; regie.t = Math.max(regie.t, 35); regie.sp = Math.max(regie.sp, 25); } SOLO.n = 0; player.mark = player.twist = player.ten = 0; bonds.length = 0; if (player.down) mpUp(); mpSpread();
   if (!fall) { setState('play'); lock(); }
 }
 
@@ -377,11 +377,12 @@ addEventListener('keydown', e => {
   }
   if (state === 'note') { if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') hideUI(); return; }
   if (state !== 'play') return;
-  if (player.down) { if (e.code === 'Escape' && (noLock || window.__nolock)) setState('pause'); return; }
+  if (player.down) { if (e.code === 'KeyR') reload(); if (e.code === 'KeyT' && !e.repeat) callSmart(); if (e.code === 'Escape' && (noLock || window.__nolock)) setState('pause'); return; }
   keys[e.code] = true;
   if (e.code === 'KeyF') { player.light = !player.light; play('button_1', 0.35, 1.4); }
   if (e.code === 'KeyR') reload(); if (e.code === 'KeyX' && !e.repeat) setZoom(!player.aim);
   if (e.code === 'KeyH') heal(); if (e.code === 'KeyV' && !e.repeat) shove();
+  if (!e.repeat) { if (e.code === 'Digit4') throwGear('molo'); if (e.code === 'Digit5') throwGear('pipe'); if (e.code === 'KeyB') takePills(); if (e.code === 'KeyN') giveGear(); if (e.code === 'KeyT') callSmart(); }
   if (e.code === 'KeyQ') cycleWeapon(1);
   for (const w of ORDER) if (e.code === 'Digit' + WEAPONS[w].key) selectWeapon(w);
   if (e.code === 'KeyG' && !e.repeat) dropWeapon();
@@ -391,7 +392,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && player.onGround) player.vel.y = 5.5;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('wheel', e => { if (state === 'play') cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+addEventListener('wheel', e => { if (state === 'play' && !player.down) cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 addEventListener('contextmenu', e => { if (state === 'play') e.preventDefault(); });
 canvas.addEventListener('mousedown', e => {
   if (state !== 'play') return;
@@ -409,7 +410,7 @@ $('pcheck').onclick = () => respawn();
 $('pmenu').onclick = () => { menuBack = 'pause'; setState('confirm'); };
 $('c_yes').onclick = () => location.reload(); setupLobby();
 const OPT = {
-  sens: v => (+v).toFixed(2) + '×', vol: v => Math.round(v * 100) + ' %', fov: v => v + '°', bright: v => Math.round(v * 100) + ' %',
+  sens: v => (+v).toFixed(2) + '×', vol: v => Math.round(v * 100) + ' %', fov: v => v + '°', mus: v => Math.round(v * 100) + ' %', bright: v => Math.round(v * 100) + ' %',
 };
 function applySettings() {
   listener.setMasterVolume(SET.vol);
@@ -429,7 +430,7 @@ for (const k in SET_DEF) {
   el.addEventListener('input', () => { SET[k] = el.type === 'checkbox' ? el.checked : +el.value; if (OPT[k]) $('v_' + k).textContent = OPT[k](SET[k]); applySettings(); saveSettings(); });
 }
 syncOpts(); applySettings();
-$('o_reset').onclick = () => { Object.assign(SET, SET_DEF); syncOpts(); applySettings(); saveSettings(); };
+$('o_reset').onclick = () => { Object.assign(SET, SET_DEF, { diff: SET.diff }); syncOpts(); applySettings(); saveSettings(); };
 $('note').onclick = () => hideUI();
 $('retry').onclick = () => respawn();
 $('fresh').onclick = $('again').onclick = () => location.reload();
@@ -467,6 +468,7 @@ function updateHUD(dt) {
   if ($('ammo').dataset.h !== am) { $('ammo').dataset.h = am; $('ammo').innerHTML = am; }
   const it = [];
   if (inv.bandages) it.push('Verband ×' + inv.bandages + ' <b>[H]</b>');
+  for (const k in GEAR) if (gear[k]) it.push(GEAR[k].n + ' ×' + gear[k] + ' <b>[' + GEAR[k].key + ']</b>');
   if (inv.fuel && !flags.gen) it.push('Benzinkanister');
   if (inv.batteries && !flags.bunkerDoor) it.push('Autobatterie ×' + inv.batteries);
   if (inv.card && !flags.vaultOpen) it.push('Schlüsselkarte Stufe 2');
@@ -477,7 +479,7 @@ function updateHUD(dt) {
   if ($('inv').dataset.h !== ih) { $('inv').dataset.h = ih; $('inv').innerHTML = ih; }
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('msg').style.opacity = 0; }
   if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').style.opacity = 0; }
-  renderTasks(); drawTeam();
+  renderTasks(); drawTeam(); { const s = bonds.some(B => B.a === (MP.me || 'ich') || B.b === (MP.me || 'ich')) ? 'GEKETTET' : player.mark > 0 ? 'BLUTSPUR ' + Math.ceil(player.mark) + ' s' : ''; if ($('cond').textContent !== s) $('cond').textContent = s; }
   $('info').textContent = fpsTxt;
 }
 
@@ -559,7 +561,7 @@ function updateWorld(dt, t) {
   const amb = zone === 'yard' || zone === 'forest' ? (zoneT > 0.5 ? AMB.forest : AMB.yard) : AMB[zone];
   for (const k of ['ambience_d28_outdoors', 'ambience_pressure_mx_1_loop', 'ambience_natural_mx_1_loop', 'ambience_the_mystery_1', 'ambience_it_sees_you_1', 'ambience_nightmares_mx_1_loop'])
     loopVol(k, (amb[k] || 0) * (chaseCount ? 0.5 : 1));
-  loopVol('ambience_it_is_getting_closer_mx_1_loop', chaseCount ? 0.6 : 0);
+  loopVol('ambience_it_is_getting_closer_mx_1_loop', chaseCount && !music.cur ? 0.6 : 0);
   // Schatten folgen dem Spieler
   const d = sun.userData.dir || SUN_DIR;
   sun.target.position.set(Math.round(player.pos.x / 4) * 4, 0, Math.round(player.pos.z / 4) * 4);
@@ -588,11 +590,11 @@ function updateMonsters(dt) {
       if (m.kind === 'doll') m.seenAny = anySees(() => m.isSeen()); withTarget(t, () => m.update(dt)); m.zone = zoneAt(m.pos);
     } else netMonster(m, dt);
     if (near && !m.off && (m.state === 'chase' || m.state === 'attack' || m.state === 'scream') && (!MP.on || m.pos.distanceTo(player.pos) < 30)) n++;
-    if (m.state === 'dead' && !m.counted) { m.counted = true; flags.kills = (flags.kills || 0) + 1; }
+    if (m.state === 'dead' && !m.counted) { m.counted = true; flags.kills = (flags.kills || 0) + 1; countKill(m); }
   }
   if (n && !chaseCount && performance.now() - (flags.stT || 0) > 20000) { flags.stT = performance.now(); play(pick(['sfx_stinger_mx_2', 'sfx_stinger_mx_4']), 0.55); }
   chaseCount = n;
-  updateGhosts(dt);
+  updateGhosts(dt); updateTeamplay(dt);
   updateBlood(dt);
 }
 
@@ -602,7 +604,7 @@ let fpsAcc = 0, fpsN = 0, fpsTxt = '';
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  updateLoops(dt);
+  updateLoops(dt); updateMusic(dt);
   post.uniforms.uTime.value = t;
   if (scare) {
     updateScare(dt); if (MP.on && live()) { updateMonsters(dt); updatePhysics(dt); updateWorld(dt, t); } mpTick(dt);
@@ -620,7 +622,7 @@ function frame() {
   if (state === 'mp' && MP.g && !MP.on) updateStage(dt, t);
   if (window.__camO) { camera.position.set(...__camO.p); camera.rotation.set(...__camO.r, 'YXZ'); camera.far = 400; camera.updateProjectionMatrix(); }
   renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera);
-  if (arms.holder && !player.down && (state === 'play' || state === 'note' || state === 'keypad')) { renderer.clearDepth(); renderer.render(fpScene, fpCam); }
+  if (arms.holder && (!player.down || isGun(player.weapon)) && (state === 'play' || state === 'note' || state === 'keypad')) { renderer.clearDepth(); renderer.render(fpScene, fpCam); }
   renderer.setRenderTarget(null); renderer.clear(); renderer.render(postScene, postCam);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsTxt = Math.round(fpsN / fpsAcc) + ' FPS'; fpsAcc = 0; fpsN = 0; }
@@ -640,7 +642,7 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
   buildNav('yard', -68, -27, 68, YZ + YH * YT + 0.5, 0.5);
   buildSafe();   // schon jetzt: Fundorte werden auf Erreichbarkeit geprüft
   setupArms();
-  setupGame(); placeWeapons(); LT('spiel');
+  setupGame(); placeWeapons(); placeGear(); LT('spiel');
   Math.random = REAL_RANDOM; $('loadtxt').textContent = 'Wege werden berechnet …';
   await new Promise(r => setTimeout(r, 30));
   LT('nav werk'); buildNav('forest', -62, -166, 62, -24, 0.5);
@@ -654,12 +656,12 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
   camera.position.set(player.pos.x, EYE, player.pos.z); camera.rotation.set(player.pitch, player.yaw, 0);
   updateWorld(0.016, 0);
   renderer.compile(scene, camera);
-  setState('start'); mpReady();
+  buildThreads(); setState('start'); drawDiff(); mpReady();
   frame();
 })().catch(e => { $('loadtxt').textContent = 'Fehler: ' + e.message; console.error(e); });
 
 // Test-Hilfen
-window.__t = {
+window.__t = { flowTo, hordeSpot, blk: (a, b) => blocked(a, b), MCFG, ZK: ZKINDS, placeGearLog: () => placeGear.log, mk: (k, x, y, z, o) => mkMon(k, new THREE.Vector3(x, y, z), o), gear, ST, SPEC, bonds, threads, thrown, blazes, regie, music, SOLO, known, dif, regieSpecial, regieStep, throwGear, takePills, giveGear, callSmart, callOut, echoCall, addBond, cutThread, blaze, blast, goDown, drawStats, winChapter, updateMusic, SET, wardenWave, lampOn,
   buffers, sv, SFXN, MSND, listener, gunSound, underRoof, tails,
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },

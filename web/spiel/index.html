@@ -129,6 +129,14 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .mate.down{color:#ff7a66}.mate.down img{filter:grayscale(1) brightness(.6)}
 #downed{position:absolute;left:0;right:0;top:36%;display:none;flex-direction:column;gap:8px;text-shadow:0 2px 6px #000}#downed.on{display:flex}
 #downed b{font:700 clamp(30px,5vw,52px) Oswald,Impact,sans-serif;letter-spacing:.06em;color:#d02a22}#downed span{font-size:17px}
+#downed .dbar{width:220px;height:7px;margin:4px auto 0;background:#0008;border:1px solid #fff3}#downed .dbar i{display:block;height:100%;background:#d02a22}
+#spec{position:absolute;left:0;right:0;top:92px;opacity:0;transition:opacity .7s;text-shadow:0 2px 5px #000;padding:0 18%}#spec b{display:block;font:700 clamp(26px,3.4vw,38px)/1.2 Oswald,Impact,sans-serif;letter-spacing:.05em;color:#e8e1d0}#spec span{font-size:16px;line-height:1.45;color:#d3c6ae}
+#calls{position:absolute;left:22px;top:46%;text-align:left;font:400 16px/1.4 "Special Elite",serif;text-shadow:0 2px 3px #000;color:#e8e1d0;max-width:min(420px,42vw)}#calls p{margin:3px 0}#calls b{font:500 15px Oswald,sans-serif;color:#e0b48a}#calls .fake{color:#c9bfd8;animation:fk .9s steps(3) infinite}@keyframes fk{50%{opacity:.55}}
+#win,#ctrl{overflow:auto;justify-content:safe center}#win h1{font-size:clamp(34px,6vh,64px);margin:10px 0 0}#win .sub{margin:6px 0 10px}@media(min-width:900px){#ctrl .mpanel{max-width:1060px;width:94vw}#ctrl .keys{grid-template-columns:auto 1fr auto 1fr}}
+#cond{position:absolute;left:20px;bottom:196px;font:700 15px Oswald,sans-serif;letter-spacing:.05em;color:#ff5a44;text-shadow:0 2px 3px #000}
+.dlab{font:500 15px Oswald,sans-serif;letter-spacing:.04em;color:#b5ad9c;margin-top:2px}
+.diff{display:flex;gap:4px;margin-bottom:6px}.mbtns .diff button,.diff button{flex:1;width:auto;min-height:38px;padding:7px 4px;font-size:14px;letter-spacing:.02em;text-align:center;background:#1a1c1ee0;border:1px solid #3a352d}.diff button.on{background:#7a1717;border-color:#b32020;color:#fff}.diff button:disabled:not(.on){opacity:.35}.diff button:disabled.on{opacity:1}
+#winstat{border-collapse:collapse;margin:6px 0 18px;font:500 16px Oswald,sans-serif;letter-spacing:.02em;color:#e8e1d0}#winstat th,#winstat td{padding:5px 16px;border-bottom:1px solid #ffffff1c;text-align:right;font-variant-numeric:tabular-nums}#winstat th[scope=row]{text-align:left;font-weight:400;color:#b5ad9c}#winstat th[scope=col]{color:#e0b48a}
 @media(max-width:760px){#roombar{grid-template-columns:1fr;gap:10px}#chatlog{height:54px}.chr img{aspect-ratio:2/1}#roomact{flex-flow:row wrap}#roomact .small{width:100%}#roomact button{flex:1;font-size:16px}.slot small{display:none}}
 </style>
 </head>
@@ -147,6 +155,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <h1>TIEFENRUH</h1>
     <p class="sub">Kapitel 1 · Anlage 7</p>
     <nav class="mbtns">
+      <div class="dlab">Schwierigkeit</div><div class="diff" role="group" aria-label="Schwierigkeit"></div>
       <button id="go">Allein spielen</button>
       <button id="mpbtn">Mehrspieler</button>
       <button data-open="opts">Einstellungen</button>
@@ -186,7 +195,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div id="roombar">
       <div id="chars" role="group" aria-label="Figur wählen"></div>
       <div id="chat"><div id="chatlog" role="log" aria-label="Chat"></div><form id="chatform"><input id="chatin" maxlength="120" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht"><button>Senden</button></form></div>
-      <div id="roomact"><p id="roominfo" class="small" aria-live="polite"></p><button id="mpinvite" class="ghost" hidden>Einladungslink kopieren</button><button id="mpready">Bereit</button><button id="mpstart" hidden>Spiel starten</button><button id="mpleave" class="ghost">Lobby verlassen</button></div>
+      <div id="roomact"><div class="diff" id="roomdiff" role="group" aria-label="Schwierigkeit"></div><p id="roominfo" class="small" aria-live="polite"></p><button id="mpinvite" class="ghost" hidden>Einladungslink kopieren</button><button id="mpready">Bereit</button><button id="mpstart" hidden>Spiel starten</button><button id="mpleave" class="ghost">Lobby verlassen</button></div>
     </div>
   </div>
 </div>
@@ -197,6 +206,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div class="opts">
       <label for="o_sens">Mausempfindlichkeit</label><input type="range" id="o_sens" min="0.3" max="2.5" step="0.05"><output id="v_sens"></output>
       <label for="o_vol">Lautstärke</label><input type="range" id="o_vol" min="0" max="1" step="0.05"><output id="v_vol"></output>
+      <label for="o_mus">Musik</label><input type="range" id="o_mus" min="0" max="1" step="0.05"><output id="v_mus"></output>
       <label for="o_fov">Sichtfeld</label><input type="range" id="o_fov" min="60" max="95" step="1"><output id="v_fov"></output>
       <label for="o_bright">Helligkeit</label><input type="range" id="o_bright" min="0.6" max="1.8" step="0.05"><output id="v_bright"></output>
       <label for="o_inv">Maus Y umkehren</label><input type="checkbox" id="o_inv"><output></output>
@@ -225,7 +235,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
       <b>X / Mausrad drücken</b><span>Zielfernrohr (nur bei Waffen mit Visier)</span>
       <b>Rechte Maustaste / V</b><span>Wegstoßen (Gegner taumeln zurück)</span>
       <b>R</b><span>Nachladen</span>
-      <b>H</b><span>Verband benutzen</span>
+      <b>H</b><span>Verband benutzen (stoppt auch Blutspuren)</span>
+      <b>B</b><span>Schmerztabletten schlucken</span>
+      <b>4 / 5</b><span>Molotow / Rohrbombe werfen</span>
+      <b>N</b><span>Mitspieler ansehen und etwas geben</span>
+      <b>T</b><span>Zuruf (passt sich dem an, was du ansiehst)</span>
       <b>Esc</b><span>Pause (im Mehrspieler läuft das Spiel weiter)</span>
     </div>
     <div class="btns"><button class="back">Zurück</button></div>
@@ -246,14 +260,17 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div id="dead" class="layer"><h1>DU BIST TOT</h1><p class="sub" id="deadtxt"></p><div class="btns"><button id="retry">Vom Checkpoint</button><button id="fresh" class="ghost">Ganz neu</button></div></div>
 
-<div id="win" class="layer"><h1>KAPITEL 1 GESCHAFFT</h1><p class="sub" id="wintxt"></p><button id="again">Nochmal spielen</button></div>
+<div id="win" class="layer"><h1>KAPITEL 1 GESCHAFFT</h1><p class="sub" id="wintxt"></p><table id="winstat"></table><button id="again">Nochmal spielen</button></div>
 
 <div id="hud">
   <div id="scope"></div><div id="cross"></div>
   <div id="tasks"></div>
   <div id="timer"></div>
   <div id="team"></div>
-  <div id="downed"><b>DU BIST AM BODEN</b><span id="downt"></span></div>
+  <div id="downed"><b>DU BIST AM BODEN</b><span id="downt"></span><div class="dbar"><i id="downbar"></i></div></div>
+  <div id="spec" aria-live="polite"></div>
+  <div id="calls" aria-live="polite"></div>
+  <div id="cond"></div>
   <div id="msg"></div>
   <div id="prompt"></div>
   <div id="stats">

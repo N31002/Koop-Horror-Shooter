@@ -4,7 +4,7 @@
 const REAL_RANDOM = Math.random;
 function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 8, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 9, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -27,7 +27,7 @@ function mpApply(key, who, quiet) {
     return;
   }
   MP.applying = key; try {
-    if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker(); else if (key === 'S') W.openSchott(); else if (key === 'V') W.openVault(); else if (key === 'R') W.openGrille();
+    if (key[0] === 't') { const t = threads[+key.slice(1)]; if (t) cutThread(t, quiet); } else if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker(); else if (key === 'S') W.openSchott(); else if (key === 'V') W.openVault(); else if (key === 'R') W.openGrille();
     else if (key[0] === 'M') {
       const n = +key[1]; for (const [i, t] of [[3, 'lift'], [4, 'escape'], [5, 'stairs'], [6, 'mtrain'], [7, 'cescape']]) if (n >= i) done.add(t);
       if (quiet) { const f = { 2: 'inBunker', 4: 'inOffice', 5: 'inMetro', 6: 'inCity' }[n]; if (f) flags[f] = true; }
@@ -42,7 +42,7 @@ const mates = () => [...MP.av.values()].filter(a => a.play && a.init && a.age < 
 const targets = () => { const l = mates().filter(a => !a.down && !a.fade && a.age < 5); if (!player.down) l.push(player); return l; };
 function mpTarget(m) {
   let b = null, bd = 1e9; const near = zoneAt(m.pos);
-  for (const t of targets()) { const z = zoneAt(t.pos); if (z !== near && !(m.pos.x < 200 && t.pos.x < 200 && Math.abs(m.pos.z - t.pos.z) < 45)) continue; const d = t.pos.distanceTo(m.pos) * (m.tg === t ? 0.7 : 1); if (d < bd) { bd = d; b = t; } }
+  for (const t of targets()) { const z = zoneAt(t.pos); if (z !== near && !(m.pos.x < 200 && t.pos.x < 200 && Math.abs(m.pos.z - t.pos.z) < 45)) continue; const d = t.pos.distanceTo(m.pos) * (m.tg === t ? 0.7 : 1) * (t.mark > 0 ? 0.35 : 1); if (d < bd) { bd = d; b = t; } }
   return m.tg = b;
 }
 // Rechnet mit den Werten eines Mitspielers, als wäre er der Spieler an diesem Rechner
@@ -98,6 +98,13 @@ function mpEvent(a, ev) {
     case 'D': if (mine && a.id === MP.hostId) { const k = KINDS[v[2]], q = monsters.find(q => q.nid === v[3]); hurtPlayer(num(v[1], 0, 60), MCFG[k]?.why || '', k, q); } return;
     case 'H': if (a.id === MP.hostId) hordeCry(String(v[0] || '').slice(0, 80)); return;
     case 'R': if (mine && player.down) mpRevive(a); return;
+    case 'T': if (MP.host) threadAlarm(new THREE.Vector3(n(0), a.pos.y, n(1))); return;
+    case 'B': if (a.id === MP.hostId) addBond(String(v[0]), v[1] ? String(v[1]) : null, v[2], n(3), n(4), n(5)); return;
+    case 'b': { const V3 = i => new THREE.Vector3(n(i), n(i + 1), n(i + 2)), q = V3(4); if (q.length() > 25) q.setLength(25); if (thrown.length < 12) spawnThrown(v[0] ? 'pipe' : 'molo', V3(1), q, false); a.fig?.overlay('swing', 0.45); return; }
+    case 'F': if (blazes.length < 8) blaze(new THREE.Vector3(n(0), n(1), n(2))); return;
+    case 'c': if (typeof v[0] === 'string') showCall(a.name, a.c, v[0].slice(0, 44), new THREE.Vector3(n(1), n(2), n(3))); return;
+    case 'e': if (mine) gotGear(a, num(v[1], 0, 4) | 0); return;
+    case 'k': if (mine && a.id === MP.hostId) { ST.k++; if (v[1]) ST.sp++; } return;
     case 'w': if (WLIST[v[1]] && drops.length < 40) spawnDrop(WLIST[v[1]], new THREE.Vector3(n(2), n(3), n(4)), new THREE.Vector3(num(v[5], -9, 9), num(v[6], -9, 9), num(v[7], -9, 9)), n(8), num(v[9], 0, 10), String(v[0]).slice(0, 24), a.pos.clone()); return;
     case 'W': { const b = drops.find(b => b.key === v[0]); if (b) removeDrop(b); return; }
     case 'd': { const d = hotel.doors[v[0]]; if (!d) return; d.target = v[1] ? 1 : 0; d.swing = v[2] < 0 ? -1 : 1; d.fast = 0; if (!v[3]) d.locked = false; d.mpT = performance.now(); playAt(new THREE.Vector3(d.x, 1.2, d.z), 'door_1_open', 0.7, 3); return; }
@@ -105,9 +112,9 @@ function mpEvent(a, ev) {
 }
 // ---------------------------------------------------------------- Zu Boden gehen und aufhelfen
 function mpDown() {
-  if (player.down) return; player.down = true; $('prompt').textContent = ''; player.hp = 0; player.reloading = 0; MP.down = 25; MP.downT = performance.now(); if (state !== 'play') { uiOpen = null; setState('play'); } for (const k in keys) keys[k] = false; $('downed').classList.add('on');
+  if (player.down) return; player.down = true; $('prompt').textContent = ''; player.hp = 0; player.reloading = 0; player.crouch = false; MP.down = 25; MP.downT = performance.now(); if (state !== 'play') { uiOpen = null; setState('play'); } for (const k in keys) keys[k] = false; $('downed').classList.add('on');
 }
-function mpUp() { player.down = false; MP.down = 0; $('downed').classList.remove('on'); }
+function mpUp() { player.down = false; MP.down = 0; $('downed').classList.remove('on'); standUp(); }
 function mpRevive(a) { mpUp(); player.hp = 40; player.regenT = 3; player.slowT = 1; play('medkit_use', 0.8); message(esc(a.name) + ' hat dir aufgeholfen.'); }
 function updateDown(dt) {
   if (!player.down) return; dt = Math.min(1.5, (performance.now() - (MP.downT || 0)) / 1000); MP.downT = performance.now(); const all = mates().every(a => a.down); if (all && MP.down > 4) MP.down = 4; MP.down -= dt; $('downt').textContent = all ? 'Niemand ist mehr auf den Beinen …' : 'Ein Mitspieler kann dir aufhelfen · sonst weiter am Checkpoint in ' + Math.ceil(Math.max(0, MP.down)) + ' s';
@@ -121,11 +128,11 @@ function mpTick(dt) {
   if (!MP.on || MP.acc < 0.07) return; MP.acc = 0; mpSend();
 }
 function mpSend() {
-  if (!MP.room) return; const p = { v: MV, n: MP.name || CHARS[MP.c].name, c: MP.c, g: MP.g, st: MP.st, t0: MP.t0, seed: MP.seed, hash: MP.hash, rd: MP.rd ? 1 : null, cd: MP.cd || null, ch: MP.st === 'lobby' && MP.chatN ? [MP.chatN, MP.chatT] : null, s: null, e: null, w: null, m: null, dr: null, hid: document.hidden ? 1 : null };
+  if (!MP.room) return; const p = { v: MV, n: MP.name || CHARS[MP.c].name, c: MP.c, g: MP.g, st: MP.st, t0: MP.t0, seed: MP.seed, hash: MP.hash, rd: MP.rd ? 1 : null, cd: MP.cd || null, df: MP.host || !MP.on && MP.lead ? (MP.on ? MP.df : SET.diff) : null, q: null, ch: MP.st === 'lobby' && MP.chatN ? [MP.chatN, MP.chatT] : null, s: null, e: null, w: null, m: null, dr: null, hid: document.hidden ? 1 : null };
   if (MP.on) {
     const now = performance.now(), P = player; while (MP.ev.length && (MP.ev.length > 24 || now - MP.evAge[0] > 2500)) { MP.ev.shift(); MP.evAge.shift(); }
     const r = v => Math.round(v * 100) / 100; p.k = Math.floor(now / 1000) % 1000;
-    p.s = [r(P.pos.x), r(P.pos.y), r(P.pos.z), r(Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw))), r(P.pitch), r(P.vel.x), r(P.vel.z), (P.crouch ? 1 : 0) | (P.light && P.battery > 0 ? 2 : 0) | (P.down ? 4 : 0) | (P.onGround ? 0 : 8) | (flags.fading ? 16 : 0), WLIST.indexOf(P.weapon), Math.round(P.hp)];
+    p.s = [r(P.pos.x), r(P.pos.y), r(P.pos.z), r(Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw))), r(P.pitch), r(P.vel.x), r(P.vel.z), (P.crouch ? 1 : 0) | (P.light && P.battery > 0 ? 2 : 0) | (P.down ? 4 : 0) | (P.onGround ? 0 : 8) | (flags.fading ? 16 : 0) | (P.mark > 0 ? 32 : 0), WLIST.indexOf(P.weapon), Math.round(P.hp), Math.round((P.ten || 0) * 10)]; if (flags.won) p.q = statRow();
     p.e = MP.ev; p.w = MP.log; if (MP.host) { p.m = packMonsters(); if (mapIdx === 3) p.dr = hotel.doors.map(d => d.target > 0.5 ? 1 : 0).join(''); }
     while (p.m && p.m.length > 4 && JSON.stringify(p).length > 3700) p.m.pop();
     if (JSON.stringify(p).length > 3900) p.e = MP.ev.slice(-6);
@@ -149,24 +156,25 @@ function mpReceive() {
     if (!MP.g || p.g !== MP.g) continue; ids.add(id); let a = MP.av.get(id);
     if (!a) { a = { id, pos: new THREE.Vector3(), np: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, evN: -1, age: 0, step: 0 }; MP.av.set(id, a); }
     a.name = cleanName(p.n); a.c = num(p.c, 0, 3) | 0; a.t0 = num(p.t0, 0, 1e15); const pl = p.st === 'play'; if (pl && !a.play && MP.on) message('<b>' + esc(a.name) + '</b> ist dabei.', 3); a.play = pl; a.st = p.st; a.hash = p.hash; if (a.sig === sig) continue; a.sig = sig; a.seenAt = performance.now();
-    if (Array.isArray(p.s)) { const s = p.s.map(v => num(v)); a.np.set(s[0], s[1], s[2]); a.nyaw = s[3]; a.npitch = num(s[4], -1.5, 1.5); a.vel.set(num(s[5], -12, 12), 0, num(s[6], -12, 12)); a.crouch = !!(s[7] & 1); a.light = !!(s[7] & 2); a.down = !!(s[7] & 4); a.air = !!(s[7] & 8); a.fade = !!(s[7] & 16); a.weapon = WLIST[s[8]] || 'fists'; a.hp = num(s[9], 0, 100); if (!a.init) { a.init = true; a.pos.copy(a.np); a.yaw = a.nyaw; } }
+    if (Array.isArray(p.s)) { const s = p.s.map(v => num(v)); a.np.set(s[0], s[1], s[2]); a.nyaw = s[3]; a.npitch = num(s[4], -1.5, 1.5); a.vel.set(num(s[5], -12, 12), 0, num(s[6], -12, 12)); a.crouch = !!(s[7] & 1); a.light = !!(s[7] & 2); a.down = !!(s[7] & 4); a.air = !!(s[7] & 8); a.fade = !!(s[7] & 16); a.mark = s[7] & 32 ? 1 : 0; a.ten = num(s[10], 0, 10) / 10; a.weapon = WLIST[s[8]] || 'fists'; a.hp = num(s[9], 0, 100); if (!a.init) { a.init = true; a.pos.copy(a.np); a.yaw = a.nyaw; } }
+    if (Array.isArray(p.q)) { a.q = Array.from({ length: 9 }, (_, i) => num(p.q[i], 0, 1e6)); drawStats(); } if (typeof p.df === 'number' && (MP.on ? id === MP.hostId : !MP.lead)) { const o = MP.df; MP.df = num(p.df, 0, 3) | 0; if (o !== MP.df) drawDiff(); }
     if (!MP.on) continue;
     if (Array.isArray(p.w)) { const neu = p.w.slice(0, 200).filter(k => !MP.log.includes(k)); const lastM = neu.filter(k => typeof k === 'string' && k[0] === 'M').pop(); for (const k of neu) mpApply(k, a, neu.length > 3 && String(k)[0] === 'M' && k !== lastM); }
     if (Array.isArray(p.e)) { const mx = p.e.reduce((q, e) => Math.max(q, Array.isArray(e) ? num(e[0], 0, 1e9) : 0), 0); if (a.evN < 0) a.evN = mx; else { const from = a.evN; a.evN = Math.max(a.evN, mx); for (const e of p.e.slice(0, 40)) if (Array.isArray(e) && e[0] > from) { try { mpEvent(a, e); } catch (x) { console.warn('Ereignis', x); } } } }
     if (!MP.host && id === MP.hostId) { unpackMonsters(p.m); if (typeof p.dr === 'string') hotel.doors.forEach((d, i) => { const t = p.dr[i] === '1' ? 1 : 0; if (p.dr.length === hotel.doors.length && d.target !== t && performance.now() - (d.mpT || 0) > 1200) { d.target = t; d.fast = 1; } }); }
   }
-  for (const [id, a] of MP.av) if (!ids.has(id)) { if (a.fig) { a.fig.remove(); interactables.splice(interactables.indexOf(a.it), 1); } MP.av.delete(id); if (MP.on && a.play) message(esc(a.name) + ' hat das Spiel verlassen.', 4); }
+  for (const [id, a] of MP.av) if (!ids.has(id)) { if (a.fig) { a.fig.remove(); for (const q of [a.it, a.it2]) { const i = interactables.indexOf(q); if (i >= 0) interactables.splice(i, 1); } } MP.av.delete(id); if (MP.on && a.play) message(esc(a.name) + ' hat das Spiel verlassen.', 4); }
   if (state === 'mp') drawLobby(); else if (MP.on && mpFreeChar()) mpSend();          // gleiche Figur doppelt: der Spätere weicht aus
 }
 function updateMate(a, dt) {
   if (!MP.on || !a.play || !a.init) return; a.age = (performance.now() - a.seenAt) / 1000; if (a.age > 12) { if (a.fig) { a.fig.group.visible = false; a.down = false; } return; }
   if (!a.fig || a.fig.ci !== a.c) {
     if (a.fig) a.fig.remove(); if (!buildChar(a.c)) return; a.fig = new Avatar(a.c, a.name); a.fig.group.position.copy(a.pos);
-    if (!a.it) { a.it = addInteract(a.fig.group, () => a.name + ' aufhelfen', () => { mpEv('R', a.id); play('medkit_use', 0.7); a.down = false; message('Du hilfst ' + esc(a.name) + ' auf.'); }, { range: 2.4, radius: 0.7, enabled: () => a.down && !player.down }); a.it.sphere.radius = 0.7; }
+    if (!a.it) { a.it = addInteract(a.fig.group, () => a.name + ' aufhelfen', () => { mpEv('R', a.id); play('medkit_use', 0.7); a.down = false; ST.rev++; message('Du hilfst ' + esc(a.name) + ' auf.'); }, { range: 2.4, radius: 0.7, enabled: () => a.down && !player.down }); a.it.sphere.radius = 0.7; a.it2 = addInteract(a.fig.group, () => a.name + ' verbinden (' + Math.round(a.hp) + ' Leben)', () => mateHeal(a), { range: 2.2, radius: 0.4, enabled: () => !a.down && a.hp < 75 && inv.bandages > 0 && !player.down }); a.it2.sphere.radius = 0.4; }
   }
   a.fig.setName(a.name); const e = Math.min(a.age, 0.25), x = a.np.x + a.vel.x * e, z = a.np.z + a.vel.z * e, far = Math.hypot(x - a.pos.x, z - a.pos.z) > 4, k = far ? 1 : 1 - Math.exp(-dt * 13);
   a.pos.x += (x - a.pos.x) * k; a.pos.z += (z - a.pos.z) * k; a.pos.y += (a.np.y - a.pos.y) * k; a.yaw += Math.atan2(Math.sin(a.nyaw - a.yaw), Math.cos(a.nyaw - a.yaw)) * k; a.pitch += (a.npitch - a.pitch) * k;
-  const d = a.pos.distanceTo(player.pos), F = a.fig; F.group.visible = zoneAt(a.pos) === zone || a.pos.x < 200 && player.pos.x < 200; F.pos.copy(a.pos); F.yaw = a.yaw; F.pitch = a.pitch; F.vel.copy(a.vel); if (F.group.visible && d < 90) F.update(dt, a); F.tag.visible = d < 45;
+  const d = a.pos.distanceTo(player.pos), F = a.fig; F.group.visible = zoneAt(a.pos) === zone || a.pos.x < 200 && player.pos.x < 200; F.pos.copy(a.pos); F.yaw = a.yaw; F.pitch = a.pitch; F.vel.copy(a.vel); if (F.group.visible && d < 90) F.update(dt, a); F.tag.visible = d < 45; if (F.group.visible) tickOutline(a, d); a.it2.sphere.center.set(a.pos.x, a.pos.y + 1.2, a.pos.z);
   a.it.sphere.center.set(a.pos.x, a.pos.y + 0.5, a.pos.z);
   if (!a.down) { const v = Math.hypot(a.vel.x, a.vel.z); if (v > 0.6 && !a.air) { a.step += v * dt; if (a.step > (v > 4 ? 1.7 : 1.3)) { a.step = 0; if (d < 25) playAt(a.pos.clone(), zone === 'forest' ? 'footstep_dirt_ufx_' + (1 + (Math.random() * 4 | 0)) : zone === 'hotel' ? 'footstep_wood_a_' + (1 + (Math.random() * 4 | 0)) : 'footstep_concrete_a_' + (1 + (Math.random() * 4 | 0)), v > 4 ? 0.5 : 0.28, 3, rnd(0.9, 1.1)); if (MP.host) noise(a.pos, v > 4 ? 12 : a.crouch ? 1 : 3.5); } } pushBodies(a.pos, RADIUS, a.vel.x, a.vel.z, 1); }
 }
@@ -228,7 +236,7 @@ function joinGame(g, force) {
 function leaveGame() { resetRoom(); clearStage(); MP.g = null; MP.st = 'menu'; MP.lead = false; for (const a of MP.av.values()) a.fig?.remove(); MP.av.clear(); mpSend(); drawLobby(); }
 const taken = () => { const s = new Set(); if (MP.g) for (const a of MP.av.values()) if (a.c !== undefined) s.add(a.c); return s; };
 function mpFreeChar() { const L = games()[MP.g] || [], s = new Set(L.filter(q => q.t0 < MP.t0 || q.t0 === MP.t0 && q.id < MP.me).map(q => q.c)); if (s.has(MP.c)) for (let i = 0; i < 4; i++) if (!s.has(i) && !L.some(q => q.c === i)) { MP.c = i; return true; } return false; }
-function startMp() { if (MP.on || !MP.g) return; resetRoom(); clearStage(); MP.st = 'play'; MP.on = true; MP.log = []; MP.ev = []; MP.evAge = []; mpElect(mpPeers()); saveMp(); startGame(SET.low, true); showOwnArms(); mpSpread(); mpSend(); }
+function startMp() { if (MP.on || !MP.g) return; resetRoom(); clearStage(); MP.st = 'play'; MP.on = true; if (MP.lead) MP.df = SET.diff; MP.log = []; MP.ev = []; MP.evAge = []; mpElect(mpPeers()); saveMp(); startGame(SET.low, true); showOwnArms(); mpSpread(); mpSend(); }
 let lobbyH = '';
 const el = (tag, cl, txt) => { const e = document.createElement(tag); if (cl) e.className = cl; if (txt !== undefined) e.textContent = txt; return e; };
 function resetRoom() { MP.rd = false; MP.cd = 0; clearInterval(MP.cdT); MP.cdT = 0; MP.chatN = 0; MP.chatT = ''; MP.chat = []; MP.chatSeen = new Map(); MP.here = null; $('chatlog').textContent = ''; }
@@ -253,7 +261,7 @@ function drawLobby() {
     const now = new Map(my.map(q => [q.id, q.n])); if (MP.here) { for (const [id, n] of now) if (!MP.here.has(id)) { chatAdd('', n + ' ist beigetreten.'); play('button_1', 0.5, 1.3); } for (const [id, n] of MP.here) if (!now.has(id)) chatAdd('', n + ' ist gegangen.'); } MP.here = now;
     for (const q of my) if (q.ch && q.ch[0] > (MP.chatSeen.get(q.id) || 0)) { MP.chatSeen.set(q.id, q.ch[0]); chatAdd(q.n, q.ch[1]); play('button_1', 0.3, 1.6); }
   }
-  const h = JSON.stringify([G, MP.g, MP.c, mpNet, MP.note, MP.lead, MP.name, MP.rd, MP.cd]); if (h === lobbyH) return; lobbyH = h;
+  const h = JSON.stringify([G, MP.g, MP.c, mpNet, MP.note, MP.lead, MP.name, MP.rd, MP.cd, MP.df, SET.diff]); if (h === lobbyH) return; lobbyH = h;
   $('mp').classList.toggle('room', !!MP.g); $('mpbrowse').hidden = !!MP.g; $('mproom').hidden = !MP.g;
   if (MP.g) drawRoom(); else drawBrowse(G);
 }
@@ -273,7 +281,7 @@ function drawRoom() {
   const all = roomList(), tk = taken(), lead = all[0], cd = lead.cd, wait = all.filter(q => !q.rd && q !== lead).length;
   $('roomname').textContent = 'Lobby von ' + lead.n; $('roomsub').textContent = 'Kapitel 1 · Anlage 7 · ' + all.length + ' von 4 Spielern';
   document.querySelectorAll('.chr').forEach((b, i) => { b.classList.toggle('on', i === MP.c); b.setAttribute('aria-pressed', i === MP.c); b.disabled = tk.has(i) && i !== MP.c; });
-  const box = $('slots'); box.textContent = '';
+  drawDiff(); const box = $('slots'); box.textContent = '';
   for (let i = 0; i < 4; i++) {
     const q = all[i], d = el('div', 'slot' + (q ? '' : ' free') + (q && q.me ? ' me' : '')); if (!q) { d.append(el('b', '', 'Frei'), el('small', '', 'Wartet auf Mitspieler')); box.append(d); continue; }
     d.append(el('b', '', q.n + (q.me ? ' (du)' : '')), el('small', '', CHARS[q.c].name + ' · ' + CHARS[q.c].sub), el('i', q === lead ? 'lead' : q.rd ? 'rd' : '', q === lead ? 'Leiter' : q.rd ? 'Bereit' : 'Nicht bereit')); box.append(d);

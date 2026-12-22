@@ -117,5 +117,5 @@ class Avatar {
     for (const k in this.flashes) tickFlash(this.flashes[k], dt);
     this.tag.position.y = s.down ? 0.9 : 2.15 - 0.5 * k;
   }
-  remove() { this.group.removeFromParent(); this.mixer.stopAllAction(); }
+  remove() { this.om?.dispose(); this.group.removeFromParent(); this.mixer.stopAllAction(); }
 }
