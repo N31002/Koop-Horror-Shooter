@@ -388,22 +388,6 @@ class Doll extends Monster {
   damage(n, shot, dir, power) { if (!this.alive() || netHit(this, n, shot, dir, power)) return; this.hp -= n; play3D(this.group, 'blunt_hit_body', 0.9, 3); if (this.hp <= 0) { this.state = 'dead'; message('Die Puppe zerspringt.'); } }
 }
 
-// Blutspritzer
-const bloodParts = [];
-function spawnBlood(p) {
-  for (let i = 0; i < 6; i++) {
-    const m = new THREE.Mesh(bloodGeo ||= new THREE.SphereGeometry(0.03, 4, 3), bloodMat ||= new THREE.MeshBasicMaterial({ color: 0x5a0606 }));
-    m.position.copy(p); scene.add(m);
-    bloodParts.push({ m, v: new THREE.Vector3(rnd(-2, 2), rnd(0.5, 3), rnd(-2, 2)), t: 0.7 });
-  }
-}
-let bloodGeo = null, bloodMat = null;
-function updateBlood(dt) {
-  for (let i = bloodParts.length - 1; i >= 0; i--) {
-    const b = bloodParts[i]; b.t -= dt; b.v.y -= 12 * dt; b.m.position.addScaledVector(b.v, dt);
-    if (b.t <= 0) { scene.remove(b.m); bloodParts.splice(i, 1); }
-  }
-}
 function noise(p, r) {
   if (MP.on && !MP.host) { if (r >= 20 && !MP.remote) mpEv('n', Math.round(p.x), Math.round(p.z), r); return; }
   const z = MP.on ? zoneAt(p) : zone; for (const c of monsters) if (c.zone === z && c.hear && !c.ghost) { if (MP.on) { const t = mpTarget(c); if (t) withTarget(t, () => c.hear(p, r)); } else c.hear(p, r); }

@@ -3,7 +3,7 @@ const CHARS = [
   { id: 'char_1', name: 'Dale', sub: 'Der Sheriff', h: 1.84 }, { id: 'char_2', name: 'Maya', sub: 'Die Studentin', h: 1.72 },
   { id: 'char_3', name: 'Viktor', sub: 'Der Handwerker', h: 1.84 }, { id: 'char_4', name: 'Bruno', sub: 'Der Trucker', h: 1.9, wide: 1 },
 ];
-const WLIST = ['fists', 'crowbar', 'knife', 'axe', 'pistol', 'rifle'];
+const WLIST = ['fists', 'crowbar', 'knife', 'axe', 'pistol', 'rifle', ...[...Object.keys(GUNT), ...Object.keys(MELT)].filter(w => !['crowbar', 'knife', 'axe', 'pistol', 'rifle'].includes(w))];
 let CHANIM = null;
 const charCache = {}, UPPER = /Spine|Neck|Head|Shoulder|Arm|Hand/;
 const wQ = o => o.getWorldQuaternion(new THREE.Quaternion()), wP = o => o.getWorldPosition(new THREE.Vector3());
@@ -49,13 +49,13 @@ function buildChar(i) {
   const fing = {}, pw = base.p_idle(0); A.fing.forEach((n, k) => { if (!g(n)) return; const f = A.p_idle_f, q = new THREE.Quaternion(f[k * 4], f[k * 4 + 1], f[k * 4 + 2], f[k * 4 + 3]).normalize().multiply(QT[n]); pw[n] = q; const p = parOf[n]; if (pw[p]) fing[n] = pw[p].clone().invert().multiply(q); });
   // Waffen an der rechten Hand ausrichten
   const pose = w => { hips.position.copy(hips.parent.worldToLocal(H0.clone())); for (const b of BN) setW(g(b), w[b]); for (const n in fing) g(n).quaternion.copy(fing[n]); root.updateMatrixWorld(true); };
-  const grips = {}, hand = g('RightHand');
+  const grips = {}, hand = g('RightHand'); let last = '', F = null;
   for (const k of WLIST.slice(1)) {
-    const gun = isGun(k), w = gun ? base[k === 'rifle' ? 'r_idle' : 'p_idle'](0) : base.idle(0); pose(w);
+    const gun = isGun(k), kind = gun ? isLong(k) ? 'r_idle' : 'p_idle' : 'idle'; if (last !== kind) { last = kind; pose(base[kind](0)); }
     const ix = wP(g('RightHandIndex1')), pk = wP(g('RightHandPinky1')), wr = wP(hand), md = wP(g('RightHandMiddle1')), across = ix.clone().sub(pk).normalize(), fw = md.clone().sub(wr).normalize();
     const palm = across.clone().cross(fw).normalize(); { const c = wP(g('RightHandMiddle2')).sub(md); if (c.dot(palm) < 0) palm.negate(); }
     const P = ix.clone().add(pk).multiplyScalar(0.5).addScaledVector(palm, 0.03).addScaledVector(fw, -0.01), cfg = GRIP[k], M = new THREE.Matrix4();
-    if (gun) { const x = k === 'rifle' ? wP(g('LeftHand')).sub(wr).normalize() : new THREE.Vector3(0, 0, 1), z = x.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(); M.makeBasis(x, z.clone().cross(x), z); }
+    if (gun) { const x = isLong(k) ? wP(g('LeftHand')).sub(wr).normalize() : new THREE.Vector3(0, 0, 1), z = x.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(); M.makeBasis(x, z.clone().cross(x), z); }
     else { const mo = new THREE.Vector3(...cfg.out).normalize(), mf = new THREE.Vector3(...cfg.fwd).normalize(), f2 = fw.clone().addScaledVector(across, -fw.dot(across)).normalize(); M.makeBasis(across, f2, across.clone().cross(f2)).multiply(new THREE.Matrix4().makeBasis(mo, mf, mo.clone().cross(mf)).transpose()); }
     const s = cfg.s / scale, off = new THREE.Vector3(...cfg.grip).multiplyScalar(s).applyMatrix4(M); M.scale(new THREE.Vector3(s, s, s)); M.setPosition(P.sub(off)); grips[k] = hand.matrixWorld.clone().invert().multiply(M);
   }
@@ -68,7 +68,7 @@ class Avatar {
     this.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
     this.b = {}; this.model.traverse(o => { if (o.isBone) this.b[o.name.replace('mixamorig', '')] = o; }); for (const n in C.fing) this.b[n].quaternion.copy(C.fing[n]);
     this.mixer = new THREE.AnimationMixer(this.model); this.act = {}; for (const k in C.clips) this.act[k] = this.mixer.clipAction(C.clips[k]);
-    this.arms = {}; for (const k of WLIST.slice(1)) { const m = (k === 'rifle' ? buildGun('ak') : k === 'pistol' ? buildGun('glock') : arms.models[k].scene.clone(true)), h = new THREE.Group(); h.add(m); C.grips[k].decompose(h.position, h.quaternion, h.scale); h.visible = false; this.b.RightHand.add(h); this.arms[k] = h; }
+    this.arms = {}; this.flashes = {};
     this.pos = this.group.position; this.yaw = 0; this.pitch = 0; this.vel = new THREE.Vector3(); this.weapon = 'fists'; this.crouch = 0; this.kick = 0; this.over = 0; this.cur = {}; this.hp = 100; this.step = 0; this.side = 0;
     this.setName(name || CHARS[ci].name);
     // Taschenlampe als sichtbarer Lichtkegel
@@ -79,7 +79,6 @@ class Avatar {
       fragmentShader: 'varying vec3 vN, vV; varying float vA; void main() { float f = abs(dot(normalize(vN), normalize(vV))); float a = pow(vA, 2.4) * f * f * 0.16; gl_FragColor = vec4(vec3(1., .93, .8) * a, a); }' });
     this.cone = new THREE.Mesh(cg, coneMat); this.cone.position.set(0.12, 1.35, 0.25); this.cone.visible = false; this.group.add(this.cone);
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex ||= glowTexture(), color: 0xfff0d0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); this.glow.scale.setScalar(0.45); this.glow.position.copy(this.cone.position); this.group.add(this.glow);
-    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, color: 0xffc060, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); this.flash.visible = false; this.group.add(this.flash);
     this.layer('u', 'idle', 0); this.layer('l', 'idle', 0);
   }
   setName(n) {
@@ -91,11 +90,13 @@ class Avatar {
     a.reset(); a.timeScale = rate; a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; if (this.cur[l] && this.cur[l] !== a) { this.cur[l].fadeOut(fade); a.fadeIn(fade); } else a.setEffectiveWeight(1); a.play(); this.cur[l] = a;
   }
   overlay(name, dur) { this.layer('u', name, 0.06, this.act[name + '_u'].getClip().duration / dur, true); this.over = dur; }
-  fire(w) { this.kick = w === 'rifle' ? 1.4 : 1; this.flashT = 0.06; }
-  melee(w) { this.side ^= 1; this.overlay(w === 'fists' ? (this.side ? 'jabR' : 'jabL') : 'swing', w === 'axe' ? 0.62 : 0.45); }
+  // Modelle erst bauen, wenn die Figur die Waffe wirklich trägt
+  arm(k) { if (k === 'fists' || this.arms[k] || !this.C.grips[k]) return; const m = isGun(k) ? buildGun(k) : gltfs[MELT[k].n].scene.clone(true), h = new THREE.Group(); h.add(m); this.C.grips[k].decompose(h.position, h.quaternion, h.scale); this.b.RightHand.add(h); this.arms[k] = h; }
+  fire(w) { this.kick = Math.min(2.2, 0.6 + (WEAPONS[w]?.kick || 0.6)); }
+  melee(w) { this.side ^= 1; this.overlay(w === 'fists' ? (this.side ? 'jabR' : 'jabL') : 'swing', WEAPONS[w]?.hv ? 0.62 : 0.45); }
   update(dt, s) {
-    this.weapon = s.weapon; for (const k in this.arms) this.arms[k].visible = k === s.weapon && !s.down;
-    const pre = s.rest ? 'm_' : s.weapon === 'rifle' ? 'r_' : s.weapon === 'pistol' ? 'p_' : 'm_', f = { x: Math.sin(this.yaw + Math.PI), z: Math.cos(this.yaw + Math.PI) };
+    this.weapon = s.weapon; this.arm(s.weapon); for (const k in this.arms) this.arms[k].visible = k === s.weapon && !s.down;
+    const pre = s.rest ? 'm_' : isLong(s.weapon) ? 'r_' : isGun(s.weapon) ? 'p_' : 'm_', f = { x: Math.sin(this.yaw + Math.PI), z: Math.cos(this.yaw + Math.PI) };
     const v = Math.hypot(this.vel.x, this.vel.z), vf = this.vel.x * f.x + this.vel.z * f.z, vs = this.vel.x * f.z - this.vel.z * f.x;      // vs > 0: nach links
     let n = pre === 'm_' ? 'idle' : pre + 'idle', rate = 1;
     if (v > 0.35) { let k = Math.abs(vs) > Math.abs(vf) * 1.2 ? (vs > 0 ? 'sl' : 'sr') : vf < 0 ? 'back' : v > 4.1 ? 'run' : 'walk'; const src = (pre === 'r_' ? 'r_' : 'p_') + (pre === 'r_' && k === 'sl' ? 'sr' : pre === 'r_' && k === 'sr' ? 'sl' : k); n = pre === 'r_' ? src : pre + k; rate = THREE.MathUtils.clamp(v / (CHANIM.clips[src].v * this.C.hh), 0.5, 1.9); }
@@ -113,7 +114,7 @@ class Avatar {
     if (k > 0.02) { const a = k * 0.95; for (const S of ['Left', 'Right']) { turn(this.b[S + 'UpLeg'], -a); turn(this.b[S + 'Leg'], 2 * a); turn(this.b[S + 'Foot'], -a); } this.body.position.y = -(1 - Math.cos(a)) * this.C.hh * 0.93 * (s.air ? 0 : 1); turn(this.b.Spine, 0.3 * k); }
     if (!s.down) { const p = THREE.MathUtils.clamp(this.pitch, -1, 1); if (isGun(s.weapon)) { turn(this.b.Spine1, -p * 0.4 - 0.3 * k); turn(this.b.Spine2, -p * 0.45 - this.kick * 0.05); if (this.kick > 0) turn(this.b.RightArm, -this.kick * 0.12); } else { turn(this.b.Spine2, -p * 0.2); turn(this.b.Neck, -p * 0.5); } }
     const on = !!s.light && !s.down; this.cone.visible = this.glow.visible = on; if (on) { this.cone.position.y = this.glow.position.y = 1.35 - 0.5 * k; this.cone.rotation.x = -this.pitch; }
-    this.flashT = (this.flashT || 0) - dt; this.flash.visible = this.flashT > 0; if (this.flash.visible) { this.flash.position.set(-0.1, 1.45, s.weapon === 'rifle' ? 1.1 : 0.85); this.flash.scale.setScalar(rnd(0.5, 0.9)); }
+    for (const k in this.flashes) tickFlash(this.flashes[k], dt);
     this.tag.position.y = s.down ? 0.9 : 2.15 - 0.5 * k;
   }
   remove() { this.group.removeFromParent(); this.mixer.stopAllAction(); }

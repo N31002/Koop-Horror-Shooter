@@ -245,37 +245,3 @@ function pixTex(base, vary, grain) {
   }
   x.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-let rifleProto = null;
-// Schusswaffen-Modelle (Glock, AK): so ausgerichtet, dass der Lauf nach +X zeigt und der Griff im Ursprung liegt
-const GUNS = { glock: { n: 'gun_glock', s: 0.044, grip: [1.45, -0.3] }, ak: { n: 'gun_ak47', s: 0.187, grip: [0.86, -0.35] } };
-function buildGun(k) {
-  const c = GUNS[k], g = new THREE.Group(); if (!gltfs[c.n]) return k === 'ak' ? buildRifle() : g;
-  const m = gltfs[c.n].scene.clone(true); m.scale.setScalar(c.s); m.rotation.y = Math.PI; m.position.set(c.grip[0] * c.s, -c.grip[1] * c.s, 0);
-  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.add(m); return g;
-}
-function buildRifle() {
-  if (rifleProto) return rifleProto.clone(true);
-  const wood = new THREE.MeshStandardMaterial({ map: pixTex([96, 58, 32], 0.12, true), roughness: 0.8 });
-  const metal = new THREE.MeshStandardMaterial({ map: pixTex([52, 54, 58], 0.18), roughness: 0.55, metalness: 0.5 });
-  const dark = new THREE.MeshStandardMaterial({ map: pixTex([28, 28, 30], 0.15), roughness: 0.7, metalness: 0.3 });
-  const g = new THREE.Group();
-  const box = (m, sx, sy, sz, x, y, z, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); o.rotation.z = rz; g.add(o); return o; };
-  const cyl = (m, r, len, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), m); o.rotation.z = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
-  box(wood, 0.034, 0.1, 0.03, -0.005, -0.03, 0, 0.32);            // Pistolengriff
-  box(wood, 0.2, 0.05, 0.036, -0.12, 0.02, 0, 0.12);              // Kolbenhals
-  box(wood, 0.16, 0.11, 0.04, -0.29, -0.005, 0, 0.05);            // Kolben
-  box(dark, 0.02, 0.12, 0.044, -0.375, -0.004, 0, 0.05);          // Schaftkappe
-  box(metal, 0.22, 0.05, 0.042, 0.08, 0.045, 0);                  // Gehäuse
-  box(dark, 0.05, 0.012, 0.03, 0.06, 0.075, 0);                   // Verschluss oben
-  cyl(dark, 0.006, 0.05, 0.07, 0.06, 0.026);                      // Kammerstängel
-  box(dark, 0.05, 0.085, 0.024, 0.13, -0.02, 0, -0.15);           // Magazin
-  box(dark, 0.06, 0.008, 0.012, 0.03, -0.0, 0);                   // Abzugsbügel
-  box(wood, 0.3, 0.045, 0.046, 0.33, 0.028, 0);                   // Vorderschaft
-  cyl(metal, 0.01, 0.62, 0.48, 0.056, 0);                         // Lauf
-  cyl(dark, 0.013, 0.03, 0.78, 0.056, 0);                         // Mündung
-  box(dark, 0.012, 0.028, 0.008, 0.75, 0.078, 0);                 // Korn
-  box(dark, 0.018, 0.022, 0.03, 0.2, 0.08, 0);                    // Kimme
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  rifleProto = g; return g.clone(true);
-}

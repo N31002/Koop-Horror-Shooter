@@ -104,7 +104,7 @@ class Zombie extends Monster {
     for (const l of [this.legL, this.legR]) if (r.distanceSqToSegment(pe, l.getWorldPosition(_h3), null, null) < 0.02) return { d: pe.distanceTo(r.origin), head: false };
     return null;
   }
-  damage(n, shot, dir, power) { this.cfg.hit = this.low() ? null : pick(['Hit', 'Hit2', 'Stagger']); if (this.alive() && this.act && !this.low() && !(MP.on && !MP.host)) this.act = null; this.headKill = n >= 2; if (shot && !MP.fromNet && n >= 2) { play3D(this.group, 'bones_breaking_1', 0.9, 4, 1.2); if (this.headB) { spawnBlood(this.headB.getWorldPosition(new THREE.Vector3())); } } super.damage(n, shot, dir, power); }
+  damage(n, shot, dir, power) { this.cfg.hit = this.low() ? null : pick(['Hit', 'Hit2', 'Stagger']); if (this.alive() && this.act && !this.low() && !(MP.on && !MP.host)) this.act = null; this.headKill = n >= 2; if (shot && !MP.fromNet && n >= 4.5) { play3D(this.group, 'bones_breaking_1', 0.9, 4, 1.2); if (this.headB) { spawnBlood(this.headB.getWorldPosition(new THREE.Vector3())); } } super.damage(n, shot, dir, power); }
   shoved(dir) {
     const own = !MP.on || MP.host, low = this.low(); this.cfg.hit = low ? null : pick(['Hit', 'Hit2', 'Stagger']);
     if (own && this.pose) { this.knock(dir, 3); play3D(this.group, 'blunt_hit_body', 1, 3); if (MP.on && !MP.fromNet) mpEv('v', this.nid || 0, Math.round(dir.x * 100), Math.round(dir.z * 100)); return this.alert(); }
@@ -207,7 +207,7 @@ function callHorde(n, txt) {
 function hordeCry(txt) {
   const a = rnd(0, 6.28); playAt(new THREE.Vector3(player.pos.x + Math.cos(a) * 14, player.pos.y + 2, player.pos.z + Math.sin(a) * 14), 'zombie_roar_2', 2.2, 9, 0.75); play('monster_approaching_distant_1', 0.8); setTimeout(() => play('sfx_stinger_mx_2', 0.45), 700); if (txt) message(esc(txt), 3.5);
 }
-const armed = () => squad().some(a => a === player ? player.owned.pistol || player.owned.rifle || player.owned.axe || player.owned.crowbar : a.weapon && a.weapon !== 'fists');
+const armed = () => squad().some(a => a === player ? !!(inSlot('main') || inSlot('side')) : a.weapon && a.weapon !== 'fists');
 function updateHorde(dt) {
   if (MP.on && !MP.host || !live()) return;
   // Körper räumen: höchstens 14 bleiben liegen, die ältesten zuerst weg
@@ -230,4 +230,6 @@ function cleanCorpses(dt) {
 // einzelne Zombies auf der Karte verteilen
 function strewn(list, min = 0) { for (const p of list) { if (!p || p.distanceTo(player.pos) < min) continue; new Zombie(pick(ZKINDS), p, { dir: rnd(0, 6.28) }); } }
 function strewnRandom(n, min = 14) { const N = navFor(player.pos), F = N && flowTo(N, 'spawn', player.pos), l = []; if (!N) return; for (let t = 0; t < 900 && l.length < n; t++) { const k = (Math.random() * N.g.length) | 0; if (!N.g[k] || F.d[k] >= 1e9) continue; const p = cellPos(N, k); if (p.distanceTo(player.pos) > min && l.every(q => q.distanceTo(p) > 7)) l.push(p); } strewn(l); }
-function giveAmmo(k = 1) { const p = 30 * k; player.reserve += p; let t = '+' + p + ' Schuss'; if (player.owned.rifle) { player.rres += p; t += ' · +' + p + ' Gewehr'; } message(t); }
+const PACK = { reserve: 30, rres: 45, sres: 12, nres: 6 };
+// Munition passt zu dem, was man trägt; k = Größe der Kiste, main = nur für die lange Waffe
+function giveAmmo(k = 1, main = false) { const m = inSlot('main'), r = m && AMMO[m] ? AMMO[m].r : null, l = []; const add = q => { const n = PACK[q] * k * (AMMO[m]?.max >= 100 && q === 'rres' ? 2 : 1); player[q] += n; l.push('+' + n + ' ' + RESN[q]); }; if (!main || !r) add('reserve'); if (r) add(r); message(l.join(' · ')); }

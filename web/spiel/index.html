@@ -26,6 +26,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #bar i{display:block;height:100%;width:0;background:var(--blood)}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;text-align:center}
 #hud.on{display:block}
+#scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 50%,transparent 0 36vmin,#000 36.6vmin)}#scope.on{display:block}#scope:before,#scope:after{content:"";position:absolute;background:#000c}#scope:before{left:50%;top:calc(50% - 37vmin);width:2px;height:74vmin;margin-left:-1px}#scope:after{top:50%;left:calc(50% - 37vmin);height:2px;width:74vmin;margin-top:-1px}
 #cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#e8e1d0aa;border-radius:50%}
 #prompt{position:absolute;left:0;right:0;top:58%;font:500 18px Oswald,sans-serif;letter-spacing:.04em;color:#f3ead8;text-shadow:0 2px 4px #000}
 #goal{position:absolute;left:0;right:0;top:16px;font-size:16px;color:#cfc7b4;text-shadow:0 2px 4px #000}
@@ -217,10 +218,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
       <b>C / Strg</b><span>Ducken (leise)</span>
       <b>E</b><span>Benutzen / Aufheben</span>
       <b>F</b><span>Taschenlampe</span>
-      <b>1 / 2 / 3</b><span>Gewehr oder Nahkampf / Pistole / Fäuste</span>
+      <b>1 / 2 / 3</b><span>Lange Waffe oder Nahkampf / Pistole / Fäuste</span>
       <b>Q / Mausrad</b><span>Waffe wechseln</span>
       <b>G</b><span>Waffe fallen lassen</span>
-      <b>Linke Maustaste</b><span>Zuschlagen / Schießen</span>
+      <b>Linke Maustaste</b><span>Zuschlagen / Schießen (gedrückt halten = Dauerfeuer)</span>
+      <b>X / Mausrad drücken</b><span>Zielfernrohr (nur bei Waffen mit Visier)</span>
       <b>Rechte Maustaste / V</b><span>Wegstoßen (Gegner taumeln zurück)</span>
       <b>R</b><span>Nachladen</span>
       <b>H</b><span>Verband benutzen</span>
@@ -247,7 +249,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div id="win" class="layer"><h1>KAPITEL 1 GESCHAFFT</h1><p class="sub" id="wintxt"></p><button id="again">Nochmal spielen</button></div>
 
 <div id="hud">
-  <div id="cross"></div>
+  <div id="scope"></div><div id="cross"></div>
   <div id="tasks"></div>
   <div id="timer"></div>
   <div id="team"></div>

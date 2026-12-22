@@ -4,7 +4,7 @@
 const REAL_RANDOM = Math.random;
 function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 7, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 8, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -22,7 +22,7 @@ function mpApply(key, who, quiet) {
   if (typeof key !== 'string' || key.length > 8 || MP.log.includes(key)) return; MP.log.push(key);
   if (key[0] === 'u') {
     const it = interactables.find(i => i.id === +key.slice(1)); if (!it || it.id >= MP.baseIt) return;
-    const P = player, k = { hp: P.hp, battery: P.battery, mag: P.mag, reserve: P.reserve, rmag: P.rmag, rres: P.rres, cool: P.cool, shake: P.shake }, bd = inv.bandages, pos = P.pos.clone(); if (who) P.pos.copy(who.pos);
+    const P = player, k = { hp: P.hp, battery: P.battery, mag: P.mag, reserve: P.reserve, rmag: P.rmag, rres: P.rres, sres: P.sres, nres: P.nres, cool: P.cool, shake: P.shake }, bd = inv.bandages, pos = P.pos.clone(); if (who) P.pos.copy(who.pos);
     MP.remote = true; try { it.fn(); } catch (e) { console.warn('Aktion', e); } finally { MP.remote = false; Object.assign(P, k); inv.bandages = bd; P.pos.copy(pos); }
     return;
   }
@@ -89,10 +89,10 @@ function mpEvent(a, ev) {
     case 'v': { const q = m(); if (!q || !q.alive()) return; if (MP.host) { MP.fromNet = true; try { withTarget(a, () => q.shoved(new THREE.Vector3(n(1) / 100, 0, n(2) / 100))); } finally { MP.fromNet = false; } } else play3D(q.group, 'blunt_hit_body', 1, 3); return; }
     case 'n': if (MP.host) noise(new THREE.Vector3(n(0), a.pos.y, n(1)), num(v[2], 0, 80)); return;
     case 'x': { const b = bodies.find(b => b.id === v[0]); if (b && !b.gone && b.name === 'gas_cylinder_mx_1') { MP.remote = true; try { explode(b); } finally { MP.remote = false; } } return; }
-    case 'f': { const w = v[0] === 5 ? 'rifle' : 'pistol'; a.fig?.fire(w); playAt(a.pos.clone().setY(a.pos.y + 1.4), w === 'rifle' ? 'rifle_fire' : 'pistol_fire', 1.1, 9, rnd(0.95, 1.05)); return; }
+    case 'f': { const w = isGun(WLIST[v[0]]) ? WLIST[v[0]] : 'pistol'; a.fig?.fire(w); fxMateShot(a, w); playAt(a.pos.clone().setY(a.pos.y + 1.4), GUNT[w].snd, GUNT[w].q ? 0.5 : 1.1, GUNT[w].q ? 3 : 9, rnd(0.95, 1.05)); return; }
     case 'a': a.fig?.melee(WLIST[v[0]] || 'fists'); playAt(a.pos.clone().setY(a.pos.y + 1.3), 'swing_miss_light', 0.6, 3, rnd(0.8, 1)); return;
     case 's': a.fig?.overlay('shove', 0.45); playAt(a.pos.clone().setY(a.pos.y + 1.3), 'swing_miss_heavy', 0.6, 3); return;
-    case 'r': a.fig?.overlay('r_reload', v[0] === 5 ? 2.4 : 1.3); playAt(a.pos.clone(), v[0] === 5 ? 'rifle_mag_out' : 'pistol_reloading_mag_out', 0.7, 3); return;
+    case 'r': a.fig?.overlay('r_reload', num(v[1], 0.4, 6) || 1.5); playAt(a.pos.clone(), isLong(WLIST[v[0]] || 'fists') ? 'rifle_mag_out' : 'pistol_reloading_mag_out', 0.7, 3); return;
     case 'o': if (!a.down) a.fig?.overlay('hit', 0.45); playAt(a.pos.clone().setY(a.pos.y + 1.2), 'sharp_hit_light_bloody', 0.8, 4, 0.8); return;
     case 'S': if (mine && a.id === MP.hostId && KINDS[v[1]]) startScare(KINDS[v[1]], num(v[2], 0.3, 1.5), () => { flickerT = 1; }); return;
     case 'D': if (mine && a.id === MP.hostId) { const k = KINDS[v[2]], q = monsters.find(q => q.nid === v[3]); hurtPlayer(num(v[1], 0, 60), MCFG[k]?.why || '', k, q); } return;

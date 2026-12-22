@@ -141,7 +141,7 @@ let genSound = null;
 function setupGame() {
   // ---------- Industriegebiet: alles jedes Mal woanders versteckt
   const hide = yardHide();
-  pickup('rusty_crowbar_mx_1', [yard.start.x - 1.6, 0.04, yard.start.z - 5.5], takeLabel('crowbar'), () => { giveWeapon('crowbar'); message('Eine rostige Brechstange. Besser als nichts. <b>[Linksklick]</b> zuschlagen.'); }, { r: 80, s: 1 });
+  layWeapon('crowbar', [yard.start.x - 1.6, 0.04, yard.start.z - 5.5], 80);
   const swap = Math.random() < 0.5, inA = s => s.p[0] < 0, half = l => { const h = hide.pool.filter(s => (s.tags || []).includes('fuel') && inA(s) === l && yardZone(s.p[0], s.p[2]) === 9), s = pick(h); return s.p.slice(); };
   const part = () => { if (inv.fuel && inv.starter) complete('parts', 'Benzin und Batterie. Damit springt der Generator an.'); else renderTasks(); };
   W.jerry = pickup('jerrycan_mx_1', half(swap), 'Benzinkanister nehmen', () => { inv.fuel = true; if (!inv.starter) message('Der Kanister ist halb voll. Das reicht. Fehlt noch eine Batterie.'); part(); }, { r: 30, s: 1 }).position;
@@ -149,7 +149,7 @@ function setupGame() {
   W.codeNote = pickup('note_1', hide.at([-5, -6], 'note'), 'Zettel lesen', () => {
     showNote('Sicherheitsdienst – Nachtschicht<br>Die Hauptstraße ist dicht, und das Tor hat keinen Strom.<br>Der Generator braucht <b>Benzin und eine Batterie</b>.<br>Aber: Der Motor ist <u>laut</u>, und das Tor braucht fast eine Minute.<br>Haltet zusammen. – Kowalski');
   }, { s: 1.5 }).position;
-  pickup(buildGun('glock'), (p => [p[0], p[1] + 0.03, p[2]])(hide.at([-5], 'gun')), takeLabel('pistol'), () => { giveWeapon('pistol'); player.mag = 15; player.reserve += 30; message('Eine Glock mit 45 Schuss. <b>Kopfschuss tötet sofort.</b> <b>[R]</b> nachladen.'); }, { r: 30, rx: Math.PI / 2 });
+  layWeapon('pistol', hide.at([-5], 'gun'), 30);
   const LOOT = { a: ['ammo_box_mp_1', 'Munition nehmen', () => giveAmmo()], v: ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt. <b>[H]</b> heilt dich.'); }], l: ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }] };
   // Beute am Weg: Umwege lohnen sich, vor dem letzten Abschnitt liegt immer Nachschub
   for (const [k, z, tag] of [['l', [-6], 'loot'], ['a', [-5], 'loot'], ['a', [-5], 'loot'], ['v', [-5], 'loot'], ['a', [-4], 'gut'], ['v', [-4], 'gut'], ['a', [-4], 'loot'], ['a', [-3], 'gut'], ['v', [-3], 'gut'], ['l', [-3], 'loot'], ['a', [-2], 'gut'], ['a', [-2], 'gut'], ['v', [-2], 'loot'], ['l', [-1], 'loot'], ['a', [-1], 'loot'], ['v', [-1], 'loot'], ['v', [1, 2], 'loot'], ['a', [3], 'loot'], ['l', [3], 'loot'], ['a', [4], 'loot'], ['v', [4], 'loot'], [pick(['a', 'v']), [5], 'loot'], [pick(['a', 'l']), [6, 7], 'loot'], ['a', [8], 'vorrat'], ['v', [8], 'vorrat'], ['l', [8], 'vorrat'], ['a', [9], 'loot']]) pickup(LOOT[k][0], hide.at(z, tag), LOOT[k][1], LOOT[k][2]);
@@ -178,10 +178,10 @@ function setupGame() {
 
   // ---------- Wald: Beute liegt am Weg, die Umwege lohnen sich
   { const y = FDROP.h + 0.09, put = (k, x, z, yy) => pickup(LOOT[k][0], [x, yy ?? H(x, z) + 0.02, z], LOOT[k][1], LOOT[k][2]);
-    pickup('axe_mx_1', [-22.4, y + 0.03, -61.4], takeLabel('axe'), () => { giveWeapon('axe'); flags.axe = true; message('Eine schwere Axt. Ein Hieb reicht für einen Infizierten.'); setTimeout(() => play('sfx_someone_is_watching_you_mx_1', 0.7), 2500); }, { r: 10, s: 1 });
+    layWeapon('axe', [-22.4, y + 0.02, -61.4], 10, () => { flags.axe = true; if (!MP.remote) setTimeout(() => play('sfx_someone_is_watching_you_mx_1', 0.7), 2500); });
     pickup('note_1', [-21, y, -59.4], 'Zettel lesen', () => showNote('Wenn das jemand findet:<br>Sie kommen in Rudeln. <b>Schießt auf den Kopf.</b><br>Der Weg zur Anlage 7: über die Gartenmauer auf die Straße, <b>durch den Laden</b>, dahinter <b>durch den Stollen</b> zur Kirche.<br>In der Kirche hängt der Notstromkasten. Er öffnet die Bunkertür – aber die Sirene weckt den ganzen Wald.<br>Folgt den Laternen. Ich habe sie für euch angezündet.'), { s: 1.5 });
     put('v', -26.6, -64.8, y); put('a', -21.2, -67.6, y); put('a', 29.6, -51.2); put('v', 27.2, -50.8); put('a', -48.6, -60.2); put('l', -45.4, -63.8);
-    pickup('knife_mp_1', [-45, H(-45, -60.4) + 0.03, -60.4], takeLabel('knife'), () => { giveWeapon('knife'); message('Ein Jagdmesser. Schnell, aber kurz.'); }, { s: 1.2 });
+    layWeapon('knife', [-45, H(-45, -60.4) + 0.02, -60.4], 40);
     put('a', 22.4, -93.2, 0.1); put('a', 32.4, -92.4, 0.1); put('v', 16, -94.6, 0.1); put('a', 48.6, -113.4); put('v', 47.6, -117.4); put('a', -20.6, -107.2, 0.04);
     // vor dem großen Angriff liegt genug für alle bereit
     put('a', -39.6, -139, 0.1); put('a', -38.8, -138.6, 0.1); put('v', -33.4, -138.8, 0.1); put('v', -34, -138.2, 0.1); put('a', -31.6, -142.4, 0.1); put('a', 22.4, -129); put('v', 21, -132.6); }
@@ -204,8 +204,8 @@ function setupGame() {
   };
   W.cardObj = pickup('keycard_1_authorization_level_2', bunker.cardPos, 'Schlüsselkarte nehmen', () => { inv.card = true; complete('card', 'Schlüsselkarte „Stufe 2“. Damit geht der Tresor auf.'); flickerT = 1.6; play('monster_approaching_distant_1', 0.8); }, { s: 2.2, r: 20, color: 0x9ad0ff });
   { const [gx, gy, gz] = bunker.gunPos, L = bunker.loot;
-    pickup(buildGun('ak'), [gx, gy + 0.018, gz], takeLabel('rifle'), () => { giveWeapon('rifle'); player.rmag = 30; player.rres += 30; message('Eine alte AK-47. 30 Schuss im Magazin – laut, aber stark. <b>[1]</b> auswählen.'); }, { r: 0, rx: Math.PI / 2, color: 0xffd9a0 });
-    pickup('ammo_box_mp_1', bunker.gunAmmo, 'Gewehrpatronen nehmen', () => { player.rres += 60; message('+60 Gewehrpatronen'); }, { color: 0xffb070 });
+    layWeapon('rifle', [gx, gy, gz], 0);
+    pickup('ammo_box_mp_1', bunker.gunAmmo, 'Munition nehmen', () => giveAmmo(1.5, true), { color: 0xffb070 });
     const give = { ammo: ['ammo_box_mp_1', 'Munition nehmen', () => giveAmmo()], band: ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); }],
       bat: ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }] };
     for (const [k, p] of L) pickup(give[k][0], p, give[k][1], give[k][2]); }
@@ -335,7 +335,7 @@ function respawn(fall, reset = !MP.on) {
   if (!checkpoint) return location.reload();
   if (scare) { scareScene.remove(scare.model); scare = null; }
   document.body.classList.remove('scaring'); canvas.style.transform = ''; $('static').style.opacity = 0; post.uniforms.uWarp.value = 0;
-  player.hp = 100; player.battery = Math.max(player.battery, 60); player.reserve = Math.max(player.reserve, player.owned.pistol ? 30 : 0); player.rres = Math.max(player.rres, player.owned.rifle ? 30 : 0);
+  player.hp = 100; player.battery = Math.max(player.battery, 60); for (const s of ['side', 'main']) { const A = AMMO[inSlot(s)]; if (A) player[A.r] = Math.max(player[A.r], A.r === 'reserve' || A.r === 'rres' ? 30 : A.max); }
   player.pos.copy(checkpoint.pos); player.yaw = checkpoint.yaw; player.pitch = 0; player.vel.set(0, 0, 0); player.shake = 0;
   if (reset && (!MP.on || MP.host)) for (const m of monsters) if (m.alive() && !m.ghost && m.zone === zoneAt(checkpoint.pos)) {
     if (m.cfg.z) { if (m.horde || m.state === 'chase') m.remove(); else { m.pos.copy(m.home); m.setState('idle'); } continue; }
@@ -349,7 +349,7 @@ function respawn(fall, reset = !MP.on) {
 // ---------------------------------------------------------------- UI / Steuerung
 let noLock = false, uiOpen = null;
 function setState(s) {
-  state = s; if (MP.on && s !== 'play') for (const k in keys) keys[k] = false;
+  state = s; if (s !== 'play') { player.trig = false; if (player.aim) setZoom(false); } if (MP.on && s !== 'play') for (const k in keys) keys[k] = false;
   for (const id of ['loading', 'start', 'pause', 'opts', 'ctrl', 'confirm', 'note', 'keypad', 'dead', 'win', 'mp']) $(id).classList.toggle('on', s === id);
   if (s === 'pause' && typeof mapIdx === 'number' && MAPS[mapIdx]) $('pausewhere').textContent = 'Kapitel 1 · ' + MAPS[mapIdx].name;
   document.body.classList.toggle('inmenu', ['start', 'pause', 'opts', 'ctrl', 'confirm', 'mp'].includes(s));
@@ -365,7 +365,7 @@ document.addEventListener('pointerlockerror', () => { noLock = true; });
 addEventListener('mousemove', e => {
   if (state !== 'play') return;
   if (!document.pointerLockElement && !noLock) return;
-  const k = 0.0022 * SET.sens; player.yaw -= e.movementX * k; player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * k * (SET.inv ? -1 : 1), -1.45, 1.45);
+  const k = 0.0022 * SET.sens / player.zoom; player.yaw -= e.movementX * k; player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * k * (SET.inv ? -1 : 1), -1.45, 1.45);
 });
 addEventListener('keydown', e => {
   if (state === 'keypad') {
@@ -380,7 +380,7 @@ addEventListener('keydown', e => {
   if (player.down) { if (e.code === 'Escape' && (noLock || window.__nolock)) setState('pause'); return; }
   keys[e.code] = true;
   if (e.code === 'KeyF') { player.light = !player.light; play('button_1', 0.35, 1.4); }
-  if (e.code === 'KeyR') reload();
+  if (e.code === 'KeyR') reload(); if (e.code === 'KeyX' && !e.repeat) setZoom(!player.aim);
   if (e.code === 'KeyH') heal(); if (e.code === 'KeyV' && !e.repeat) shove();
   if (e.code === 'KeyQ') cycleWeapon(1);
   for (const w of ORDER) if (e.code === 'Digit' + WEAPONS[w].key) selectWeapon(w);
@@ -396,9 +396,10 @@ addEventListener('contextmenu', e => { if (state === 'play') e.preventDefault();
 canvas.addEventListener('mousedown', e => {
   if (state !== 'play') return;
   if (!document.pointerLockElement && !noLock && !window.__nolock) { lock(); return; }
-  if (e.button === 0) attack(); if (e.button === 2) shove();
+  if (e.button === 0) { player.trig = true; attack(); } if (e.button === 2) shove(); if (e.button === 1) { e.preventDefault(); setZoom(!player.aim); }
 });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('mouseup', e => { if (e.button === 0) player.trig = false; });
+addEventListener('blur', () => { player.trig = false; for (const k in keys) keys[k] = false; });
 $('resume').onclick = () => { setState('play'); lock(); };
 // ---------------------------------------------------------------- Menüs
 let menuBack = 'start';
@@ -639,7 +640,7 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
   buildNav('yard', -68, -27, 68, YZ + YH * YT + 0.5, 0.5);
   buildSafe();   // schon jetzt: Fundorte werden auf Erreichbarkeit geprüft
   setupArms();
-  setupGame(); LT('spiel');
+  setupGame(); placeWeapons(); LT('spiel');
   Math.random = REAL_RANDOM; $('loadtxt').textContent = 'Wege werden berechnet …';
   await new Promise(r => setTimeout(r, 30));
   LT('nav werk'); buildNav('forest', -62, -166, 62, -24, 0.5);
@@ -665,7 +666,7 @@ window.__t = {
   CODE: () => CODE, light: v => player.light = v, god: v => player.god = v, focus: () => focus && (typeof focus.label === 'function' ? focus.label() : focus.label), use: () => focus && focus.fn(), ia: () => interactables,
   pos: () => [player.pos.x.toFixed(2), player.pos.y.toFixed(2), player.pos.z.toFixed(2)].join(','), zone: () => zone, NAV, findPath, scene, THREE, lamps,
   useIt: it => { focus = it; useFocus(); }, netHitT: m => m.damage(1.5, true, new THREE.Vector3(0, 0.1, 1), 3), director,
-  MP, CHARS, Avatar, buildChar, mates, useFocus, worldHash, mpEv, WLIST, createGame, joinGame, games, startMp, openLobby, respawn, mpDown, noise, zoneAt, hurtPlayer, camera, wallHash: () => MP.hash,
+  FX, fxMateShot, GUNT, MELT, WEAPONS, AMMO, GRIP, arms, attack, reload, setZoom, selectWeapon, giveWeapon, placeWeapons, fpCam, fpScene, MP, CHARS, Avatar, buildChar, mates, useFocus, worldHash, mpEv, WLIST, createGame, joinGame, games, startMp, openLobby, respawn, mpDown, noise, zoneAt, hurtPlayer, camera, wallHash: () => MP.hash,
   MCFG, bodies, ragdolls, shove, explode, pickups, dropWeapon, drops, interactables, focus: () => focus, uf: () => updateFocus(), applyImpulse, collider: () => collider, punch, phys: dt => updatePhysics(dt), tick: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { updatePlayer(dt); updateMonsters(dt); updatePhysics(dt); } },
   info: () => { renderer.info.autoReset = false; renderer.info.reset(); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); const r = { ...renderer.info.render }; renderer.info.autoReset = true; return r; },
   world: dt => updateWorld(dt), probe: (x, y, z, dx, dz) => { const r = new THREE.Ray(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, 0, dz).normalize()); const h = collider.boundsTree.raycastFirst(r, THREE.DoubleSide); return h ? [h.point.x.toFixed(2), h.point.z.toFixed(2)].join(',') : 'none'; },
