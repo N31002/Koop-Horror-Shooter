@@ -325,12 +325,12 @@ function updatePlayer(dt) {
     const h = dt / steps;
     player.vel.y -= 25 * h;
     groundMove(wish.x, wish.z, moving ? speed : 0, h);
-    const bx = player.pos.x, bz = player.pos.z, v0 = Math.hypot(player.vel.x, player.vel.z), air = !player.onGround, fall = -player.vel.y;
+    const bx = player.pos.x, bz = player.pos.z, by = player.pos.y, v0 = Math.hypot(player.vel.x, player.vel.z), air = !player.onGround, fall = -player.vel.y;
     player.pos.x += player.vel.x * h; player.pos.z += player.vel.z * h;
     player.pos.y += player.vel.y * h;
     player.onGround = collide(player.pos, player.vel, RADIUS, crouch ? 1.2 : 1.75, h, true);
-    // an Wänden entlanggleiten: der Schwung in die Wand geht verloren
-    { const mx = (player.pos.x - bx) / h, mz = (player.pos.z - bz) / h, m = Math.hypot(mx, mz); if (m < v0 * 0.98) { player.vel.x = mx; player.vel.z = mz; } }
+    // an Wänden entlanggleiten: der Schwung in die Wand geht verloren (Treppen und Hänge bremsen nicht)
+    { const mx = (player.pos.x - bx) / h, mz = (player.pos.z - bz) / h, m = Math.hypot(mx, mz); if (m < v0 * 0.98 && !(player.onGround && m > v0 * 0.7 && player.pos.y - by > 0.15 * m * h)) { player.vel.x = mx; player.vel.z = mz; } }
     if (air && player.onGround && fall > 3.5) { kickView(-Math.min(1.6, fall * 0.13), 0); stepSound(true); noise(player.pos, 8); }
     // Sicherheitsnetz: nie durch den Boden fallen
     { const gy = floorAt(player.pos.x, player.pos.z); if (player.pos.y < gy - 0.6) { player.pos.y = gy + 0.02; player.vel.y = 0; player.onGround = true; } }

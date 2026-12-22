@@ -13,7 +13,7 @@ function H(x, z) {
   return n * f;
 }
 const CLEARINGS = [[-26, -86, 7], [29, -60, 6], [29, -112, 6], [-33, -128, 7]];     // Hütte, Feuerstelle, Hochstand, Wrack
-const groundY = (x, z) => (x > 200 ? 0 : H(x, z));
+const groundY = (x, z) => (x > 200 ? 0 : z > -24.5 ? yardH(x, z) : H(x, z));
 // Bodenhöhe für das Sicherheitsnetz (Innenkarten liegen auf y = 0)
 const floorAt = (x, z) => groundY(x, z);
 
@@ -238,7 +238,7 @@ function buildHotel() {
   while (dead.length < 3) {
     const i = Math.floor(R(1, N - 1)), j = Math.floor(R(1, N - 1));
     if ((i === reception[0] && j === reception[1]) || dead.some(d => d[0] === i && d[1] === j)) continue;
-    const ns = nbs(i, j); if (ns.length < 2) continue;
+    const ns = nbs(i, j); if (ns.length < 2 || ns.some(n => dead.some(d => d[0] === n[0] && d[1] === n[1]))) continue;     // nie zwei nebeneinander, sonst verliert einer seine letzte Tür
     for (const n of ns.slice(1)) open.delete(n[2]);
     dead.push([i, j]);
   }

@@ -1,42 +1,33 @@
 
-// ================================================================ INDUSTRIEGEBIET: verschachtelte Höfe, Gassen und Hallen auf einem 4-m-Raster
-const YM = [
-  '            ..........            ', // 0
-  '            ..........   BBBB     ', // 1
-  '  AAAA   .............   BBBB     ', // 2
-  '  AAAA   ...    .........BBBB...  '.slice(0,32)+'  ', // 3
-  '  AAAA......     ...     BBBB...  '.slice(0,32)+'  ', // 4
-  '  AAAA......     ...............  '.slice(0,32)+'  ', // 5
-  '         ..                  ...  ', // 6
-  '  ............CCCC......     ...  ', // 7
-  '  ............CCCC......  DD....  ', // 8
-  '  ...    ..   CCCC........DD....  ', // 9
-  '  ...    ..   CCCC......  DD ...  ', // 10
-  '  ...  .....  CCCC   ...  DD      ', // 11
-  '  ...EE.....  ....        DD ...  ', // 12
-  '  ...EE  ...  ............... ..  ', // 13
-  '     EE  ...  ..FFFF ...........  ', // 14
-  '     EE.....  ..FFFF ..     GGGG  ', // 15
-  '  ...EE  ...  ..FFFF ........GGG  '.replace('........GGG','.......GGGG'), // 16
-  '  ...    ........FFFF.. ... GGGG  '.replace('........FFFF..','.......FFFF ..'), // 17
-  '  ...  ....  .    ..  .     GGGG  ', // 18
-  '  .......... .........  ... ....  ', // 19
-  '       ...   ...  ............... ', // 20
-  '  .......    ...  .....HHHH  .... ', // 21
-  '  .......KKKK...    ...HHHH   ... ', // 22
-  '  ...  ..KKKK.....     HHHH   ... ', // 23
-  '  ...    KKKK  ........HHHH.....  ', // 24
-  '  .......KKKK    ...     .......  ', // 25
-  '   ...... ..   .....  .....       ', // 26
-  '     ... ....  .......... ....... ', // 27
-  '     ........  .....     ........ ', // 28
-  '         ....  .....      ....    ', // 29
-];
-const YD = [['v',6,4,'g'],['h',4,6,'x'],['v',25,3,'d'],['v',29,4,'d'],['h',26,5,'d'],['v',14,7,'g'],['v',18,8,'g'],['h',15,12,'d'],
-  ['v',26,9,'d'],['v',28,8,'d'],['h',26,13,'d'],['v',5,12,'d'],['v',7,15,'d'],['v',5,16,'d'],['v',16,16,'d'],['h',17,18,'x'],['h',18,14,'d'],['h',18,18,'d'],
-  ['v',28,16,'d'],['h',29,19,'g'],['v',23,21,'d'],['h',24,21,'d'],['v',27,24,'d'],['v',23,24,'d'],['v',13,22,'g'],['v',9,22,'d'],['h',10,26,'d']].filter(d => d[3] !== 'x');
+// ================================================================ INDUSTRIEGEBIET: ein fester Weg von Süden nach Norden, 4-m-Raster mit zwei Ebenen
+// Start → Verladung → Westgasse → Dächer → Absprung → großer Hof → (Lager 9 oder Umgehung) → Oststraße → Pumpenhaus → Laufsteg → Absprung → Nordhof
+const YM = [], YL = [];
+{
+  const g = Array.from({ length: 30 }, () => Array(34).fill(' ')), l = Array.from({ length: 30 }, () => Array(34).fill(0));
+  const box = (ch, c0, r0, c1, r1, h = 0) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { g[r][c] = ch; l[r][c] = h; } };
+  box('.', 14, 24, 20, 29); box('.', 21, 27, 23, 29);                              // Zufahrt mit Nische
+  box('F', 8, 24, 13, 28); box('.', 5, 22, 7, 28); box('E', 1, 24, 4, 27); box('.', 4, 19, 6, 23);   // Verladung, Westgasse, Schlosserei
+  box('.', 4, 17, 5, 18, 's'); box('.', 2, 12, 8, 16, 1); box('.', 2, 10, 3, 11, 1); box('.', 9, 14, 12, 15, 1);   // Treppe, Dächer, Laufsteg
+  box('.', 13, 11, 20, 19); box('K', 13, 7, 18, 10);                                // großer Hof, Depot
+  box('.', 21, 14, 22, 16); box('G', 23, 13, 30, 19); box('.', 18, 20, 20, 22); box('.', 21, 21, 32, 22);   // Weg A durch Lager 9, Weg B außen herum
+  box('.', 31, 7, 32, 22); box('D', 25, 8, 30, 11); box('.', 22, 10, 24, 12);       // Oststraße, Pumpenhaus, Hinterhof
+  box('.', 22, 8, 23, 9, 's'); box('.', 19, 6, 28, 7, 1);                           // Treppe, oberer Laufsteg
+  box('.', 8, 1, 25, 5); box('.', 12, 0, 21, 0); box('A', 2, 0, 7, 5); box('B', 26, 0, 31, 4);              // Nordhof mit zwei Hallen
+  for (const a of g) YM.push(a.join('')); for (const a of l) YL.push(a);
+}
+const YD = [['v',14,25,'g'],['v',8,26,'d'],['v',5,25,'d'],['h',16,11,'d'],['v',23,14,'g'],['v',31,17,'d'],['v',31,9,'d'],['v',25,10,'d'],['v',8,1,'d'],['v',8,4,'d'],['v',26,1,'d'],['v',26,3,'d']];
+// Kanten, an denen man hinunterspringen kann (und nicht wieder hoch)
+const YDROP = new Set(['v13,14', 'v13,15', 'h19,6', 'h20,6', 'h21,6']), YUP = 3;
 
 const YX = -68, YZ = -24, YT = 4, YW = 34, YH = 30;
+// Bodenhöhe: Ebene 0 oder 3 m, Treppen steigen über zwei Felder nach Norden an
+function yardH(x, z) {
+  const c = Math.floor((x - YX) / YT), fr = (z - YZ) / YT, r = Math.floor(fr), l = YL[r] && YL[r][c]; if (!l) return 0; if (l !== 's') return l * YUP;
+  let n = r; while (YL[n - 1] && YL[n - 1][c] === 's') n--; let b = r; while (YL[b + 1] && YL[b + 1][c] === 's') b++; return YUP * (1 - (fr - n) / (b - n + 1));
+}
+// Abschnitt des Weges (für Fortschritt, Fundorte und Gegner)
+const YZONES = [[1, 8, 24, 13, 28], [2, 1, 17, 7, 28], [3, 2, 10, 12, 16], [4, 13, 7, 20, 19], [5, 18, 13, 30, 22], [6, 31, 7, 32, 22], [7, 22, 8, 30, 12], [8, 19, 6, 28, 7], [9, 0, 0, 33, 5]];
+function yardZone(x, z) { const c = Math.floor((x - YX) / YT), r = Math.floor((z - YZ) / YT); for (const [n, a, b, d, e] of YZONES) if (c >= a && c <= d && r >= b && r <= e) return n; return 0; }
 const yt = (c, r) => (YM[r] || '')[c] || ' ', ypos = (c, r) => [YX + (c + 0.5) * YT, YZ + (r + 0.5) * YT];
 const yard = { t: yt, spots: [], plain: [], halls: {}, tiles: [], fires: [] };
 // ---------- Bausatz: Teile sammeln und je Material/Abschnitt zusammenfassen (wenige Zeichenaufrufe)
@@ -85,9 +76,9 @@ function flames() {
   });
 }
 function fireBarrel(x, z) {
-  place('metal_barrel_hr_3', [x, 0, z], R(0, 360));
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flames()[0], transparent: true, depthWrite: false, fog: true, color: 0xffd0a0 })); s.center.set(0.5, 0); s.position.set(x, 0.92, z); s.scale.set(0.55, 0.7, 1); scene.add(s);
-  lamp([x, 1.5, z], 0xff7a24, 9, 11, { glow: 1.5, flick: 0.22 }); yard.fires.push(s);
+  const y0 = groundY(x, z); place('metal_barrel_hr_3', [x, y0, z], R(0, 360));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flames()[0], transparent: true, depthWrite: false, fog: true, color: 0xffd0a0 })); s.center.set(0.5, 0); s.position.set(x, y0 + 0.92, z); s.scale.set(0.55, 0.7, 1); scene.add(s);
+  lamp([x, y0 + 1.5, z], 0xff7a24, 9, 11, { glow: 1.5, flick: 0.22 }); yard.fires.push(s);
 }
 // Hof und Wald blenden sich gegenseitig aus, solange man den anderen Teil gar nicht sehen kann (spart viel Rechenzeit)
 let cullF = null, cullY = null;
@@ -99,8 +90,8 @@ function updateFires(t) { updateCull(); if (player.pos.x > 200) return; yard.fir
 
 // ---------- Hallen: Stil, Dach und Einrichtung
 const YHALL = {
-  A: { style: 'rtx', floor: 'kit', name: 'GALERIE' }, B: { style: 'rg', floor: 'concrete_tx_2', name: 'TURBINENHAUS' }, C: { style: 'hs', floor: 'concrete_7', name: 'HALLE 3' }, D: { style: 'hr', floor: 'tiles_floor_3', name: 'PUMPENHAUS' },
-  E: { style: 'hr', floor: 'tiles_floor_3', name: 'SCHLOSSEREI' }, F: { style: 'hs', floor: 'concrete_7', name: 'VERLADUNG' }, G: { style: 'rg', floor: 'concrete_tx_2', name: 'LAGER 9' }, H: { style: 'hr', floor: 'concrete_7', name: 'MONTAGE' }, K: { style: 'hs', floor: 'concrete_tx_2', name: 'DEPOT' },
+  A: { style: 'rtx', floor: 'kit', name: 'GALERIE' }, B: { style: 'rg', floor: 'concrete_tx_2', name: 'TURBINENHAUS' }, D: { style: 'hr', floor: 'tiles_floor_3', name: 'PUMPENHAUS' },
+  E: { style: 'hr', floor: 'tiles_floor_3', name: 'SCHLOSSEREI' }, F: { style: 'hs', floor: 'concrete_7', name: 'VERLADUNG' }, G: { style: 'rg', floor: 'concrete_tx_2', name: 'LAGER 9' }, K: { style: 'hs', floor: 'concrete_tx_2', name: 'DEPOT' },
 };
 const openLeaf = a => c => c.traverse(o => { const m = /piece_(\d)/.exec(o.name || ''); if (m && !o.isMesh || m && o.parent === c.children[0] || m) o.rotation.y = (m[1] === '1' ? -1 : 1) * a * DEG; });
 const LOW = { hr: [['wall_hr_1', 34], ['wall_hr_15', 12], ['windows_hr_1', 14], ['window_hr_1', 10], ['doorway_hr_1', 6], ['garage_door_frame_hr_2', 11], ['wall_hr_1_hole_1', 2]], hs: [['wall_hs_1', 36], ['wall_hs_15', 12], ['windows_hs_1', 14], ['window_hs_1', 12], ['garage_door_frame_hs_2', 12]], rg: [['wall_rg_1', 40], ['wall_rg_15', 8], ['windows_rg_1', 14], ['window_rg_1', 12], ['doorway_rg_2_wide', 6], ['garage_door_frame_rg_2', 9]] };
@@ -108,20 +99,34 @@ const pickW = l => { let k = R(0, l.reduce((s, a) => s + a[1], 0)); for (const a
 
 function buildYard() {
   const old = new Set(scene.children);
-  const doorAt = new Map(); for (const [k, c, r, g] of YD) { doorAt.set(k + c + ',' + r, [g, 0]); if (g === 'g') doorAt.set(k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), [g, 1]); }
+  // Jedes Spiel etwas anders: beide Wege nach Osten offen oder einer davon versperrt
+  yard.way = window.__way ?? [0, 1, 2][(Math.random() * 3) | 0]; const YDx = YD.filter(d => !(yard.way === 1 && d[1] === 23 && d[2] === 14));
+  const doorAt = new Map(); for (const [k, c, r, g] of YDx) { doorAt.set(k + c + ',' + r, [g, 0]); if (g === 'g') doorAt.set(k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), [g, 1]); }
   for (let r = 0; r < YH; r++) for (let c = 0; c < YW; c++) if (yt(c, r) === '.') yard.tiles.push([c, r]);
   const isGateRow = (k, c, r) => k === 'h' && r === 0 && c >= 15 && c <= 18;
   const blockStyle = (c, r) => { const h = Math.abs(Math.sin(Math.floor(c / 5) * 12.99 + Math.floor(r / 4) * 78.23) * 43758.5) % 1; return h < 0.42 ? 'hr' : h < 0.75 ? 'hs' : 'rg'; };
-  const edges = []; yard.edges = edges;
+  const edges = []; yard.edges = edges; const lv = (c, r) => yt(c, r) === '.' ? (YL[r][c] === 's' ? 's' : YL[r][c]) : 0, rails = yard.rails = [];
   // ---------- Kanten → Wände. Jede Wand hat zusätzlich eine massive 9 m hohe Sperre: kein Durchkommen, kein Drüberklettern
   const wallEdge = (k, c, r) => {
-    const A = k === 'h' ? yt(c, r - 1) : yt(c - 1, r), Bt = yt(c, r), north = k === 'h' && r === 0; if (A === Bt && !(north && A === ' ' && c > 1 && c < 32) || isGateRow(k, c, r)) return;
+    const A = k === 'h' ? yt(c, r - 1) : yt(c - 1, r), Bt = yt(c, r), north = k === 'h' && r === 0;
+    { const la = k === 'h' ? lv(c, r - 1) : lv(c - 1, r), lb = lv(c, r), x = YX + (k === 'h' ? c + 0.5 : c) * YT, z = YZ + (k === 'v' ? r + 0.5 : r) * YT, along = k === 'h';
+      // Dachkante: zur Straße Stützmauer, oben Geländer – an Absprungstellen nur ein gelber Streifen
+      if (la !== 's' && lb !== 's' && (la === 1 || lb === 1) && la !== lb && (A === '.' || A === ' ') && (Bt === '.' || Bt === ' ')) {
+        const open = A === '.' && Bt === '.', up = la === 1 ? -1 : 1, drop = YDROP.has(k + c + ',' + r), rot = along ? (up > 0 ? 180 : 0) : (up > 0 ? -90 : 90), st = blockStyle(c, r), nx = along ? 0 : up, nz = along ? up : 0;
+        if (open) kit('wall_' + st + '_1', x, 0, z, rot); rails.push({ k, c, r, x, z, along, up, drop, open });
+        if (drop) { slab(x + nx * 0.16, YUP + 0.012, z + nz * 0.16, along ? 4 : 0.3, 0.02, along ? 0.3 : 4, 'concrete_7', { tint: 0xd8a818, collide: false, cast: false }); return; }
+        const tall = !open && Math.abs(Math.sin(Math.floor(c / 3) * 7.7 + Math.floor(r / 3) * 3.1 + (along ? 1 : 0))) < 0.45; if (along) boundary(x - 2, z - 0.12, x + 2, z + 0.12, 12); else boundary(x - 0.12, z - 2, x + 0.12, z + 2, 12);
+        if (tall) { kit(R() < 0.5 ? 'windows_' + st + '_1' : 'wall_' + st + '_1', x, YUP, z, along ? (up > 0 ? 0 : 180) : (up > 0 ? 90 : -90)); return; }
+        for (const y of [0.55, 1.05]) slab(x, YUP + y, z, along ? 4 : 0.05, 0.05, along ? 0.05 : 4, 'metal_floor_2', { tint: 0x5a4a3a, collide: false }); for (const u of [-1.96, 0]) slab(x + (along ? u : 0), YUP + 0.53, z + (along ? 0 : u), 0.06, 1.06, 0.06, 'metal_floor_2', { tint: 0x5a4a3a, collide: false }); slab(x, YUP + 0.06, z, along ? 4 : 0.22, 0.12, along ? 0.22 : 4, 'concrete_7', { tint: 0x8a8070, collide: false });
+        return;
+      } }
+    if (A === Bt && !(north && A === ' ' && c > 1 && c < 32) || isGateRow(k, c, r)) return;
     const x = YX + (k === 'h' ? c + 0.5 : c) * YT, z = YZ + (k === 'v' ? r + 0.5 : r) * YT, along = k === 'h';
     // Vorderseite zeigt zum Hof, sonst in die Halle
     const toB = Bt === '.' ? true : A === '.' ? false : Bt !== ' ', rot = along ? (toB ? 0 : 180) : (toB ? 90 : -90), nx = along ? 0 : (toB ? 1 : -1), nz = along ? (toB ? 1 : -1) : 0;
     const hall = YHALL[A] ? A : YHALL[Bt] ? Bt : null, d = doorAt.get(k + c + ',' + r), box = (a, b) => along ? boundary(x + a, z - 0.2, x + b, z + 0.2, 9) : boundary(x - 0.2, z + a, x + 0.2, z + b, 9);
     let st = hall ? YHALL[hall].style : blockStyle(toB ? (along ? c : c - 1) : c, toB ? (along ? r - 1 : r) : r);
-    const e = { k, c, r, x, z, along, rot, nx, nz, hall, st, door: d && d[0], face: A === '.' || Bt === '.' ? 'yard' : 'hall', plain: false }; edges.push(e);
+    const e = { k, c, r, x, z, along, rot, nx, nz, hall, st, door: d && d[0], face: (A === '.' && (k === 'h' ? lv(c, r - 1) : lv(c - 1, r))) || (Bt === '.' && lv(c, r)) ? 'roof' : A === '.' || Bt === '.' ? 'yard' : 'hall', plain: false }; edges.push(e);
     if (d) {
       if (d[0] === 'g') {
         if (d[1]) return; const o = 2, gx = along ? x + o : x, gz = along ? z : z + o, s = st === 'rtx' || st === 'rg' ? 'rg' : st;
@@ -155,6 +160,17 @@ function buildYard() {
   // Außenring als letzte Sicherung
   boundary(-82, YZ - 0.5, -8, YZ + 0.2, 9); boundary(8, YZ - 0.5, 82, YZ + 0.2, 9); boundary(-84, YZ, -YW * 2 - 0.3, 100); boundary(YW * 2 + 0.3, YZ, 84, 100); boundary(-84, YZ + YH * 4 + 0.3, 84, 102);
 
+  // ---------- Dachflächen, Nachbardächer und Treppen
+  for (let r = 0; r < YH; r++) for (let c = 0; c < YW; c++) {
+    const [x, z] = ypos(c, r), L = YL[r][c];
+    if (yt(c, r) === '.' && L === 1) slab(x, YUP - 0.15, z, 4, 0.3, 4, c > 8 ? 'metal_floor_2' : 'concrete_7', { tint: c > 8 ? 0x8a8072 : 0x8f8878, cast: false });
+    else if (yt(c, r) === ' ') { let near = 9; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (yt(c + a, r + b) === '.' && YL[r + b][c + a] === 1) near = Math.min(near, Math.max(Math.abs(a), Math.abs(b))); if (near < 4) { slab(x, YUP - 0.17, z, 4, 0.3, 4, 'concrete_7', { tint: 0x5f5a50, collide: false, cast: false }); if (near > 1 && R() < 0.12) kit(RP(['vent_4', 'metal_crate_3']), x, YUP, z, RP([0, 90]), { collide: false, s: 1.6 }); } }
+    else if (L === 's' && YL[r - 1][c] !== 's') {   // oberes Treppenfeld: ganze Treppe (8 m lang) auf einmal bauen
+      const z0 = z - 2, n = 16; for (let k = 0; k < n; k++) { const h = YUP * (n - k) / n; slab(x, h / 2, z0 + (k + 0.5) * 0.5, 4, h, 0.5, 'concrete_7', { tint: k % 2 ? 0x8a8274 : 0x7d7668, collide: false, cast: false }); }
+      const g = new THREE.BufferGeometry(), a = x - 2, b = x + 2, y = YUP; g.setAttribute('position', new THREE.Float32BufferAttribute([a, y, z0, a, 0, z0 + 8, b, 0, z0 + 8, a, y, z0, b, 0, z0 + 8, b, y, z0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.visible = false; scene.add(m); m.updateMatrixWorld(true); yard.ramps = [...(yard.ramps || []), m];
+    }
+  }
   // ---------- Nordtor zum Wald
   for (const s of [-1, 1]) { fenceRun(s * 1.8, -25.5, s * 8.2, -25.5, 'metal'); boundary(s * 1.8, -25.75, s * 8.4, -25.25, 9); boundary(s * 8, -26, s * 8.5, -23.8, 9); place('concrete_fence_hr_1', [s * 8.1, 0, -25], 90, { s: [0.5, 1, 1] }); }
   W.gate = place('metal_fence_hr_1', [0, 0, -25.5], 0, { collide: false });
@@ -183,7 +199,7 @@ function buildYard() {
     const s = h.take(3.2, 0.05); if (s) sprayDecal(S.name, s.at(0, 0.02, 3.3), s.rot, { w: 3, color: '#b9ab8a', font: 'bold 90px Impact, sans-serif' });
   }
   furnishHalls(); dressYard(edges, doorAt); seed = 145755870; // Wald unabhängig von der Hof-Einrichtung halten
-  bakeSince(old, [W.gate, W.generator, W.keypad, W.car]);
+  bakeSince(old, [W.gate, W.generator, W.keypad, W.car, ...yard.ramps]); statics.push(...yard.ramps);
   yard.start = new THREE.Vector3(2, 0, 91.5);
 }
 
@@ -225,47 +241,37 @@ function warehouse(h) {
 }
 function furnishHalls() {
   const H = yard.halls, F = bFns; let h;
-  // A – Galeriehalle (Bild 1): Kistenlager links hinten, Fässer an der Wand, Feuertonne mit Bank in der Mitte
-  h = H.A; for (const d of [0, 2]) { const w = h.walls[d]; for (let z = h.z1 + 1.8; z < h.z2 - 1; z += 4) kit('platform_ax_2', w.face, 3.3, z, d === 2 ? 0 : 180, { collide: false }); }
-  crateGrid(h, h.x1 + 1.6, h.z1 + 1.6, 3, 2); barrelRow(h, h.x1 + 1.2, h.z2 - 3.4, 6, false); spot(h, h.x1 + 2.5, 0.02, h.z2 - 3.4, 'fuel');
-  if (h.put(h.cx, h.cz, 0.5)) fireBarrel(h.cx, h.cz); hput(h, 'bench_mx_1', h.cx, h.cz - 1.6, 0); hallPosters(h, 3); bench(h, 'note', 'gun'); F.locker(h);
-  big(h, 'electrical_equipment_2', 1.6, 0.9, { out: 0.05 }); kit('speaker_mx_1', h.x2 - 0.05, 3.2, h.cz + 5, -90, { collide: false, s: 1.6 }); hallLamps(h, [[h.cx - 4, h.cz - 4], [h.cx + 4, h.cz + 4]]);
-  // B – Turbinenhaus: Maschinen in einer Linie, Schaltschränke nebeneinander, Rohre dahinter
-  h = H.B; hallPipes(h, 1); for (const x of [-4.6, 0, 4.6]) hput(h, 'machinery_mx_1', h.cx + x, h.z1 + 0.65, 0);
-  for (const [n, z] of [['electrical_equipment_1', -5], ['electrical_equipment_2', -3.5], ['electrical_equipment_1', -2]]) hput(h, n, h.x2 - 0.45, h.cz + z, -90);
-  hput(h, 'tank_system_mx_1', h.x1 + 1.9, h.z2 - 1.9, 180); barrelRow(h, h.x2 - 2, h.z2 - 0.6, 3, true, 1); spot(h, h.x2 - 2, 0.02, h.z2 - 1.5, 'fuel'); hput(h, 'portal_mx_1', h.cx, h.cz - 0.5, 0, { s: 0.95 });
-  bench(h, 'note', 'battery'); hallPosters(h, 3); hallLamps(h, [[h.cx - 4, h.cz], [h.cx + 4, h.cz + 4], [h.cx, h.z1 + 3, 8]]);
-  // C – große Halle (Bild 3): Container und Käfig an der Nordwand, Prüfmaschinen in Linie, Kistenblock
-  h = H.C; hput(h, 'shipping_container_mx_2', h.x2 - 3.2, h.z1 + 1.5, 90); hput(h, 'cage_mx_1', h.cx - 1.6, h.z1 + 1.3, 0); for (const z of [14, 18.2]) hput(h, 'test_machine_mx_1', h.x1 + 1.9, z, 90);
-  crateGrid(h, h.x2 - 2.6, h.z2 - 5.8, 2, 4); if (h.put(h.cx + 2.2, h.cz + 1.4, 0.45)) fireBarrel(h.cx + 2.2, h.cz + 1.4); hput(h, 'bench_mx_1', h.cx + 2.2, h.cz + 3, 0); bench(h, 'note', 'gun'); hallPosters(h, 3); F.locker(h);
-  hallLamps(h, [[h.cx - 4, h.cz - 5], [h.cx + 4, h.cz + 5], [h.cx + 4, h.cz - 6, 7]]);
-  // D, E – schmale Maschinenhallen (Bild 2)
-  h = H.D; hallPipes(h, 0); for (const z of [15.4, 19.2, 23]) hput(h, 'machinery_mx_1', h.x2 - 0.65, z, -90); hput(h, 'electrical_equipment_1', h.x1 + 0.4, 18.2, 90); hput(h, 'electrical_equipment_1', h.x1 + 0.4, 19.6, 90); hput(h, 'electrical_equipment_2', h.x1 + 0.45, 21.1, 90);
-  bench(h, 'battery', 'note'); F.locker(h); barrelRow(h, h.x1 + 1.6, h.z1 + 0.6, 3, true, 1); spot(h, h.x1 + 1.6, 0.02, h.z1 + 1.5, 'fuel'); hallPosters(h, 3); hallLamps(h, [[h.cx, h.cz - 4], [h.cx, h.cz + 5, 7]]);
-  h = H.E; hallPipes(h, 0); for (const z of [26.6, 30, 33.4]) hput(h, 'distillery_mx_1', h.x2 - 1.2, z, -90); hput(h, 'electrical_equipment_2', h.x1 + 0.45, 31.2, 90); hput(h, 'electrical_equipment_1', h.x1 + 0.4, 32.8, 90);
-  barrelRow(h, h.x2 - 0.6, 42, 3, false, 1); spot(h, h.x2 - 1.5, 0.02, 42, 'fuel'); bench(h, 'note', 'loot'); F.locker(h); hallPosters(h, 3); hallLamps(h, [[h.cx, h.cz - 4], [h.cx, h.cz + 5, 7]]);
-  // F – Verladung: Lieferwagen wird beladen, Kistenblock gegenüber
-  h = H.F; hput(h, 'van_1', h.x1 + 3.6, h.z1 + 3.6, 180); crateGrid(h, h.x2 - 2.6, h.cz - 3.4, 2, 4); palletBoxes(h, h.x1 + 3.6, h.z2 - 1.2); palletBoxes(h, h.x1 + 1.6, h.z2 - 1.2, false); spot(h, h.x1 + 3.6, 0.02, h.cz - 0.3, 'battery'); bench(h, 'note', 'gun'); hallPosters(h, 3); F.locker(h);
-  hallLamps(h, [[h.cx - 4, h.cz - 4], [h.cx + 4, h.cz + 4]]);
-  // G – Lager, K – Depot: Regalreihen mit freien Gängen
-  h = H.G; warehouse(h); for (const x of [1.4, 3.2, 5]) palletBoxes(h, h.x1 + x, h.z1 + 0.9, x !== 3.2); hput(h, 'metal_crate_3', h.x2 - 0.9, h.z1 + 0.9); spot(h, h.x2 - 0.9, 1.13, h.z1 + 0.9, 'loot', 'gun'); bench(h, 'note', 'battery'); hallPosters(h, 3); hallLamps(h, [[h.cx - 4, h.cz + 5.4], [h.cx + 4, h.cz - 5.4], [h.cx, h.cz + 1.8, 8]]);
-  h = H.K; warehouse(h); for (const x of [6, 7.8, 9.6]) palletBoxes(h, h.x1 + x, h.z1 + 0.9, x !== 7.8); for (const x of [0.9, 2.2]) hput(h, 'metal_crate_3', h.x2 - x, h.z2 - 0.8); spot(h, h.x2 - 2.2, 1.13, h.z2 - 0.8, 'loot', 'gun'); bench(h, 'note', 'battery'); hallPosters(h, 3); hallLamps(h, [[h.cx - 4, h.cz + 5.4], [h.cx + 4, h.cz - 5.4], [h.cx, h.cz + 1.8, 8]]);
-  // H – Werkstatt: zwei Autos in der Mitte, Werkbänke, Spinde und Reifen an der Wand
-  h = H.H; hput(h, 'car_03', h.cx - 3.9, h.cz, 0); hput(h, 'car_01', h.cx + 3.9, h.cz, 180); hallPipes(h, 3);
-  if (h.block(h.x2 - 2.6, h.z1, h.x2, h.z1 + 1)) { tireStack(h.x2 - 0.5, h.z1 + 0.5, 5); tireStack(h.x2 - 1.36, h.z1 + 0.5, 4); tireStack(h.x2 - 2.2, h.z1 + 0.5, 2); }
-  spot(h, h.cx - 3.9, 0.02, h.cz + 3.3, 'battery'); spot(h, h.cx + 3.9, 0.02, h.cz + 2.9, 'battery'); bench(h, 'battery', 'loot'); bench(h, 'battery', 'note'); F.locker(h); big(h, 'electrical_equipment_1', 1.3, 0.7, { out: 0.03 }); barrelRow(h, h.cx, h.z2 - 0.6, 3, true, 1); hallPosters(h, 3);
-  hallLamps(h, [[h.cx - 3.9, h.cz], [h.cx + 3.9, h.cz]]);
+  // F – Verladung: erster Raum. Lieferwagen, Kistenblock, Paletten; der Mittelgang bleibt frei
+  h = H.F; hput(h, 'van_1', h.x1 + 5, h.z1 + 2.2, 90); crateGrid(h, h.x2 - 6.5, h.z1 + 1.2, 3, 2); crateGrid(h, h.cx + 2.6, h.z2 - 2.8, 2, 2); for (const x of [2, 3.9, 5.8]) palletBoxes(h, h.x1 + x, h.z2 - 1.2, x !== 3.9); spot(h, h.x1 + 8.6, 0.02, h.z1 + 1.4, 'loot'); bench(h, 'note', 'gun'); F.locker(h); hallPosters(h, 3);
+  hallLamps(h, [[h.cx - 6, h.cz], [h.cx + 6, h.cz]]);
+  // E – Schlosserei: Nebenraum mit Beute, Sackgasse
+  h = H.E; hput(h, 'distillery_mx_1', h.x1 + 1.3, h.z1 + 3, 90); hput(h, 'electrical_equipment_2', h.cx, h.z1 + 0.45, 0); barrelRow(h, h.x1 + 0.6, h.z2 - 2.4, 3, false, 1); bench(h, 'note', 'gun', 'loot'); bench(h, 'gun', 'loot'); F.locker(h); hallPosters(h, 2); hallLamps(h, [[h.cx, h.cz, 8]]);
+  // K – Depot am großen Hof: dunkler Nebenraum
+  h = H.K; warehouseRow(h, [-3.4, 0.6]); for (const x of [0.9, 2.2]) hput(h, 'metal_crate_3', h.x2 - x, h.z1 + 0.8); spot(h, h.x2 - 2.2, 1.13, h.z1 + 0.8, 'loot'); bench(h, 'loot'); hallPosters(h, 2); hallLamps(h, [[h.cx - 5, h.cz, 6]]);
+  // G – Lager 9: Weg A, Regalgassen quer zum Weg
+  h = H.G; warehouse(h); for (const x of [2, 3.9, 5.8]) palletBoxes(h, h.x1 + x, h.z2 - 1.2, x !== 3.9); crateGrid(h, h.x1 + 6.4, h.z1 + 1.2, 3, 2); crateGrid(h, h.x2 - 3.2, h.z1 + 1.4, 2, 3); hput(h, 'metal_crate_3', h.x2 - 0.9, h.z2 - 0.9); spot(h, h.x2 - 0.9, 1.13, h.z2 - 0.9, 'loot'); bench(h, 'loot', 'note'); F.locker(h); hallPosters(h, 3);
+  hallLamps(h, [[h.x1 + 4, h.cz - 6], [h.cx, h.cz + 1.8, 8], [h.x2 - 3, h.z2 - 9]]);
+  // D – Pumpenhaus: Maschinen in einer Linie, Rohre
+  h = H.D; hallPipes(h, 1); for (const x of [-7, -2.6, 1.8]) hput(h, 'machinery_mx_1', h.cx + x, h.z1 + 0.65, 0); for (const [n, x] of [['electrical_equipment_1', -4], ['electrical_equipment_1', -2.6], ['electrical_equipment_2', -1.1]]) hput(h, n, h.cx + x, h.z2 - 0.45, 180); hput(h, 'tank_system_mx_1', h.x2 - 2, h.z2 - 2.4, 180); bench(h, 'loot'); F.locker(h); hallPosters(h, 2); hallLamps(h, [[h.cx + 5, h.cz], [h.cx - 5, h.cz, 8]]);
+  // A – Galerie, B – Turbinenhaus: Hallen am Nordhof, hier liegen Benzin und Batterie
+  h = H.A; for (const d of [2]) { const w = h.walls[d]; for (let z = h.z1 + 1.8; z < h.z2 - 1; z += 4) kit('platform_ax_2', w.face, 3.3, z, 0, { collide: false }); }
+  crateGrid(h, h.x1 + 1.6, h.z1 + 1.6, 3, 2); barrelRow(h, h.x1 + 1.2, h.z2 - 3.4, 6, false); spot(h, h.x1 + 2.7, 0.02, h.z2 - 3.4, 'fuel', 'battery'); spot(h, h.x1 + 1.6, 0.02, h.cz, 'fuel', 'battery'); if (h.put(h.cx, h.cz, 0.5)) fireBarrel(h.cx, h.cz); hput(h, 'bench_mx_1', h.cx, h.cz - 1.6, 0); hput(h, 'metal_crate_3', h.cx + 1, h.z1 + 0.9); spot(h, h.cx + 1, 1.13, h.z1 + 0.9, 'fuel', 'battery'); bench(h, 'loot'); F.locker(h); hallPosters(h, 3); big(h, 'electrical_equipment_2', 1.6, 0.9, { out: 0.05 });
+  hallLamps(h, [[h.cx - 6, h.cz - 5], [h.cx + 5, h.cz + 4]]);
+  h = H.B; hallPipes(h, 1); for (const x of [-4.6, 0, 4.6]) hput(h, 'machinery_mx_1', h.cx + x, h.z1 + 0.65, 0); for (const [n, z] of [['electrical_equipment_1', -5], ['electrical_equipment_2', -3.5], ['electrical_equipment_1', -2]]) hput(h, n, h.x2 - 0.45, h.cz + z, -90);
+  hput(h, 'tank_system_mx_1', h.x1 + 1.9, h.z2 - 1.9, 180); barrelRow(h, h.x2 - 2, h.z2 - 0.6, 3, true, 1); spot(h, h.x2 - 2, 0.02, h.z2 - 1.6, 'fuel', 'battery'); hput(h, 'portal_mx_1', h.cx, h.cz + 0.5, 0, { s: 0.95 }); hput(h, 'metal_crate_3', h.cx + 4, h.z2 - 0.9); spot(h, h.cx + 4, 1.13, h.z2 - 0.9, 'fuel', 'battery'); spot(h, h.x2 - 1.4, 0.02, h.cz + 2, 'fuel', 'battery'); bench(h, 'loot'); hallPosters(h, 3);
+  hallLamps(h, [[h.cx - 6, h.cz], [h.cx + 6, h.cz + 4]]);
   for (const id in H) for (const s of H[id].spots) { s.hall = id; }
 }
+function warehouseRow(h, rows) { for (const dz of rows) for (const dx of [-6, -1.6]) { if (!hput(h, dx < -2 ? 'metal_shelf_1' : 'metal_shelf_2', h.cx + dx, h.cz + dz, 0)) continue; for (const a of [-1.15, -0.35, 0.45, 1.2]) shelfFill.push({ x: h.cx + dx + a, z: h.cz + dz, r: 0, names: ['supply_box_1', 'cardboard_box_1', 'canned_food_3'], p: 0.8 }); } }
 // ---------- Hof-Szenen: feste Gruppen an einer Hauswand. side = Wandseite des Feldes (c, r); u = längs der Wand, o = Abstand zur Wand
 const solids = yard.solids = [];
 function scene_(id, side, c, r) {
-  const [cx, cz] = ypos(c, r), rot = { n: 0, s: 180, w: 90, e: -90 }[side], sn = Math.round(Math.sin(rot * DEG)), cs = Math.round(Math.cos(rot * DEG));
+  const [cx, cz] = ypos(c, r), base = groundY(cx, cz), rot = { n: 0, s: 180, w: 90, e: -90 }[side], sn = Math.round(Math.sin(rot * DEG)), cs = Math.round(Math.cos(rot * DEG));
   const at = (u, o) => [cx - sn * 1.8 + u * cs + o * sn, cz - cs * 1.8 - u * sn + o * cs];
-  if (yt(c - sn, r - cs) === '.' || yt(c, r) !== '.') console.warn('szene: keine Wand', id, side, c, r);
+  if (yt(c - sn, r - cs) === '.' && !(YL[r - cs][c - sn] !== YL[r][c]) || yt(c, r) !== '.') console.warn('szene: keine Wand', id, side, c, r);
   const S = { at, rot,
     o(name, u, o, dr = 0, q = {}) {
-      const [x, z] = at(u, o), g = place(name, [x, q.y || 0, z], rot + dr, { s: q.s, rx: q.rx, rz: q.rz, ...(q.flat ? { collide: false, shadow: false } : {}) }), b = new THREE.Box3().setFromObject(g);
+      const [x, z] = at(u, o), g = place(name, [x, base + (q.y || 0), z], rot + dr, { s: q.s, rx: q.rx, rz: q.rz, ...(q.flat ? { collide: false, shadow: false } : {}) }), b = new THREE.Box3().setFromObject(g);
       if (q.flat || q.y > 0.05) return g;
       const why = b.max.y - b.min.y > 6 ? '' : [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.min.x, b.max.z], [b.max.x, b.max.z]].some(([a, e]) => { const tx = (a - YX) / YT, tz = (e - YZ) / YT; if (yt(Math.floor(tx), Math.floor(tz)) !== '.') return true; return [[0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]].some(([i, k]) => yt(Math.floor((a + i - YX) / YT), Math.floor((e + k - YZ) / YT)) !== '.'); }) ? 'Wand'
         : yard.edges.some(e => { if (!e.door) return false; const dx = b.min.x < e.x + (e.along ? 1.7 : 2) && b.max.x > e.x - (e.along ? 1.7 : 2), dz = b.min.z < e.z + (e.along ? 2 : 1.7) && b.max.z > e.z - (e.along ? 2 : 1.7); return dx && dz; }) ? 'Tür'
@@ -273,9 +279,9 @@ function scene_(id, side, c, r) {
       if (why) { console.warn('szene: kein Platz', id, name, u, o, why); scene.remove(g); if (statics.includes(g)) statics.splice(statics.indexOf(g), 1); return null; }
       solids.push({ n: id + ' ' + name, b }); return g;
     },
-    spot(u, o, y, ...tags) { const [x, z] = at(u, o); yard.outSpots.push({ p: [x, y, z], hall: id, tags }); },
+    spot(u, o, y, ...tags) { const [x, z] = at(u, o); yard.outSpots.push({ p: [x, base + y, z], hall: id, tags }); },
     fire(u, o) { const [x, z] = at(u, o); fireBarrel(x, z); solids.push({ n: id + ' Feuer', b: new THREE.Box3(new THREE.Vector3(x - 0.36, 0, z - 0.36), new THREE.Vector3(x + 0.36, 1, z + 0.36)) }); },
-    lamp(u, o = 0.01) { const [x, z] = at(u, o), [lx, lz] = at(u, o + 0.55); kit('lamp_mx_2_on', x, 4.3, z, rot, { collide: false, s: 1.25 }); lamp([lx, 4.05, lz], 0xffb23c, 12, 15, { glow: 1.1, flick: 0.03 }); },
+    lamp(u, o = 0.01) { const [x, z] = at(u, o), [lx, lz] = at(u, o + 0.55); const ly = base ? 2.6 : 4.3; if (base) slab(x, base + 1.3, z, 0.08, 2.6, 0.08, 'metal_floor_2', { tint: 0x4a4036, collide: false }); kit('lamp_mx_2_on', x, base + ly, z, rot, { collide: false, s: 1.25 }); lamp([lx, base + ly - 0.25, lz], 0xffb23c, 12, 15, { glow: 1.1, flick: 0.03 }); },
   };
   return S;
 }
@@ -309,42 +315,45 @@ function dressYard(edges, doorAt) {
   }
   // ---------- Szenen: jede Ecke hat eine Aufgabe
   const T = (c, r) => [YX + c * YT, YZ + r * YT];
-  const tower = T(20.2, 8.6); place('water_tower_hm_1', [tower[0], 0, tower[1]], 0, { s: 0.9 }); solids.push({ n: 'Wasserturm', b: new THREE.Box3(new THREE.Vector3(tower[0] - 3.3, 0, tower[1] - 3.3), new THREE.Vector3(tower[0] + 3.3, 3, tower[1] + 3.3)) });
-  let S;
-  { const [x, z] = T(19.4, 28.2); W.car = place('van_1', [x, 0, z], 205); solids.push({ n: 'Startwagen', b: new THREE.Box3().setFromObject(W.car) }); lamp([x - 1.7, 0.8, z - 2.8], 0xfff1c8, 5, 9, { glow: 0.6 }); lamp([x + 0.9, 0.8, z - 3.4], 0xfff1c8, 5, 9, { glow: 0.6 }); }
-  // Laderampen vor den Hallentoren, der Lieferwagen steht mit dem Heck zum Tor
-  S = SC.laden('Rampe A', 'n', 7, 4, 4); S.o('van_1', 3.2, 4.6, 90); S.spot(3.2 + 3.9, 4.6, 0.02, 'battery', 'loot');
-  S = SC.laden('Rampe G', 'e', 32, 21, 3); S = scene_('Rampe G', 'n', 29, 19); S.o('van_1', 2, 7.9, 0); S.spot(2.6, 3.9, 0.02, 'battery', 'loot');
-  SC.laden('Rampe K', 'n', 17, 23, 2);
-  // Fasslager mit Tanks
-  SC.fass('Fasslager West', 's', 6, 8, 8); S = scene_('Fasslager West', 'n', 5, 7); S.o('storage_tank_mx_1', 0.4, 1.2); S.o('storage_tank_mx_1', 5.6, 1.2); S = scene_('Fasslager West', 'w', 2, 7); S.o('tank_system_mx_1', 0, 1.8, 0);
-  SC.fass('Fasslager Mitte', 's', 25, 14, 6); SC.fass('Fasslager Süd', 's', 6, 28, 6);
-  // Containerplätze: parallel ausgerichtet, dazwischen schmale Gassen
-  yard.hollow = [];
-  const cont = (id, n, x, z, rot) => { const o = place(n, [x, 0, z], rot), b = new THREE.Box3().setFromObject(o); const hit = solids.find(k => k.b.min.x < b.max.x && k.b.max.x > b.min.x && k.b.min.z < b.max.z && k.b.max.z > b.min.z); if (hit && !(/hollow/.test(n) && / Container/.test(hit.n))) console.warn('szene: Container überschneidet', id, n, hit.n); solids.push({ n: id + ' Container', b });
-    if (/hollow/.test(n)) { const v = new THREE.Vector3(0.6, 0.12, -4.4).applyMatrix4(o.matrixWorld); yard.hollow.push({ p: [v.x, v.y, v.z], top: false, hall: id, tags: ['loot', 'gun'] }); } };
-  cont('Platz Südost', 'shipping_container_mx_1_1', 46.6, 85.55, 90); cont('Platz Südost', 'shipping_container_mx_1_hollow_1_1', 53.6, 89.8, -90); cont('Platz Südost', 'shipping_container_mx_2_1', 46.4, 94.4, 90); cont('Platz Südost', 'shipping_container_mx_2', 55.4, 85.55, 90);
-  cont('Platz West', 'shipping_container_mx_1_hollow_1', -44, 62.2, 90); cont('Platz West', 'shipping_container_mx_1_1', -44.6, 66.55, 90);
-  cont('Platz Ost', 'shipping_container_mx_1_hollow_1', 52.6, 2.8, 0); cont('Platz Ost', 'shipping_container_mx_2_1', 58.45, 1.2, 0); cont('Platz Ost', 'shipping_container_mx_2', 58.45, 6.9, 0);
-  // Schrottplatz: eingezäunt, Autowracks, Reifenstapel, Altmetall
-  S = scene_('Schrottplatz', 'w', 2, 10); S.o('car_04', 1.3, 1.5, 90); S.o('car_05', -4.9, 1.7, 90);
-  for (const [u, o, n] of [[-7.4, 0.55, 5], [-7.4, 1.45, 4], [-8.3, 0.55, 3], [-8.3, 1.45, 5]]) { const [x, z] = S.at(u, o); tireStack(x, z, n); solids.push({ n: 'Reifen', b: new THREE.Box3(new THREE.Vector3(x - 0.42, 0, z - 0.42), new THREE.Vector3(x + 0.42, 1.2, z + 0.42)) }); }
-  S.lamp(-7.9); for (let k = 0; k < 9; k++) S.o('scrap_metal_mx_1', -10 + (k % 3) * 0.5, 0.6 + Math.floor(k / 3) * 0.5, k * 47, { flat: true, s: 2.4 }); S.spot(-1.9, 2.2, 0.02, 'battery', 'loot'); S.spot(-9.4, 2.4, 0.02, 'loot', 'battery');
-  // Schlafplätze in geschützten Ecken
-  SC.schlaf('Schlafplatz Mitte', 'w', 9, 9); SC.schlaf('Schlafplatz Ost', 'n', 30, 12); SC.schlaf('Schlafplatz West', 'e', 4, 24); SC.schlaf('Schlafplatz Nord', 's', 13, 2);
-  // Müllecken
-  SC.muell('Müll Nord', 'n', 20, 13); SC.muell('Müll Mitte', 's', 22, 11); SC.muell('Müll Süd', 'n', 16, 26);
-  // Baustellen
-  SC.bau('Baustelle Süd', 's', 23, 27); SC.bau('Baustelle Südwest', 's', 10, 29); SC.bau('Baustelle Mitte', 'w', 9, 14);
-  // Wachposten mit Feuertonne
-  SC.wache('Posten Tor', 'n', 13, 0); SC.wache('Posten Start', 'w', 15, 28); SC.wache('Posten Turm', 's', 19, 10); SC.wache('Posten Süd', 's', 4, 19);
+  let S; const van = (c, r, rot, id) => { const [x, z] = T(c, r), o = place('van_1', [x, 0, z], rot); solids.push({ n: id, b: new THREE.Box3().setFromObject(o) }); return o; };
+  const cont = yard.cont = (id, n, x, z, rot) => { const o = place(n, [x, 0, z], rot), b = new THREE.Box3().setFromObject(o); const hit = solids.find(k => k.b.min.x < b.max.x && k.b.max.x > b.min.x && k.b.min.z < b.max.z && k.b.max.z > b.min.z); if (hit) console.warn('szene: Container überschneidet', id, n, hit.n); solids.push({ n: id + ' Container', b });
+    if (/hollow/.test(n)) { const v = new THREE.Vector3(0.6, 0.12, -4.4).applyMatrix4(o.matrixWorld); yard.hollow.push({ p: [v.x, v.y, v.z], top: false, hall: id, tags: ['loot'] }); } }; yard.hollow = [];
+  const fence = (c, r, n, alongX) => { for (let i = 0; i < n; i++) { const [x, z] = T(c + (alongX ? i * 0.9 + 0.45 : 0), r + (alongX ? 0 : i * 0.9 + 0.45)); place('fence_e_2', [x, 0, z], alongX ? 0 : 90); if (alongX) boundary(x - 1.8, z - 0.08, x + 1.8, z + 0.08, 9); else boundary(x - 0.08, z - 1.8, x + 0.08, z + 1.8, 9); } };
+  // ---- 0 Zufahrt: Unfallwagen mit Licht, Straße nach Norden verbarrikadiert, das helle Tor im Westen ist der Weg
+  { W.car = van(19.4, 27.6, 205, 'Startwagen'); const { x, z } = W.car.position; lamp([x - 1.7, 0.8, z - 2.8], 0xfff1c8, 5, 9, { glow: 0.6 }); lamp([x + 0.9, 0.8, z - 3.4], 0xfff1c8, 5, 9, { glow: 0.6 }); }
+  S = scene_('Sperre Süd', 'n', 17, 24); S.o('car_04', -4.4, 1.5, 90); S.o('ub_jersey_barrier', 0.4, 1.2); S.o('ub_jersey_barrier_broken_center_dirty', 4.2, 1.3); S.fire(8, 1.6); S.lamp(0);
+  SC.muell('Müll Süd', 'n', 22, 27); SC.wache('Posten Start', 's', 15, 29);
+  // ---- 2 Westgasse: eng, Schlafplatz, am Ende die beleuchtete Treppe
+  SC.schlaf('Schlafplatz West', 'e', 7, 23); SC.fass('Fasslager West', 's', 6, 28, 5); S = scene_('Gasse', 'w', 4, 21); S.o('ub_metaltrashcan_beaten', 1.2, 0.5); S.o('trash_1', 0, 0.8, 0, { flat: true }); S.lamp(0); S = scene_('Treppe', 'e', 6, 19); S.lamp(0);
+  // ---- 3 Dächer: Lüfter, Schornsteine, Lager eines Überlebenden, Laufsteg zur Absprungkante
+  S = scene_('Dachlager', 'w', 2, 13); S.o('old_mattress_mx_1', 0, 1.3); S.o('luggage_mp_1', 1.7, 0.7); S.fire(0.3, 3.2); S.o('stool_mx_1', -1.7, 2.6, 30); S.spot(0.6, 1.3, 0.21, 'loot'); S.spot(-1.7, 2.6, 0.34, 'loot');
+  S = scene_('Dachnische', 'n', 2, 10); S.o('wooden_crate_hx_2', 0, 1.1); S.o('wooden_crate_hx_5', 1.7, 1.1); S.o('cardboard_box_1', 4.2, 0.8, 12); S.spot(4.2, 0.8, 0.38, 'loot'); S.spot(2.9, 1.5, 0.03, 'loot'); S.lamp(1);
+  S = scene_('Dachmitte', 'n', 6, 12); S.o('metal_crate_3', 0, 0.9); S.o('gas_cylinder_mx_1', 1.4, 0.7); S.o('gas_cylinder_mx_1', 1.8, 0.7); S.lamp(4); S.lamp(-5); S = scene_('Dach Süd', 's', 7, 16); S.o('wooden_crate_hx_5', 1.4, 1.1); S.lamp(-0.4);
+  S = scene_('Steg', 'n', 10, 14); S.lamp(0); S = scene_('Kante', 'n', 12, 14); S.lamp(0.6);
+  // ---- 4 großer Hof: Wasserturm als Blickfang, Container als Deckung, Feuertonnen, Depot im Norden
+  { const tower = T(17.2, 14.6); fireBarrel(...T(15, 16.3)); solids.push({ n: 'Feuer', b: new THREE.Box3(new THREE.Vector3(...[T(15, 16.3)].map(q => [q[0] - 0.4, 0, q[1] - 0.4])[0]), new THREE.Vector3(...[T(15, 16.3)].map(q => [q[0] + 0.4, 1, q[1] + 0.4])[0])) }); lamp([tower[0], 7, tower[1]], 0xffa040, 9, 22, { glow: 1.6 }); place('water_tower_hm_1', [tower[0], 0, tower[1]], 0, { s: 0.9 }); solids.push({ n: 'Wasserturm', b: new THREE.Box3(new THREE.Vector3(tower[0] - 3.3, 0, tower[1] - 3.3), new THREE.Vector3(tower[0] + 3.3, 3, tower[1] + 3.3)) }); }
+  { const [x, z] = T(14.6, 18.6); cont('Hof', 'shipping_container_mx_1_hollow_1', x, z, 90); const q = T(19, 11.7); cont('Hof', 'shipping_container_mx_2_1', q[0], q[1], 90); }
+  SC.wache('Posten Hof', 'n', 14, 11); SC.laden('Rampe Lager 9', 'e', 20, 12, 1); SC.muell('Müll Hof', 's', 16, 19); S = scene_('Hof Ost', 'e', 20, 18); S.o('storage_tank_mx_1', 0, 1.3); S.lamp(3);
+  if (yard.way === 1) { S = scene_('Lager 9 zu', 'e', 22, 15); S.o('ub_dumpster_lid_closed_blue', 0, 1.2, 90); S.o('trash_1', 2.6, 0.9, 0, { flat: true }); }
+  // ---- 5 Weg B außen herum: Schrottplatz und Baustelle
+  if (yard.way === 2) { fence(18, 20.5, 4, true); for (const c of [18.2, 21]) boundary(...T(c - 0.6, 20.48), ...T(c + 0.4, 20.52), 9); S = scene_('Umgehung zu', 'w', 18, 20); S.o('ub_type_3_barrier_3_planks', 1.2, 2.6, 90); }
+  S = scene_('Schrottplatz', 's', 24, 22); S.o('car_05', 0, 1.5, 90); for (const [u, o, n] of [[-3.6, 0.55, 5], [-3.6, 1.45, 4], [-4.5, 0.55, 3]]) { const [x, z] = S.at(u, o); tireStack(x, z, n); solids.push({ n: 'Reifen', b: new THREE.Box3(new THREE.Vector3(x - 0.42, 0, z - 0.42), new THREE.Vector3(x + 0.42, 1.2, z + 0.42)) }); } S.spot(-2.9, 2.4, 0.02, 'loot'); S.lamp(4);
+  SC.bau('Baustelle', 's', 29, 22); S = scene_('Umgehung', 'n', 26, 21); S.lamp(0); S.o('ub_metaltrashcan_beaten', 1.4, 0.5);
+  // ---- 6 Oststraße: Wrack, Fässer, Sackgasse im Norden mit Beute
+  S = scene_('Oststraße', 'e', 32, 19); S.o('car_04', 0, 1.6, 90); S.lamp(4); SC.fass('Fasslager Ost', 'e', 32, 13, 5); S = scene_('Oststraße Nord', 'n', 31, 7); S.o('wooden_crate_hx_2', 0, 1); S.o('wooden_crate_hx_4', 4, 1); S.spot(2, 0.9, 0.03, 'loot'); S.lamp(2);
+  S = scene_('Eingang Pumpenhaus', 'e', 32, 10); S.lamp(0);
+  // ---- 7 Hinterhof mit Treppe, 8 oberer Laufsteg mit Vorräten vor dem letzten Abschnitt
+  S = scene_('Hinterhof', 's', 22, 12); S.o('gas_cylinder_mx_1', -1, 0.3); S.o('gas_cylinder_mx_1', -0.6, 0.3); S.o('wood_pallet_1', -4, 0.9); S.lamp(1);
+  S = scene_('Vorrat', 'e', 28, 7); S.o('wooden_crate_3', 0, 0.8); S.o('metal_crate_3', -3.6, 0.9); S.spot(0, 0.8, 0.6, 'vorrat'); S.spot(-3.6, 0.9, 1.13, 'vorrat'); S.spot(-1.7, 0.9, 0.03, 'vorrat'); S.lamp(-1.8); S = scene_('Steg Nord', 'n', 24, 6); S.lamp(0);
+  S = scene_('Kante Nord', 'w', 19, 6); S.lamp(0);
+  // ---- 9 Nordhof: Tor in der Mitte, Deckung, zwei Hallen links und rechts
+  { const a = T(10.6, 3), b = T(23, 2.4); cont('Nordhof', 'shipping_container_mx_1_1', a[0], a[1], 90); cont('Nordhof', 'shipping_container_mx_2', b[0], b[1], 0); }
+  SC.wache('Posten Tor', 's', 13, 5); S = scene_('Nordhof Süd', 's', 16, 5); S.o('van_1', 0, 2.2, 90); S.lamp(0); SC.laden('Rampe Nord', 's', 24, 5, 2);
+  { const [x, z] = T(20.6, 0.6); slab(x, 5.5, z, 0.22, 11, 0.22, 'metal_floor_2', { tint: 0x3a342c }); solids.push({ n: 'Mast', b: new THREE.Box3(new THREE.Vector3(x - 0.3, 0, z - 0.3), new THREE.Vector3(x + 0.3, 3, z + 0.3)) }); W.beacon = lamp([x, 11.2, z], 0xff2a1a, 4, 20, { glow: 3.2 }); }
   for (const e of cab) { const b = new THREE.Box3(new THREE.Vector3(e.x - 1.5, 0, e.z - 1.5), new THREE.Vector3(e.x + 1.5, 3, e.z + 1.5)); if (!solids.some(k => k.b.intersectsBox(b))) { place('electrical_equipment_1', at(e, 0, 0.02), e.rot); e.free = false; } }
   for (const e of ye) { const p = at(e, 0, 0.8), b = new THREE.Box3(new THREE.Vector3(p[0] - (e.along ? 1.9 : 0.8), 0, p[2] - (e.along ? 0.8 : 1.9)), new THREE.Vector3(p[0] + (e.along ? 1.9 : 0.8), 3, p[2] + (e.along ? 0.8 : 1.9))); if (solids.some(k => k.b.intersectsBox(b))) e.free = false; }
   // Rohrbrücken quer über die Gassen
-  for (const [c, r, rot] of [[10, 4.5, 0], [10, 5.5, 0], [22, 4.6, 0], [20.3, 13.5, 90], [21.3, 13.5, 90], [22.3, 13.5, 90], [28.6, 20.4, 90], [27.6, 20.4, 90], [11.3, 28.5, 90], [12.3, 28.5, 90]]) { const [x, z] = T(c, r); kit('pipe_dx_2', x, 0, z, rot, { collide: false }); boundary(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 9); }
-  // Stacheldrahtzäune verschachteln die großen Höfe
-  const fence = (c, r, n, alongX) => { for (let i = 0; i < n; i++) { const [x, z] = T(c + (alongX ? i * 0.9 + 0.45 : 0), r + (alongX ? 0 : i * 0.9 + 0.45)); place('fence_e_2', [x, 0, z], alongX ? 0 : 90); if (alongX) boundary(x - 1.8, z - 0.08, x + 1.8, z + 0.08, 9); else boundary(x - 0.08, z - 1.8, x + 0.08, z + 1.8, 9); } };
-  fence(16, 3, 4, true); fence(2, 9, 2, true); fence(18, 11, 3, true); fence(20, 19.95 + 1, 2, false); fence(28, 14, 3, true);
+  for (const [c, r, rot] of [[5.4, 24.4, 0], [31.98, 15.5, 0]]) { const [x, z] = T(c, r); kit('pipe_dx_2', x, 0, z, rot, { collide: false }); boundary(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 9); }
   // Kulisse hinter den Mauern (dort kommt niemand hin)
   const used = []; for (let r = 3; r < 34; r += 1) for (let c = -4; c < 38; c += 1) {
     const inside = c > -1 && c < YW && r < YH; let ok = true; for (let a = -2; a <= 2 && ok; a++) for (let b = -2; b <= 2; b++) if (yt(c + a, r + b) !== ' ') { ok = false; break; }
@@ -360,8 +369,8 @@ function dressYard(edges, doorAt) {
   yard.back = used.length;
   // Schutt nur direkt an den Mauern, Gullydeckel in der Wegmitte – die Wege bleiben frei
   for (let i = 0; i < 22; i++) { const e = RP(ye), p = at(e, R(-1.2, 1.2), 0.55), b = new THREE.Box3(new THREE.Vector3(p[0] - 0.7, 0, p[2] - 0.7), new THREE.Vector3(p[0] + 0.7, 1, p[2] + 0.7)); if (nearDoor(e) || solids.some(k => k.b.intersectsBox(b))) continue; deco(RP(['gravel_pile_hr_1', 'gravel_pile_hr_2', 'brick_mx_1', 'debris_bricks_mx_2']), [p[0], 0.01, p[2]], e.rot); }
-  for (let i = 0; i < 9; i++) { const [c, r] = RP(yard.tiles), [x, z] = ypos(c, r); if (!solids.some(k => k.b.containsPoint(new THREE.Vector3(x, 0.5, z)))) deco('drain_cover_2', [x, 0.01, z], 0); }
-  const tufts = []; for (const e of ye) for (let k = 0; k < 3; k++) if (R() < 0.7) { const p = at(e, R(-1.9, 1.9), R(0.05, 0.4)); tufts.push([p[0], 0, p[2], R(0, 6.3), R(0.5, 1.1)]); }
+  for (let i = 0; i < 9; i++) { const [c, r] = RP(yard.tiles), [x, z] = ypos(c, r); if (!YL[r][c] && !solids.some(k => k.b.containsPoint(new THREE.Vector3(x, 0.5, z)))) deco('drain_cover_2', [x, 0.01, z], 0); }
+  const tufts = []; for (const e of ye) for (let k = 0; k < 3; k++) if (R() < 0.7) { const p = at(e, R(-1.9, 1.9), R(0.05, 0.4)); tufts.push([p[0], groundY(p[0], p[2]), p[2], R(0, 6.3), R(0.5, 1.1)]); }
   ['grass_1', 'grass_2', 'grass_4'].forEach((g, k) => scatter(g, tufts.filter((_, i) => i % 3 === k), { shadow: false }));
   yard.plain = ye.filter(e => e.free && !nearDoor(e) && !nearGate(e) && !nearStart(e) && Math.hypot(e.x - 2, e.z - 91) > 30 && e.z > -8); yard.at = at;
 }
@@ -371,7 +380,9 @@ function yardHide() {
   // Jeder Gegenstand liegt dort, wo er hingehört – aber jedes Mal an einer anderen passenden Stelle
   const pool = bShuffle([...Object.values(yard.halls).flatMap(h => h.spots.filter(s => s.p[1] < 1.6)), ...yard.outSpots, ...yard.hollow]), used = new Set(), usedH = new Set();
   const get = (fresh, tag) => { const free = pool.filter(s => !used.has(s)), t = free.filter(s => (s.tags || ['loot']).includes(tag)); const s = t.find(s => !usedH.has(s.hall)) || t[0] || free.find(s => !usedH.has(s.hall)) || free[0]; if (!s) return [2, 0.02, 80]; used.add(s); usedH.add(s.hall); return s.p.slice(); };
-  return { get, pool };
+  // Fundort in bestimmten Abschnitten des Weges
+  const at = (zones, tag) => { const l = pool.filter(s => !used.has(s) && zones.includes(yardZone(s.p[0], s.p[2]))), t = l.filter(s => (s.tags || ['loot']).includes(tag)), s = t.find(s => !usedH.has(s.hall)) || t[0] || l.find(s => !(s.tags || []).includes('vorrat')) || l[0]; if (!s) { console.warn('kein Fundort', zones, tag); return get(false, tag); } used.add(s); usedH.add(s.hall); return s.p.slice(); };
+  return { get, pool, at };
 }
 const SAFE = {}; let safePos = null, safeZone = '', safeBad = 0;
 function buildSafe() {

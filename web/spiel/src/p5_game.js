@@ -4,10 +4,11 @@ const zoneAt = (p) => p.x > 1700 ? 'city' : p.x > 1300 ? 'metro' : p.x > 900 ? '
 let CODE = '';
 const MAPS = [
   { id: 'yard', name: 'Industriegebiet', sub: 'Werk Tiefenruh · Nacht', tasks: [
-    { id: 'fuel', text: () => 'Finde Benzin für den Generator', target: () => !inv.fuel && W.jerry },
-    { id: 'starter', text: () => 'Finde eine Batterie für den Generator' },
-    { id: 'power', text: () => 'Starte den Generator am Nordtor', target: () => W.generator.position },
-    { id: 'gate', text: () => 'Öffne das Tor zum Wald · Code: <b style="white-space:nowrap">' + codeText() + '</b>', target: () => W.keypad.position },
+    { id: 'roof', text: () => 'Such einen Weg über die Dächer' },
+    { id: 'north', text: () => 'Schlag dich nach Norden durch · das rote Licht ist das Tor' },
+    { id: 'parts', text: () => 'Hol Benzin und Batterie aus den Hallen (' + ((inv.fuel ? 1 : 0) + (inv.starter ? 1 : 0)) + '/2)' },
+    { id: 'power', text: () => 'Starte den Generator am Nordtor' },
+    { id: 'gate', text: () => flags.gateOpen ? 'Lauf durch das Nordtor' : 'Halte durch, bis das Tor offen ist' },
   ] },
   { id: 'forest', name: 'Wald', sub: 'Der Pfad zur Anlage 7', tasks: [
     { id: 'hut', text: () => 'Finde die Försterhütte', target: () => W.hut.position },
@@ -38,7 +39,9 @@ function complete(id, msg) {
 function renderTasks() {
   const M = MAPS[mapIdx];
   let h = '<div class="mt">' + M.name + '</div>';
-  for (const t of M.tasks) h += '<div class="task' + (done.has(t.id) ? ' ok' : '') + '"><i></i><span>' + t.text() + '</span></div>';
+  // Industriegebiet: nur der nächste Schritt steht da, der Weg erklärt sich selbst
+  const T = M.id === 'yard' ? M.tasks.filter((t, i) => i === M.tasks.findIndex(q => !done.has(q.id))) : M.tasks;
+  for (const t of T) h += '<div class="task' + (done.has(t.id) ? ' ok' : '') + '"><i></i><span>' + t.text() + '</span></div>';
   if ($('tasks').dataset.h !== h) { $('tasks').dataset.h = h; $('tasks').innerHTML = h; }
 }
 let checkpoint = null;
@@ -58,17 +61,16 @@ function message(t, dur = 4.5) { const m = $('msg'); m.innerHTML = t; m.style.op
 const V = (x, z, y) => new THREE.Vector3(x, y ?? groundY(x, z), z);
 const SPAWN = {
   yard() {
-    const T = yard.tiles.map(([c, r]) => { const [x, z] = ypos(c, r); return V(x, z); }).filter(p => p.distanceTo(yard.start) > 26 && navFreeAt(NAV.yard, p.x, p.z));
-    const way = p0 => { const w = [p0]; for (let k = 0; k < 6; k++) { const l = T.filter(p => { const d = p.distanceTo(w[w.length - 1]); return d > 8 && d < 26; }); w.push(pick(l.length ? l : T)); } return w; };
-    const far = (n, f) => { const l = T.filter(f); return (l.length ? l : T)[(Math.random() * (l.length || T.length)) | 0].clone(); };
-    const a = far(0, p => p.z < 40 && p.x < 0), b = far(0, p => p.z > 30 && p.x > 20), c = far(0, p => p.z < 30 && p.x > 10);
-    W.contortYard = new Monster('contort', a, { mode: 'patrol', way: way(a.clone()) });
-    new Monster('hound', b, { mode: 'patrol', way: way(b.clone()) }); new Monster('hound', c, { mode: 'patrol', way: way(c.clone()) });
-    // Hülle lauert im Gebäude mit dem Benzin, eine Weberin hängt in einer anderen Halle
-    const near = (x, z) => { const k = nearestFree(NAV.yard, navIdx(NAV.yard, x, z)); return k < 0 ? V(x, z) : V(NAV.yard.x0 + (k % NAV.yard.nx + 0.5) * 0.5, NAV.yard.z0 + (((k / NAV.yard.nx) | 0) + 0.5) * 0.5); };
-    const H = Object.values(yard.halls), fh = H.slice().sort((p, q) => Math.hypot(p.cx - W.jerry.x, p.cz - W.jerry.z) - Math.hypot(q.cx - W.jerry.x, q.cz - W.jerry.z))[0], oh = pick(H.filter(h => h !== fh));
-    W.wrapperYard = new Monster('wrapper', near(fh.cx + 2.5, fh.cz + 1.5), { mode: 'lurk', dir: Math.PI, wakeR: 7, bigScare: true });
-    new Monster('weaver', near(oh.cx - 2.5, oh.cz - 1.5), { mode: 'hang', dir: 0 });
+    const at = (c, r) => { const [x, z] = ypos(c, r), k = nearestFree(NAV.yard, navIdx(NAV.yard, x, z)); return k < 0 ? V(x, z) : V(NAV.yard.x0 + (k % NAV.yard.nx + 0.5) * 0.5, NAV.yard.z0 + (((k / NAV.yard.nx) | 0) + 0.5) * 0.5); }, G = yard.way !== 1;
+    // Gasse: ein Hund, den man hört, bevor man ihn sieht
+    new Monster('hound', at(5, 20), { mode: 'lurk', dir: 0, wakeR: 9 });
+    // Großer Hof: der Verrenkte streift um den Wasserturm
+    const w = [at(15, 13), at(19, 13), at(20, 17), at(17, 19), at(14, 16)]; W.contortYard = new Monster('contort', w[2].clone(), { mode: 'patrol', way: [w[2], w[3], w[4], w[0], w[1]] });
+    // Weg nach Osten: Hülle im Lager oder im Depot, ein Hund auf der Umgehung und der Oststraße
+    W.wrapperYard = new Monster('wrapper', G ? at(28, 16) : at(17, 9), { mode: 'lurk', dir: -Math.PI / 2, wakeR: 7, bigScare: true });
+    const e = [at(31, 14), at(32, 21), at(27, 21), at(31, 18)]; new Monster('hound', e[0].clone(), { mode: 'patrol', way: e });
+    // Pumpenhaus: Weberin an der Decke
+    new Monster('weaver', at(27, 10), { mode: 'hang', dir: 0 });
   },
   forest() {
     new Monster('hound', V(-12, -70), { mode: 'patrol', way: [V(-12, -70), V(-20, -96), V(-6, -112), V(8, -92), V(4, -66)] });
@@ -130,43 +132,38 @@ function setupGame() {
   // ---------- Industriegebiet: alles jedes Mal woanders versteckt
   const hide = yardHide();
   pickup('rusty_crowbar_mx_1', [yard.start.x - 1.6, 0.04, yard.start.z - 5.5], takeLabel('crowbar'), () => { giveWeapon('crowbar'); message('Eine rostige Brechstange. Besser als nichts. <b>[Linksklick]</b> zuschlagen.'); }, { r: 80, s: 1 });
-  W.jerry = pickup('jerrycan_mx_1', hide.get(true, 'fuel'), 'Benzinkanister nehmen', () => { inv.fuel = true; complete('fuel', 'Der Kanister ist halb voll. Das reicht für den Generator.'); }, { r: 30, s: 1 }).position;
-  W.starter = pickup('car_battery_1', hide.get(true, 'battery'), 'Starterbatterie nehmen', () => { inv.starter = true; complete('starter', 'Eine geladene Batterie. Damit springt der Generator an.'); }, { r: 10, s: 1 }).position;
-  W.codeNote = pickup('note_1', hide.get(true, 'note'), 'Zettel lesen', () => {
-    inv.codeA = true; renderTasks();
-    showNote('Sicherheitsdienst – Nachtschicht<br>Torcode Nord ab heute geändert:<br><span class="big">' + CODE[0] + ' ' + CODE[1] + ' _ _</span><br>Den Rest hat Kowalski rot an eine Hofmauer gesprüht, damit ihn keiner vergisst.<br>Und: <u>Niemand</u> geht mehr allein in die Hallen.');
+  const swap = Math.random() < 0.5, inA = s => s.p[0] < 0, half = l => { const h = hide.pool.filter(s => (s.tags || []).includes('fuel') && inA(s) === l && yardZone(s.p[0], s.p[2]) === 9), s = pick(h); return s.p.slice(); };
+  const part = () => { if (inv.fuel && inv.starter) complete('parts', 'Beides da. Jetzt zum Generator am Nordtor.'); else renderTasks(); };
+  W.jerry = pickup('jerrycan_mx_1', half(swap), 'Benzinkanister nehmen', () => { inv.fuel = true; if (!inv.starter) message('Der Kanister ist halb voll. Das reicht. Fehlt noch die Batterie – in der anderen Halle.'); part(); }, { r: 30, s: 1 }).position;
+  W.starter = pickup('car_battery_1', half(!swap), 'Starterbatterie nehmen', () => { inv.starter = true; if (!inv.fuel) message('Eine geladene Batterie. Fehlt noch das Benzin – in der anderen Halle.'); part(); }, { r: 10, s: 1 }).position;
+  W.codeNote = pickup('note_1', hide.at([1, 2], 'note'), 'Zettel lesen', () => {
+    showNote('Sicherheitsdienst – Nachtschicht<br>Die Hauptstraße ist dicht. Wer raus will, muss <b>über die Dächer</b> in den großen Hof und dann im Bogen nach Norden.<br>Das Tor hat keinen Strom. Der Generator steht daneben, Benzin und Batterie sind in den Hallen am Nordhof.<br>Aber: Der Motor ist <u>laut</u>, und das Tor braucht fast eine Minute.<br>Haltet zusammen. – Kowalski');
   }, { s: 1.5 }).position;
-  pickup(buildGun('glock'), (p => [p[0], p[1] + 0.03, p[2]])(hide.get(true, 'gun')), takeLabel('pistol'), () => { giveWeapon('pistol'); player.mag = 6; player.reserve += 6; message('Eine Glock. Noch 6 Schuss im Magazin. <b>[R]</b> nachladen.'); }, { r: 30, rx: Math.PI / 2 });
-  for (let k = 0; k < 6; k++) {
-    const [n, l, f] = [['ammo_box_mp_1', 'Munition nehmen', () => { player.reserve += 8; message('+8 Schuss'); }], ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt. <b>[H]</b> heilt dich.'); }], ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }]][k % 3];
-    pickup(n, hide.get(false, 'loot'), l, f);
-  }
-  { const walls0 = bShuffle(yard.plain.slice()), e = walls0[0], put = (e, y, txt, o) => sprayDecal(txt, yard.at(e, 0, 0.02, y), e.rot, o); W.codeEdge = e;
-    W.codeSpray = put(e, 1.75, CODE[2] + ' ' + CODE[3], { w: 1.8 }); put(e, 2.65, 'NORD', { w: 1.4, color: '#c8c0b0', font: 'bold 90px Impact, sans-serif' });
-    ['SIE HÖREN DICH', 'LAUF', 'NICHT ALLEIN', 'KEIN AUSGANG', 'ES ATMET', 'SCHICHTENDE'].forEach((t, k) => { const q = walls0[k + 1]; if (q) put(q, 1.6, t, { w: 2.4, color: k % 2 ? '#c8c0b0' : '#8a1414', font: 'bold 76px Impact, sans-serif' }); }); }
+  pickup(buildGun('glock'), (p => [p[0], p[1] + 0.03, p[2]])(hide.at([1, 2], 'gun')), takeLabel('pistol'), () => { giveWeapon('pistol'); player.mag = 6; player.reserve += 6; message('Eine Glock. Noch 6 Schuss im Magazin. <b>[R]</b> nachladen.'); }, { r: 30, rx: Math.PI / 2 });
+  const LOOT = { a: ['ammo_box_mp_1', 'Munition nehmen', () => { player.reserve += 8; message('+8 Schuss'); }], v: ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt. <b>[H]</b> heilt dich.'); }], l: ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }] };
+  // Beute am Weg: Umwege lohnen sich, vor dem letzten Abschnitt liegt immer Nachschub
+  for (const [k, z, tag] of [['v', [1, 2], 'loot'], ['a', [3], 'loot'], ['l', [3], 'loot'], ['a', [4], 'loot'], ['v', [4], 'loot'], [pick(['a', 'v']), [5], 'loot'], [pick(['a', 'l']), [6, 7], 'loot'], ['a', [8], 'vorrat'], ['v', [8], 'vorrat'], ['l', [8], 'vorrat'], ['a', [9], 'loot']]) pickup(LOOT[k][0], hide.at(z, tag), LOOT[k][1], LOOT[k][2]);
+  { const walls0 = bShuffle(yard.plain.slice()), put = (e, y, txt, o) => sprayDecal(txt, yard.at(e, 0, 0.02, y), e.rot, o), near = (c, r) => { const [x, z] = ypos(c, r); return walls0.filter(e => !e.used).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; };
+    [['ÜBER DIE DÄCHER', 5, 21], ['SIE HÖREN DICH', 14, 13], ['NICHT ALLEIN', 24, 21], ['ES ATMET', 31, 12], ['LAUF', 23, 12], ['TOR = LÄRM', 18, 3]].forEach(([s, c, r], k) => { const e = near(c, r); if (e) { e.used = true; put(e, 1.7, s, { w: 2.6, color: k % 2 ? '#8a1414' : '#c8c0b0', font: 'bold 76px Impact, sans-serif' }); } }); }
   snapMounts();
-  addInteract(W.codeSpray, 'Graffiti ansehen', () => { if (!inv.codeB) { inv.codeB = true; play('view_note', 0.5); message('Zwei Ziffern, frisch gesprüht: <b>' + CODE[2] + ' ' + CODE[3] + '</b>'); renderTasks(); } }, { range: 6, radius: 0.9, enabled: () => !inv.codeB });
   addInteract(W.generator, () => flags.gen ? 'Generator läuft' : inv.fuel && inv.starter ? 'Generator betanken und starten' : 'Generator (braucht Benzin und Batterie)', () => {
     if (flags.gen) return;
     if (!inv.fuel || !inv.starter) { message(!inv.fuel && !inv.starter ? 'Tank leer, Batterie tot. Ich brauche beides.' : !inv.fuel ? 'Der Tank ist leer. Ich brauche Benzin.' : 'Er springt nicht an. Ich brauche eine Batterie.'); play('button_2', 0.5); return; }
-    flags.gen = true; complete('power', 'Der Generator springt an. Das hört man meilenweit…');
+    flags.gen = true; yardRun.hold = 55; yardRun.wave = 0; complete('parts'); complete('power', 'Der Generator springt an. Das hört man meilenweit… <b>Haltet durch!</b>');
     play('lever_1', 0.8); setTimeout(() => {
       genSound = new THREE.PositionalAudio(listener); genSound.setBuffer(buffers.generator_1_loop); genSound.setLoop(true); genSound.setRefDistance(4); genSound.setVolume(1.2); W.generator.add(genSound); genSound.play();
       for (const L of lamps) if (L.p.distanceTo(W.generator.position) < 12) L.on = 1;
       W.gateLamp.color.set(0x2aff5a);
       noise(W.generator.position, 70);
-      // Der Lärm lockt Hunde aus dem Containerlager an
-      setTimeout(() => { for (const p of yard.tiles.map(([c, r]) => { const q = ypos(c, r); return V(q[0], q[1]); }).filter(p => { const d = p.distanceTo(player.pos); return d > 16 && d < 26 && navFreeAt(NAV.yard, p.x, p.z); }).sort(() => Math.random() - 0.5).slice(0, 2)) { const h = new Monster('hound', p, { mode: 'lurk' }); h.last.copy(player.pos); h.alert(); } play('dog_hybrid_1', 0.9); message('Da kommt etwas!'); }, 3500);
     }, 900);
   }, { range: 2.8, radius: 1.0 });
   W.openGate = () => {
     if (flags.gateOpen) return; flags.gateOpen = true; complete('gate', 'Das Tor rattert zur Seite. Der Wald wartet.');
     play('rusty_gate_mx_1', 1); setTimeout(() => play('heavy_door_lock-unlock_1', 0.6), 300);
   };
-  addInteract(W.keypad, () => flags.gateOpen ? 'Tor ist offen' : 'Code eingeben', () => {
-    if (flags.gateOpen) return;
-    if (!flags.gen) { message('Das Tastenfeld ist tot. Kein Strom.'); play('button_2', 0.6); return; }
-    openKeypad(CODE, () => { if (mpOnce('K')) W.openGate(); });
+  addInteract(W.keypad, () => flags.gateOpen ? 'Tor ist offen' : flags.gen ? 'Das Tor öffnet sich …' : 'Torsteuerung', () => {
+    if (flags.gateOpen || flags.gen) return;
+    message('Die Torsteuerung ist tot. Kein Strom.'); play('button_2', 0.6);
   }, { range: 2.4, radius: 0.5 });
 
   // ---------- Wald
@@ -285,6 +282,35 @@ function startFinale() {
   }, 3500);
   setTimeout(() => { const c = pick(hotel.cells.filter(c => !c.fuse && Math.hypot(c.cx - player.pos.x, c.cz - player.pos.z) > 10)); if (!c) return; const m = new Monster('contort', V(c.cx, c.cz, 0), { mode: 'lurk' }); m.last.copy(player.pos); m.alert(); }, 15000);
 }
+// ---------------------------------------------------------------- Ablauf im Industriegebiet: Fortschritt, stille Speicherpunkte, Durchhalten am Tor
+const yardRun = { far: 0, idle: 0, hold: 0, wave: 0, extra: 0, cp: 0 };
+// Kreatur dort auftauchen lassen, wo gerade niemand hinsieht
+function yardSpawn(kind, spots, min = 13) {
+  const P = [player, ...mates()].map(m => m.pos), l = spots.map(([c, r]) => { const [x, z] = ypos(c, r), k = nearestFree(NAV.yard, navIdx(NAV.yard, x, z)); return k < 0 ? null : V(NAV.yard.x0 + (k % NAV.yard.nx + 0.5) * 0.5, NAV.yard.z0 + (((k / NAV.yard.nx) | 0) + 0.5) * 0.5); }).filter(p => p && P.every(q => q.distanceTo(p) > min));
+  const free = l.filter(p => P.every(q => blocked(q.clone().setY(q.y + 1.5), p.clone().setY(p.y + 1)))), p = pick(free.length ? free : l); if (!p) return null;
+  const m = new Monster(kind, p, { mode: 'lurk' }); m.last.copy(P.sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0]); m.alert(); return m;
+}
+const YSPAWN = [[3, 2], [5, 5], [30, 2], [28, 4], [27, 7], [23, 7]];
+function updateYardRun(dt) {
+  if (mapIdx !== 0 || zone !== 'yard' || !live()) return;
+  const all = [player.pos, ...mates().map(m => m.pos)], z = yardZone(player.pos.x, player.pos.z), lead = Math.max(...all.map(p => yardZone(p.x, p.z))), host = !MP.on || MP.host;
+  if (all.some(p => yardZone(p.x, p.z) >= 4 && p.y < 1.5)) complete('roof', 'Kein Zurück mehr. Der große Hof … und das rote Licht liegt im Norden.');
+  if (all.some(p => yardZone(p.x, p.z) === 9 && p.y < 1.5)) complete('north', 'Der Nordhof. Da ist das Tor – ohne Strom.');
+  // Speicherpunkte ohne Schutzraum: beim Betreten eines neuen Abschnitts
+  for (const [n, c, r, yaw] of [[4, 14, 14, -Math.PI / 2], [7, 23, 11, 0], [9, 19, 4, Math.PI / 2]]) if (z === n && yardRun.cp < n && player.pos.y < 1.5) { yardRun.cp = n; const [x, q] = ypos(c, r); checkpoint = { pos: V(x, q), yaw, idx: 0 }; }
+  // Wer trödelt, bekommt Besuch (selten, nie mehr als eine zusätzliche Kreatur auf einmal)
+  if (lead > yardRun.far) { yardRun.far = lead; yardRun.idle = 0; } else if (!flags.gen) yardRun.idle += dt;
+  if (host && yardRun.idle > 110 && yardRun.far > 1) {
+    yardRun.idle = 35; if (yardRun.extra < 4 && !(yardRun.m && yardRun.m.alive()) && !chaseCount) { const [, a, b, c, d] = YZONES.find(q => q[0] === yardRun.far), S = []; for (let r = b; r <= d; r++) for (let i = a; i <= c; i++) if (yt(i, r) !== ' ') S.push([i, r]); yardRun.m = yardSpawn('hound', S, 12); if (yardRun.m) { yardRun.extra++; yardRun.idle = 0; play('dog_hybrid_1', 0.7); } }
+  }
+  if (!flags.gen || flags.gateOpen) return;
+  // Durchhalten: drei Angriffe mit wenigen, gefährlichen Kreaturen
+  yardRun.hold -= dt; const more = mates().length ? 1 : 0, W3 = [[50, ['hound', 'hound']], [32, more ? ['contort', 'hound'] : ['contort']], [15, more ? ['hound', 'hound'] : ['hound']]];
+  if (host && yardRun.wave < 3 && yardRun.hold < W3[yardRun.wave][0]) { const n = yardRun.wave++; if (monsters.filter(m => m.alive() && !m.ghost && yardZone(m.pos.x, m.pos.z) >= 8 && m.pos.x < 200 && m.pos.z > -26).length < 4) for (const k of W3[n][1]) yardSpawn(k, YSPAWN); play(n === 1 ? 'monster_approaching_distant_1' : 'dog_hybrid_1', 0.9); message(['Da kommt etwas!', 'Etwas Großes … von der Seite!', 'Gleich ist das Tor offen!'][n], 3); }
+  yardRun.nz = (yardRun.nz || 0) - dt; if (host && yardRun.nz <= 0) { yardRun.nz = 7; noise(W.generator.position, 40); }     // der Motor lockt an, was in der Nähe ist
+  if (yardRun.hold <= 0 && mpOnce('K')) W.openGate();
+}
+
 // ---------------------------------------------------------------- Aufzüge
 function liftOpen(L) { L.target = 1; L.then = null; play('heavy_door_lock-unlock_1', 0.8); }
 function liftArrive(L) { L.k = 0; L.target = 0; L.then = null; L.wait = 1.6; poseLift(L); }          // Türen gehen erst nach der Blende auf
@@ -346,7 +372,7 @@ function respawn(fall, reset = !MP.on) {
     if (m.kind === 'brute') { m.pos.copy(m.home); m.startChase(); continue; }
     m.pos.copy(m.home); m.path = null; m.setState(m.mode === 'hang' ? 'hang' : m.mode === 'patrol' ? 'patrol' : 'idle'); m.cool = 1.5;
   }
-  if (finale && reset) finale.t = Math.max(finale.t, 30); if (player.down) mpUp(); mpSpread();
+  if (finale && reset) finale.t = Math.max(finale.t, 30); if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (player.down) mpUp(); mpSpread();
   if (!fall) { setState('play'); lock(); }
 }
 
@@ -556,7 +582,8 @@ function updateWorld(dt, t) {
     finale.t -= dt;
     if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! REIN DA und Knopf drücken!</b>', 5); }
     $('timer').textContent = flags.exitOpen ? '' : 'Aufzug: ' + Math.ceil(Math.max(0, finale.t)) + ' s';
-  } else $('timer').textContent = '';
+  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : '';
+  updateYardRun(dt);
   // Kartenwechsel Hof → Wald
   if (mapIdx === 0 && flags.gateOpen && player.pos.z < -33 && mpOnce('M1')) mapStart(1, new THREE.Vector3(0, 0, -30), 0);
   // Atmosphäre
@@ -666,14 +693,14 @@ function frame() {
 window.__t = {
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },
-  keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
+  yardRun, yardZone, yardH, ypos, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
   CODE: () => CODE, light: v => player.light = v, god: v => player.god = v, focus: () => focus && (typeof focus.label === 'function' ? focus.label() : focus.label), use: () => focus && focus.fn(), ia: () => interactables,
   pos: () => [player.pos.x.toFixed(2), player.pos.y.toFixed(2), player.pos.z.toFixed(2)].join(','), zone: () => zone, NAV, findPath, scene, THREE, lamps,
   useIt: it => { focus = it; useFocus(); }, netHitT: m => m.damage(1.5, true, new THREE.Vector3(0, 0.1, 1), 3), director,
   MP, CHARS, Avatar, buildChar, mates, useFocus, worldHash, mpEv, WLIST, createGame, joinGame, games, startMp, openLobby, respawn, mpDown, noise, zoneAt, hurtPlayer, camera, wallHash: () => MP.hash,
   MCFG, bodies, ragdolls, shove, explode, pickups, dropWeapon, drops, interactables, focus: () => focus, uf: () => updateFocus(), applyImpulse, collider: () => collider, punch, phys: dt => updatePhysics(dt), tick: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { updatePlayer(dt); updateMonsters(dt); updatePhysics(dt); } },
   info: () => { renderer.info.autoReset = false; renderer.info.reset(); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); const r = { ...renderer.info.render }; renderer.info.autoReset = true; return r; },
-  probe: (x, y, z, dx, dz) => { const r = new THREE.Ray(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, 0, dz).normalize()); const h = collider.boundsTree.raycastFirst(r, THREE.DoubleSide); return h ? [h.point.x.toFixed(2), h.point.z.toFixed(2)].join(',') : 'none'; },
+  world: dt => updateWorld(dt), probe: (x, y, z, dx, dz) => { const r = new THREE.Ray(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, 0, dz).normalize()); const h = collider.boundsTree.raycastFirst(r, THREE.DoubleSide); return h ? [h.point.x.toFixed(2), h.point.z.toFixed(2)].join(',') : 'none'; },
   mstate: () => monsters.filter(m => !m.ghost).map(m => m.kind + ':' + m.state + '@' + m.pos.x.toFixed(1) + ',' + m.pos.z.toFixed(1) + (m.zone !== zone ? '(' + m.zone + ')' : '')).join(' | '),
   spawn: (k, x, z, o) => new Monster(k, V(x, z), o || {}), goHotel, enterBunker, powerBunker, startFinale, giveWeapon, selectWeapon, arms, GRIP, attachGrip, armsPlay, heal, respawn, H, groundY,
   navFree: (x, z) => { const N = navFor(new THREE.Vector3(x, 0, z)); return N ? navFreeAt(N, x, z) : null; },

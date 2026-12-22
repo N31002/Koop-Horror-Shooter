@@ -3,19 +3,23 @@
 const NAV = {};
 function buildNav(name, x0, z0, x1, z1, cs) {
   const nx = Math.ceil((x1 - x0) / cs), nz = Math.ceil((z1 - z0) / cs);
-  const g = new Uint8Array(nx * nz);
+  const g = new Uint8Array(nx * nz), h = name === 'yard' ? new Float32Array(nx * nz) : null;
   const box = new THREE.Box3(), I = new THREE.Matrix4(), r = 0.3;
   const near = circles.filter(c => c[0] > x0 - 2 && c[0] < x1 + 2 && c[1] > z0 - 2 && c[1] < z1 + 2);
   const wl = walls.filter(b => !b.dyn && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, y = groundY(x, z);
+    const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, y = groundY(x, z); if (h) h[j * nx + i] = y;
     box.min.set(x - r, y + 0.45, z - r); box.max.set(x + r, y + 1.7, z + r);
     let free = !collider.boundsTree.intersectsBox(box, I);
     if (free) for (const c of near) if ((c[0] - x) ** 2 + (c[1] - z) ** 2 < (c[2] + r) ** 2) { free = false; break; }
     if (free) for (const b of wl) if (x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r) { free = false; break; }
     g[j * nx + i] = free ? 1 : 0;
   }
-  NAV[name] = { x0, z0, x1, z1, nx, nz, cs, g, f: new Float32Array(nx * nz), gs: new Float32Array(nx * nz), from: new Int32Array(nx * nz), mark: new Uint32Array(nx * nz), gen: 1 };
+  // Absprungkanten: der Streifen unten an der Mauer gilt als frei, damit Kreaturen hinterherspringen können (hoch geht nicht)
+  if (h) for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
+  // winzige eingeschlossene Flecken zwischen Möbeln zählen nicht, sonst finden Kreaturen keinen Weg zu jemandem, der daneben steht
+  if (h) { const seen = new Uint8Array(g.length); for (let s = 0; s < g.length; s++) { if (!g[s] || seen[s]) continue; const l = [s]; seen[s] = 1; for (let q = 0; q < l.length; q++) { const k = l[q], i = k % nx; for (const [n, ok] of [[k + 1, i < nx - 1], [k - 1, i > 0], [k + nx, 1], [k - nx, 1]]) if (ok && g[n] && !seen[n]) { seen[n] = 1; l.push(n); } } if (l.length < 40) for (const k of l) g[k] = 0; } }
+  NAV[name] = { x0, z0, x1, z1, nx, nz, cs, g, h, f: new Float32Array(nx * nz), gs: new Float32Array(nx * nz), from: new Int32Array(nx * nz), mark: new Uint32Array(nx * nz), gen: 1 };
 }
 const navOf = (x) => x > 1700 ? NAV.city : x > 1300 ? NAV.metro : x > 900 ? NAV.office : x > 500 ? NAV.hotel : x > 200 ? NAV.bunker : null;
 function navFor(p) { if (p.x > 1700) return NAV.city; if (p.x > 1300) return NAV.metro; if (p.x > 900) return NAV.office; if (p.x > 500) return NAV.hotel; if (p.x > 200) return NAV.bunker; return p.z < -24 ? NAV.forest : NAV.yard; }
@@ -33,8 +37,8 @@ function nearestFree(N, k) {
   return -1;
 }
 function navLine(N, ax, az, bx, bz) {
-  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (N.cs * 0.5));
-  for (let s = 1; s < n; s++) { const t = s / n; if (!navFreeAt(N, ax + (bx - ax) * t, az + (bz - az) * t)) return false; }
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (N.cs * 0.5)); let h0 = 0; if (N.h) { const k = navIdx(N, ax, az); h0 = k < 0 ? 0 : N.h[k]; const e = navIdx(N, bx, bz); if (e >= 0 && N.h[e] - h0 > 0.7 && d < 3) return false; }
+  for (let s = 1; s < n; s++) { const t = s / n, k = navIdx(N, ax + (bx - ax) * t, az + (bz - az) * t); if (k < 0 || !N.g[k]) return false; if (N.h) { if (N.h[k] - h0 > 0.7) return false; h0 = N.h[k]; } }
   return true;
 }
 // Binärer Heap über Indizes
@@ -61,7 +65,7 @@ function findPath(N, ax, az, bx, bz, maxExp = 9000) {
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue;
       const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= N.nz) continue;
-      const q = b * nx + a; if (!N.g[q] || N.mark[q] === closed) continue;
+      const q = b * nx + a; if (!N.g[q] || N.mark[q] === closed || N.h && N.h[q] - N.h[k] > 0.7) continue;
       if (di && dj && (!N.g[j * nx + a] || !N.g[b * nx + i])) continue;
       const ng = N.gs[k] + (di && dj ? 1.4142 : 1);
       if (N.mark[q] === gen && ng >= N.gs[q]) continue;
