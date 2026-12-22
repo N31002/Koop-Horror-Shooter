@@ -11,6 +11,13 @@ const BST = {
   technik: { wall: 'concrete_wall_13', wt: 0xa8a490, floor: 'metal_floor_2', ft: 0x9a9080, ceil: 'concrete_7', ct: 0x7a7468 },
   kantine: { wall: 'plaster_1', wt: 0xd0c49c, low: 'h_fliese', lt: 0x9aa890, floor: 'h_schach', ft: 0xa8a294, ceil: 'hl_office_complex_style_drop_ceiling_1', ct: 0xb0aca0 },
 };
+Object.assign(BST, {
+  holz: { wall: 'wood_wall_1', wt: 0xa08868, floor: 'wood_floor_2', ft: 0xa89078, ceil: 'wood_6', ct: 0xd8c8b0 },
+  wohn: { wall: 'plaster_1', wt: 0xb8ab88, low: 'wood_wall_1', lt: 0x8a7258, floor: 'wood_floor_2', ft: 0xa08a74, ceil: 'plaster_1', ct: 0xa8a090 },
+  schlaf: { wall: 'plaster_1', wt: 0x96a094, floor: 'fabric_tx_1', ft: 0x8a7a6c, ceil: 'plaster_1', ct: 0xa8a090 },
+  bad: { wall: 'h_fliese', wt: 0xa8b0a4, floor: 'tiles_floor_3', ft: 0x98948a, ceil: 'plaster_1', ct: 0xa8a498 },
+  a_braun: { wall: 'wood_2', wt: 0xffe8c8, low: 'stone_3', lt: 0xffffff }, a_gruen: { wall: 'wood_6', wt: 0xb8d8a8 }, a_grau: { wall: 'wood_6', wt: 0xf0f0f0 }, a_putz: { wall: 'plaster_1', wt: 0xd8d0b8, low: 'stone_3', lt: 0xf0f0f0 }, a_rot: { wall: 'wood_6', wt: 0xe08868 },
+});
 const BC = 2, BT = 0.08, BTO = 0.22;      // Rastermaß, halbe Wanddicke innen / Abstand der Innenschale außen
 const bauten = [];
 // Grundriss aus Rechtecken: plan(breite, tiefe, [zeichen, c0, r0, c1, r1], …)
@@ -34,7 +41,7 @@ function quadSink() {
   return { put, box, done };
 }
 // unsichtbare Fläche nur für die Kollision
-function hiddenTris(list) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(2), 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.visible = false; m.userData.bau = true; scene.add(m); m.updateMatrixWorld(true); statics.push(m); return m; }
+function hiddenTris(list) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(2), 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.visible = false; m.userData.bau = m.userData.hid = true; scene.add(m); m.updateMatrixWorld(true); statics.push(m); return m; }
 const wallBox = (x1, z1, x2, z2, y0, y1) => { const b = new THREE.Box3(new THREE.Vector3(Math.min(x1, x2), y0, Math.min(z1, z2)), new THREE.Vector3(Math.max(x1, x2), y1, Math.max(z1, z2))); walls.push(b); return b; };
 // Treppe: steigt von y0 nach y1 in Richtung d über das Rechteck; mit Seitenflächen, darunter massiv
 function stairs(Q, x1, z1, x2, z2, y0, y1, d, tex = 'concrete_7', tint = 0x8a8274, open = false) {
@@ -72,7 +79,7 @@ function walkway(Q, x1, z1, x2, z2, y, o = {}) {
 // d = Tür 1,2 m · D = Außentür (Kante r und r+1 bzw. c und c+1) · O = ganz offen · B = Mauerdurchbruch · W = Fenster in der Halle · x = verrammelte Tür
 const BOP = { d: [0.4, 1.6, 0, 2.15], O: [0, 2, 0, 9], B: [0.25, 1.75, 0, 2.1], W: [0.15, 1.85, 1.0, 2.2] };
 function bau(D) {
-  const { x, z, plans: P, rooms: RM, id } = D, nf = P.length, h = P[0].length, w = P[0][0].length, Y = f => f * 3, base0 = D.y || 0, Q = quadSink(), QF = quadSink(), QR = quadSink(), ext = D.ext || 'hr';
+  const { x, z, plans: P, rooms: RM, id } = D, nf = P.length, h = P[0].length, w = P[0][0].length, Y = f => f * 3, base0 = D.y || 0, Q = quadSink(), QF = quadSink(), QR = quadSink(), QX = quadSink(), skin = D.holz && BST[D.holz], ext = D.ext || 'hr';
   const at = (f, c, r) => (P[f] && P[f][r] || '')[c] || ' ', room = (f, ch) => RM[f + ch] || RM[ch], void_ = ch => ch === ' ' || ch === '~' || ch === '^';
   // Stil: Luftraum erbt vom Raum darunter
   const styleAt = (f, c, r) => { let ch = at(f, c, r), g = f; while ((ch === '~' || ch === '^') && g > 0) ch = at(--g, c, r); const R0 = room(g, ch); return BST[(R0 && R0.st) || 'fabrik']; };
@@ -87,9 +94,9 @@ function bau(D) {
     stairs(Q, x + s.c * BC + 0.02, z + s.r * BC + 0.02, x + c1 * BC - 0.02, z + r1 * BC - 0.02, T + Y(s.f), T + Y(s.f + 1), s.d, s.tex, s.tint, s.open);
   }
   // eine Wandseite: Kante von (ax,az) nach (bx,bz), Normale (nx,nz)
-  const side = (e, sgn, st, off, y0, y1, o) => {
+  const side = (e, sgn, st, off, y0, y1, o, S = Q) => {
     const alongX = e.k === 'h', nx = alongX ? 0 : sgn, nz = alongX ? sgn : 0, ox = e.x + nx * off, oz = e.z + nz * off;
-    const quad = (u0, u1, v0, v1, tex, tint) => { if (u1 - u0 < 0.01 || v1 - v0 < 0.01) return; const flip = alongX ? sgn < 0 : sgn > 0, a = flip ? u1 : u0, b = flip ? u0 : u1; const p = (u, v) => alongX ? [ox + u, v, oz] : [ox, v, oz + u]; Q.put(tex, tint, p(a, v0), p(b, v0), p(b, v1), p(a, v1), u1 - u0, v1 - v0, alongX ? e.x + u0 : e.z + u0, v0 - y0); };
+    const quad = (u0, u1, v0, v1, tex, tint) => { if (u1 - u0 < 0.01 || v1 - v0 < 0.01) return; const flip = alongX ? sgn < 0 : sgn > 0, a = flip ? u1 : u0, b = flip ? u0 : u1; const p = (u, v) => alongX ? [ox + u, v, oz] : [ox, v, oz + u]; S.put(tex, tint, p(a, v0), p(b, v0), p(b, v1), p(a, v1), u1 - u0, v1 - v0, alongX ? e.x + u0 : e.z + u0, v0 - y0); };
     const pan = (u0, u1, v0, v1) => { if (!st.low) return quad(u0, u1, v0, v1, st.wall, st.wt); const m = y0 + 1.1; quad(u0, u1, v0, Math.min(v1, m), st.low, st.lt); quad(u0, u1, Math.max(v0, m), v1, st.wall, st.wt); };
     if (!o || o[0] === 'x') return pan(0, BC, y0, y1); const [, a, b, s, t] = o, top = Math.min(y1, y0 + t); if (o[0] === 'O') return;
     pan(0, a, y0, y1); pan(b, BC, y0, y1); pan(a, b, top, y1); if (s) pan(a, b, y0, y0 + s);
@@ -103,7 +110,7 @@ function bau(D) {
     if (k === 'v' && r === h || k === 'h' && c === w) continue;
     const a = k === 'v' ? at(f, c - 1, r) : at(f, c, r - 1), b = at(f, c, r); if (a === b) continue; const ca = k === 'v' ? [c - 1, r] : [c, r - 1], cb = [c, r];
     if (void_(a) && void_(b) && a !== ' ' && b !== ' ') { continue; }
-    const e = { k, c, r, f, x: x + c * BC, z: z + r * BC, a, b }, y0 = T + Y(f), y1 = y0 + 3, ek = f + k + c + ',' + r, o = op.get(ek), outer = a === ' ' || b === ' '; e.outer = outer; e.o = o; B.edges.push(e);
+    const e = { k, c, r, f, x: x + c * BC, z: z + r * BC, a, b }, y0 = T + Y(f), y1 = y0 + 3, ek = f + k + c + ',' + r, outer = a === ' ' || b === ' '; let o = op.get(ek); if (skin && outer && !o && !(D.stairs || []).some(s => s.f === f && Math.abs(s.c - c) < 2 && Math.abs(s.r - r) < 4) && Math.abs(Math.sin(c * 12.9 + r * 78.2 + f * 3.7 + x) * 4375.5) % 1 < (D.win ?? 0.45)) o = ['W', 0.4, 1.6, 0.95, 2.05]; e.outer = outer; e.o = o; B.edges.push(e);
     const ra = room(f, a), rb = room(f, b), v = void_(a) ? a : void_(b) ? b : null, q = void_(a) ? rb : ra;
     // Kante zum Luftraum oder Treppenloch
     if (!outer && v && (v === '^' && (!op.has(ek) || o[0] !== 'x') && (D.shaft || '').indexOf(a === '^' ? b : a) < 0 || q && q.gal)) {
@@ -112,6 +119,7 @@ function bau(D) {
     }
     const sa = styleAt(f, ...ca), sb = styleAt(f, ...cb), ia = b === ' ' ? BTO : BT, ib = a === ' ' ? BTO : BT;
     if (a !== ' ') side(e, -1, sa, ia, y0, y1, o); if (b !== ' ') side(e, 1, sb, ib, y0, y1, o);
+    if (skin && outer) { const d = a === ' ' ? -1 : 1; side(e, d, skin, 0.03, y0, y1, o && o[0] === 'x' ? null : o, QX); if (o && o[0] === 'W') hausFenster(QX, e, d, y0); if (o && o[0] === 'd') hausTuer(e, d, y0); }
     if (o && o[0] !== 'x' && o[0] !== 'O') reveal(e, o, sa, outer ? (a === ' ' ? 0 : BTO) : BT, outer ? (b === ' ' ? 0 : BTO) : BT, y0);
     // Kollision
     const t0 = outer ? 0.2 : 0.1, wb = (u0, u1, lo, hi) => { if (u1 - u0 > 0.01) k === 'h' ? wallBox(e.x + u0, e.z - t0, e.x + u1, e.z + t0, lo, hi) : wallBox(e.x - t0, e.z + u0, e.x + t0, e.z + u1, lo, hi); }, yb = f === 0 && base0 <= 0 ? -20 : y0 - 0.05;
@@ -135,7 +143,8 @@ function bau(D) {
   for (let f = 0; f < nf; f++) { const seen = {}; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const ch = at(f, c, r); if (void_(ch)) continue; const s = seen[ch] ||= { f, ch, c0: 99, c1: -1, r0: 99, r1: -1, cnt: 0, ...(room(f, ch) || {}) }; s.c0 = Math.min(s.c0, c); s.c1 = Math.max(s.c1, c); s.r0 = Math.min(s.r0, r); s.r1 = Math.max(s.r1, r); s.cnt++; }
     for (const ch in seen) { const s = seen[ch]; s.rect = s.cnt === (s.c1 - s.c0 + 1) * (s.r1 - s.r0 + 1); s.y = T + Y(f); s.id = id + f + ch; Object.assign(s, { x1: x + s.c0 * BC + 0.2, x2: x + (s.c1 + 1) * BC - 0.2, z1: z + s.r0 * BC + 0.2, z2: z + (s.r1 + 1) * BC - 0.2, H: 2.7, spots: [], need: [] }); s.cx = (s.x1 + s.x2) / 2; s.cz = (s.z1 + s.z2) / 2; B.rooms[f + ch] = s; bauRoom(B, s, stCell); } }
   // Außenhaut aus dem Bausatz, 4-m-Stücke
-  const done = new Set(); for (const { e, dir } of B.ext) {
+  if (skin) satteldach(QX, B, D, skin, T + Y(nf));
+  const done = new Set(); if (!skin) for (const { e, dir } of B.ext) {
     const c = e.k === 'h' ? e.c & ~1 : e.c, r = e.k === 'v' ? e.r & ~1 : e.r, key = e.f + e.k + c + ',' + r + dir; if (done.has(key)) continue; done.add(key);
     const E2 = B.edges.filter(q => q.f === e.f && q.k === e.k && (e.k === 'h' ? q.r === e.r && (q.c === c || q.c === c + 1) : q.c === e.c && (q.r === r || q.r === r + 1)) && q.outer), dr = E2.some(q => q.o && q.o[0] === 'D'), X = e.k === 'h' ? x + (c + 1) * BC : e.x, Zz = e.k === 'v' ? z + (r + 1) * BC : e.z, rot = e.k === 'h' ? (dir < 0 ? 180 : 0) : (dir < 0 ? -90 : 90), y0 = T + Y(e.f), half = E2.length < 2;
     const o = {}; if (half) o.s = [0.5, 1, 1]; const HX0 = half ? (e.k === 'h' ? e.x + 1 : X) : X, HZ0 = half ? (e.k === 'v' ? e.z + 1 : Zz) : Zz; const u = Math.abs(Math.sin(c * 12.9 + r * 78.2 + e.f * 3.7) * 4375.5) % 1, plain = D.plain && D.plain(e, c, r);
@@ -143,8 +152,26 @@ function bau(D) {
     if (dr) { const nx = e.k === 'v' ? dir : 0, nz = e.k === 'h' ? dir : 0; kit('lamp_mx_1_b_on', X + nx * 0.21, y0 + 2.75, Zz + nz * 0.21, rot, { collide: false, s: 1.6 }); lamp([X + nx * 0.5, y0 + 2.55, Zz + nz * 0.5], 0xffc060, 7, 10, { glow: 0.7, flick: 0.05 }); }
     if (at(e.f + 1, ...(dir < 0 ? [e.c, e.r] : e.k === 'h' ? [e.c, e.r - 1] : [e.c - 1, e.r])) === ' ') kit('wall_top_part_' + ext + '_1', HX0, y0 + 3, HZ0, rot, { collide: false, s: [half ? 0.5 : 1, 0.7, 1] });
   }
-  const corner = new Set(); for (const { e } of B.ext) for (const [c, r] of e.k === 'h' ? [[e.c, e.r], [e.c + 1, e.r]] : [[e.c, e.r], [e.c, e.r + 1]]) { const k = e.f + ',' + c + ',' + r; if (corner.has(k)) continue; const l = B.ext.filter(q => q.e.f === e.f && (q.e.k === 'h' ? q.e.r === r && (q.e.c === c || q.e.c + 1 === c) : q.e.c === c && (q.e.r === r || q.e.r + 1 === r))); if (new Set(l.map(q => q.e.k)).size < 2) continue; corner.add(k); kit('pillar_' + ext + '_5', x + c * BC, T + Y(e.f), z + r * BC, 0, { s: [0.62, 1.01, 0.62], collide: false }); wallBox(x + c * BC - 0.31, z + r * BC - 0.31, x + c * BC + 0.31, z + r * BC + 0.31, e.f ? T + Y(e.f) - 0.05 : -20, T + Y(e.f) + 2.98); }
-  B.inner = [...Q.done(true, false), ...QF.done(true, false)]; QR.done(false); return B;
+  const corner = new Set(); for (const { e } of B.ext) for (const [c, r] of e.k === 'h' ? [[e.c, e.r], [e.c + 1, e.r]] : [[e.c, e.r], [e.c, e.r + 1]]) { const k = e.f + ',' + c + ',' + r; if (corner.has(k)) continue; const l = B.ext.filter(q => q.e.f === e.f && (q.e.k === 'h' ? q.e.r === r && (q.e.c === c || q.e.c + 1 === c) : q.e.c === c && (q.e.r === r || q.e.r + 1 === r))); if (new Set(l.map(q => q.e.k)).size < 2) continue; corner.add(k); if (skin) { const X = x + c * BC, Zz = z + r * BC, y = T + Y(e.f); QX.box('wood_wall_1', 0x5a4a38, X - 0.13, y, Zz - 0.13, X + 0.13, y + 3, Zz + 0.13); QF.box('wood_wall_1', 0x6a5844, X - 0.24, y, Zz - 0.24, X + 0.24, y + 2.7, Zz + 0.24); } else kit('pillar_' + ext + '_5', x + c * BC, T + Y(e.f), z + r * BC, 0, { s: [0.62, 1.01, 0.62], collide: false }); wallBox(x + c * BC - 0.31, z + r * BC - 0.31, x + c * BC + 0.31, z + r * BC + 0.31, e.f ? T + Y(e.f) - 0.05 : -20, T + Y(e.f) + 2.98); }
+  B.inner = [...Q.done(true, false), ...QF.done(true, false)]; QR.done(false); if (skin) QX.done(false); return B;
+}
+// Fensterkreuz, manchmal mit Brettern vernagelt
+function hausFenster(S, e, d, y0) {
+  const ax = e.k === 'h', b = (u0, u1, v0, v1, w = 0.03, t = 0x4a3c2c, off = 0) => { const c = d * (0.02 + off); ax ? S.box('wood_wall_1', t, e.x + u0, y0 + v0, e.z + c - w, e.x + u1, y0 + v1, e.z + c + w) : S.box('wood_wall_1', t, e.x + c - w, y0 + v0, e.z + u0, e.x + c + w, y0 + v1, e.z + u1); };
+  b(0.97, 1.03, 0.95, 2.05); b(0.4, 1.6, 1.47, 1.53); for (const [u0, u1, v0, v1] of [[0.3, 0.42, 0.87, 2.13], [1.58, 1.7, 0.87, 2.13], [0.3, 1.7, 2.03, 2.14], [0.3, 1.7, 0.84, 0.96]]) b(u0, u1, v0, v1, 0.04, 0x8a7a64);
+  if (R() < 0.3) for (const v of [1.08, 1.42, 1.76]) if (R() < 0.8) b(R(0.2, 0.35), R(1.65, 1.8), v, v + 0.17, 0.02, 0x8a7050, 0.07);
+}
+// offene Haustür
+function hausTuer(e, d, y0) { const ax = e.k === 'h', k = baseY; baseY = y0; place(RP(['door_hr_12', 'door_hr_13']), ax ? [e.x + 1.6, 0.02, e.z - d * 0.24] : [e.x - d * 0.24, 0.02, e.z + 1.6], ax ? (d > 0 ? -98 : 98) : (d > 0 ? 8 : 172), { collide: false }); baseY = k; }
+// Satteldach mit Überstand, Giebeln und Schornstein
+function satteldach(S, B, D, st, y) {
+  const X0 = B.x, X1 = B.x + B.w * BC, Z0 = B.z, Z1 = B.z + B.h * BC, along = D.first ? D.first === 'x' : X1 - X0 >= Z1 - Z0, o = 0.55, W2 = (along ? Z1 - Z0 : X1 - X0) / 2, k = D.pitch || 0.55, hr = W2 * k, c = along ? (Z0 + Z1) / 2 : (X0 + X1) / 2, a0 = (along ? X0 : Z0), a1 = (along ? X1 : Z1), tex = D.dach || 'roofing_2', tt = D.dachT || 0xffffff;
+  const P = (a, s, h) => along ? [a, y + h, c + s] : [c + s, y + h, a], L = Math.hypot(W2 + o, (W2 + o) * k);
+  for (const s of [-1, 1]) { const e0 = P(a0 - o, s * (W2 + o), -o * k), e1 = P(a1 + o, s * (W2 + o), -o * k), r0 = P(a0 - o, 0, hr), r1 = P(a1 + o, 0, hr), up = q => [q[0], q[1] + 0.1, q[2]], f = (s > 0) === along;
+    f ? S.put(tex, tt, up(e0), up(e1), up(r1), up(r0), a1 - a0 + 2 * o, L) : S.put(tex, tt, up(e1), up(e0), up(r0), up(r1), a1 - a0 + 2 * o, L); f ? S.put('wood_6', 0xa09080, e1, e0, r0, r1, a1 - a0, L) : S.put('wood_6', 0xa09080, e0, e1, r1, r0, a1 - a0, L); f ? S.put('wood_wall_1', 0x5a4a38, e0, e1, up(e1), up(e0), a1 - a0, 0.1) : S.put('wood_wall_1', 0x5a4a38, e1, e0, up(e0), up(e1), a1 - a0, 0.1);
+    for (const [a, g] of [[a0 - o, -1], [a1 + o, 1]]) { const q0 = P(a, s * (W2 + o), -o * k), q1 = P(a, 0, hr); (f === (g < 0)) ? S.put('wood_wall_1', 0x5a4a38, q1, q0, up(q0), up(q1), L, 0.1) : S.put('wood_wall_1', 0x5a4a38, q0, q1, up(q1), up(q0), L, 0.1); } }
+  for (const [a, g] of [[a0 - 0.03, -1], [a1 + 0.03, 1]]) { const l = P(a, -W2, 0), r = P(a, W2, 0), t = P(a, 0, hr); (g > 0) === along ? S.put(st.wall, st.wt, r, l, t, t, 2 * W2, hr) : S.put(st.wall, st.wt, l, r, t, t, 2 * W2, hr); }
+  if (D.kamin) { const [kx, kz] = D.kamin; S.box('stone_3', 0xffffff, kx - 0.4, y - 0.2, kz - 0.4, kx + 0.4, y + hr + 0.9, kz + 0.4); }
 }
 // In welchem Gebäude liegt dieser Punkt?
 const bauIn = (x, z, m = 0) => bauten.find(b => x > b.x - m && x < b.x + b.w * BC + m && z > b.z - m && z < b.z + b.h * BC + m);
@@ -211,9 +238,32 @@ Object.assign(FU, {
   screens(h) { const s = h.take(2.3, 1.7); if (!s) return; place('table_large_2', s.at(0, 0.5), s.rot); for (const a of [-0.55, 0.05]) deco('monitoring_screen_mp_1', s.at(a, 0.4, 0.97), s.rot + R(-10, 10)); deco('military_radio_1', s.at(0.65, 0.5, 0.97), s.rot); place('of_office_chair_black', s.at(R(-0.4, 0.4), 1.35, 0.02), s.rot + 180 + R(-40, 40)); },
   pumps(h) { const s = h.take(3.2, 1.2); if (s) for (const a of [-0.9, 0.9]) place(RP(['machinery_1', 'machinery_2', 'machinery_3']), s.at(a, 0.6), s.rot); },
 });
+// Wohnhäuser und Hütten
+Object.assign(FU, {
+  bett(h) { const big = R() < 0.5, s = h.take(2.8, big ? 2.35 : 1.55); if (!s) return; place(big ? RP(['bed_4', 'bed_4_2']) : 'bed_5', s.at(0, big ? 1.18 : 0.78), s.rot); h.spots.push({ p: s.at(0.5, big ? 1.2 : 0.8, 0.72), top: true, tags: ['loot'] }); },
+  nacht(h) { const s = h.take(0.62, 0.6); if (s) { place('bedside_table_1', s.at(0, 0.28), s.rot); deco('lamp_5_on', s.at(0, 0.12, 0.8), s.rot, { s: 0.8 }); } },
+  schrank(h) { const s = h.take(1.45, 0.75); if (s) { place('wardrobe_mp_1', s.at(0, 0.34), s.rot); h.spots.push({ p: s.at(0, 1.2, 0.02), tags: ['loot'] }); } },
+  sofa(h) { const s = h.take(2.75, 1.15); if (s) { place(RP(['sofa_1', 'sofa_4', 'sofa_3']), s.at(0, 0.06), s.rot + R(-3, 3)); h.spots.push({ p: s.at(0.4, 0.62, 0.56), top: true, tags: ['loot'] }); } },
+  sessel(h) { const s = h.take(1.6, 1.2); if (s) place(RP(['armchair_1', 'armchair_2']), s.at(0, 0.1), s.rot + R(-12, 12)); },
+  tv(h) { const s = h.take(1.8, 0.65); if (s) { place('tv_table_1', s.at(0, 0.34), s.rot); deco('tv_mp_1', s.at(0, 0.3, 0.75), s.rot); } },
+  buch(h) { const s = h.take(2.1, 0.55); if (s) place('of_book_case', s.at(0, 0.27), s.rot); },
+  vitrine(h) { const s = h.take(0.85, 0.6); if (s) place('display_cabinet_mp_1', s.at(0, 0.29), s.rot); },
+  bild(h) { const s = h.take(0.75, 0.05); if (s) deco(RP(['painting_1', 'photo_frame_mp_1', 'painting_1']), s.at(0, 0.02, 1.65), s.rot, { s: 1.25 }); },
+  teppich(h) { deco('carpet_mp_1', [h.cx, 0.045, h.cz], h.x2 - h.x1 > h.z2 - h.z1 ? 0 : 90); },
+  kamin(h) { const s = h.take(2.1, 1.1); if (!s) return; const b = (u0, u1, y0, y1, d) => { const p = s.at((u0 + u1) / 2, d / 2, (y0 + y1) / 2), t = s.rot % 180 !== 0; slab(p[0], p[1], p[2], t ? d : u1 - u0, y1 - y0, t ? u1 - u0 : d, 'stone_3', { tint: 0xffffff }); }; b(-0.9, -0.45, 0, 1.2, 0.7); b(0.45, 0.9, 0, 1.2, 0.7); b(-0.9, 0.9, 1.2, 1.5, 0.75); b(-0.6, 0.6, 1.5, 2.7, 0.5); b(-0.45, 0.45, 0, 1.2, 0.12); const p = s.at(0, 0.45, 0.35); deco('wooden_plank_4', [p[0], p[1] - 0.28, p[2]], s.rot + 20); deco('wooden_plank_2', [p[0], p[1] - 0.22, p[2]], s.rot - 30); lamp(p, 0xff6a20, 6, 9, { flick: 0.6, glow: 0.7 }); },
+  herd(h) { for (const [n, w, d] of [['di_stove', 2.3, 1.05], ['di_sink', 2.3, 1.0], ['di_fridge', 1.65, 1.0]]) { const s = h.take(w, d); if (s) { place(n, s.at(0, d / 2), s.rot); if (n === 'di_sink') h.spots.push({ p: s.at(0.6, 1.2, 0.02), tags: ['loot'] }); } } },
+  esstisch(h) { if (!h.block(h.cx - 1.1, h.cz - 1.2, h.cx + 1.1, h.cz + 1.2)) return FU.table(h); place('dinner_table_1', [h.cx, 0, h.cz], 0); for (const s of [-1, 1]) for (const u of [-0.42, 0.42]) if (R() < 0.8) place('chair_wooden_1', [h.cx + u, 0, h.cz + s * R(0.8, 1)], (s > 0 ? 180 : 0) + R(-25, 25)); deco('plate_mp_1', [h.cx - 0.4, 0.87, h.cz + 0.2], 0); deco('plate_mp_1', [h.cx + 0.1, 0.87, h.cz - 0.25], 0); h.spots.push({ p: [h.cx + 0.45, 0.88, h.cz], top: true, tags: ['loot', 'note'] }); },
+  klo(h) { const s = h.take(0.85, 1.0); if (s) place('toilet_mp_1', s.at(0, 0.62, 0.23), s.rot); const t = h.take(2.3, 1.0); if (t) place('di_sink', t.at(0, 0.48), t.rot); },
+  funk(h) { const s = h.take(1.9, 1.6); if (!s) return; place('table_large_2', s.at(0, 0.5), s.rot); deco('military_radio_1', s.at(-0.35, 0.45, 0.97), s.rot); deco('monitoring_screen_mp_1', s.at(0.4, 0.4, 0.97), s.rot - 12); place('chair_wooden_1', s.at(0, 1.25), s.rot + 160); h.spots.push({ p: s.at(0.1, 0.65, 0.98), top: true, tags: ['loot', 'note'] }); },
+  regal(h) { const s = h.take(1.3, 0.45); if (!s) return; place('shelf_mp_5', s.at(0, 0.19), s.rot); for (const a of [-0.4, 0, 0.4]) { const q = s.at(a, 0.19); shelfFill.push({ x: q[0], z: q[2], y: baseY, r: R(0, 360), names: ['canned_food_3', 'canned_food_mp_2', 'pickles_jar_mp_1_small', 'book_mp_4'], p: 0.55 }); } },
+  matratze(h) { const s = h.take(2.2, 1.2); if (s) { deco('old_mattress_mp_1', s.at(0, 0.6, 0.02), s.rot); h.spots.push({ p: s.at(0.6, 0.6, 0.18), tags: ['loot'] }); } },
+  topf(h) { const s = h.take(0.6, 0.6); if (s) place('di_plant', s.at(0, 0.3), 0); },
+  heimlicht(h, col, k) { deco('ceiling_lamp_mp_1_on', [h.cx, 2.68, h.cz], 0); lamp([h.cx, 2.35, h.cz], col || 0xffc888, k || 6, 9, { glow: 0.5, flick: R() < 0.4 ? 0.5 : 0.04 }); },
+});
+Object.assign(BKIND, { wohnen: ['kamin', 'sofa', 'tv', 'sessel', 'buch', 'bild', 'bild', 'teppich', 'vitrine', 'topf'], schlafen: ['bett', 'nacht', 'schrank', 'bild', 'teppich', 'buch'], wohnkueche: ['herd', 'esstisch', 'regal', 'bild'], badezimmer: ['klo'], arbeit: ['desk', 'buch', 'bild', 'files', 'teppich'], jagd: ['kamin', 'sofa', 'table', 'sessel', 'vitrine', 'regal', 'bild', 'bild', 'teppich'], huette: ['kamin', 'bett', 'esstisch', 'regal', 'bild', 'schrank'], schlafsaal: ['bett', 'bett', 'locker', 'nacht', 'bild'], funkraum: ['funk', 'panel', 'files', 'shelf', 'clock'], ranger: ['desk', 'desk', 'posters', 'files', 'couch', 'posters', 'cooler', 'clock', 'topf'], abstell: ['regal', 'boxes', 'crates', 'shelf'], schuppen: ['table', 'rack', 'barrels', 'shelf'], flur2: ['schrank', 'bild', 'bild', 'topf'] });
 function bauFurnish(B) {
   for (const k in B.rooms) { const h = B.rooms[k]; const n0 = shelfFill.length; baseY = h.y; if (h.k && h.rect) for (const f of [...(BKIND[h.k] || []), ...(h.add || [])]) FU[f](h);
     { const m = BMORE[h.k]; if (m && h.rect) { const n1 = Math.min(12, Math.round((h.x2 - h.x1 + h.z2 - h.z1) / 2.6) - 3); for (let i = 0; i < n1; i++) FU[m[i % m.length]](h); } }
-    if (h.k && h.lit !== false) FU.lights(h, h.col, h.lk); if (h.n) { const s = h.take(2.6, 0.05); if (s) sprayDecal(h.n, s.at(0, 0.02, 2.05), s.rot, { w: 1.9, color: '#b9ab8a', font: 'bold 80px Impact, sans-serif' }); }
+    if (h.k && h.lit !== false) (B.D.holz ? FU.heimlicht : FU.lights)(h, h.col, h.lk); if (h.n) { const s = h.take(2.6, 0.05); if (s) sprayDecal(h.n, s.at(0, 0.02, 2.05), s.rot, { w: 1.9, color: '#b9ab8a', font: 'bold 80px Impact, sans-serif' }); }
     if (h.do) h.do(h); for (let i = n0; i < shelfFill.length; i++) shelfFill[i].y = h.y; for (const s of h.spots) { s.p = [s.p[0], s.p[1] + h.y, s.p[2]]; s.hall = h.id; } baseY = 0; }
 }

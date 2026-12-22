@@ -85,15 +85,19 @@ function fireBarrel(x, z) {
   lamp([x, y0 + 1.5, z], 0xff7a24, 9, 11, { glow: 1.5, flick: 0.22 }); yard.fires.push(s);
 }
 // Hof und Wald blenden sich gegenseitig aus, solange man den anderen Teil gar nicht sehen kann (spart viel Rechenzeit)
-let cullF = null, cullY = null, cullT = 0, cullL = null;
+let cullW = null, cullF = null, cullY = null, cullT = 0, cullL = null;
 function updateCull() {
-  const inW = player.pos.x < 200, f = inW && player.pos.z < 6, y = inW && player.pos.z > -75;
+  const inW = player.pos.x < 200, f = inW && player.pos.z < 6, y = inW && player.pos.z > -60;
   // was im Nebel verschwindet oder im Inneren eines fernen Hauses steht, wird nicht gezeichnet
   cullT = (cullT + 1) % 12; if (y && !cullT) {
-    if (!cullL) { cullL = []; for (const o of W.yardRoots) if (o.isMesh && o.userData.cull) cullL.push([o, o.geometry.boundingBox, o.userData.cull]); else if (!o.isLight && !o.userData.bau && !o.isSprite && o !== sky) { const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty() && b.max.x - b.min.x < 90) cullL.push([o, b, true]); } for (const B of bauten) if (B.inner) for (const m of B.inner) cullL.push([m, null, B]); }
+    if (!cullL) { cullL = []; for (const o of W.yardRoots) if (o.isMesh && o.userData.cull) cullL.push([o, o.geometry.boundingBox, o.userData.cull]); else if (!o.isLight && !o.userData.bau && !o.isSprite && o !== sky) { const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty() && b.max.x - b.min.x < 90) cullL.push([o, b, true]); } for (const B of bauten) if (B.inner && B.z > -24) for (const m of B.inner) cullL.push([m, null, B]); }
     const p = camera.position; for (const [o, b, B] of cullL) o.visible = B !== true ? p.x > B.x - 15 && p.x < B.x + B.w * BC + 15 && p.z > B.z - 15 && p.z < B.z + B.h * BC + 15 : b.distanceToPoint(p) < 72;
   }
-  if (f !== cullF) { cullF = f; for (const o of W.forestRoots) o.visible = f; } if (y !== cullY) { cullY = y; for (const o of W.yardRoots) o.visible = y; }
+  if (f && cullT === 6) {
+    if (!cullW) { cullW = []; const inner = new Map(); for (const B of bauten) if (B.inner && B.z < -24 && B.x < 200) for (const m of B.inner) inner.set(m, B); for (const o of W.forestRoots) { if (inner.has(o)) { cullW.push([o, null, inner.get(o)]); continue; } if (o.isLight || o.isSprite || o === sky || o.userData.hid) continue; if (o.isInstancedMesh) { cullW.push([o, new THREE.Box3().setFromObject(o), null]); continue; } const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty() && b.max.x - b.min.x < 90) cullW.push([o, b, null]); } }
+    const p = camera.position, lim = p.z < -30 ? 63 : 55; for (const [o, b, B] of cullW) o.visible = B ? p.x > B.x - 24 && p.x < B.x + B.w * BC + 24 && p.z > B.z - 24 && p.z < B.z + B.h * BC + 24 : b.distanceToPoint(p) < (o.userData.veg ? 34 : lim);
+  }
+  if (f !== cullF) { cullF = f; if (!f || !cullW) for (const o of W.forestRoots) if (!o.userData.hid) o.visible = f; } if (y !== cullY) { cullY = y; for (const o of W.yardRoots) o.visible = y && !o.userData.hid; }
 }
 function updateFires(t) { updateCull(); if (player.pos.x > 200) return; yard.fires.forEach((s, i) => { const k = Math.floor(t * 9 + i * 1.7); s.material.map = flames()[k % 4]; s.scale.set(0.5 + 0.08 * Math.sin(t * 13 + i), 0.66 + 0.14 * Math.sin(t * 9 + i * 2), 1); }); }
 
@@ -395,12 +399,12 @@ function yardHide() {
   return { get, pool, at };
 }
 // Fundort nur, wenn man auf gleicher Höhe direkt davor stehen kann
-function spotOk(p) { const N = NAV.yard, S = SAFE.yard; for (let a = -1.25; a <= 1.26; a += 0.5) for (let b = -1.25; b <= 1.26; b += 0.5) for (let l = 0; l < N.nl; l++) { const m = navIdx(N, p[0] + a, p[2] + b); if (m < 0) continue; const k = m + l * N.n2; if (N.g[k] && S.keep[k] && p[1] - N.h[k] > -0.2 && p[1] - N.h[k] < 1.5) return true; } return false; }
+function spotOk(p, n = 'yard') { const N = NAV[n], S = SAFE[n]; for (let a = -1.25; a <= 1.26; a += 0.5) for (let b = -1.25; b <= 1.26; b += 0.5) for (let l = 0; l < N.nl; l++) { const m = navIdx(N, p[0] + a, p[2] + b); if (m < 0) continue; const k = m + l * N.n2; if (N.g[k] && S.keep[k] && p[1] - N.h[k] > -0.2 && p[1] - N.h[k] < 1.5) return true; } return false; }
 const SAFE = {}; let safePos = null, safeZone = '', safeBad = 0, safeStill = 0, safeX = 0, safeZ2 = 0;
 function buildSafe() {
   for (const n in NAV) {
-    const N = NAV[n], lab = new Int32Array(N.g.length), size = [0]; let id = 0; const st = [];
-    for (let s = 0; s < N.g.length; s++) { if (!N.g[s] || lab[s]) continue; lab[s] = ++id; size[id] = 0; st.push(s); while (st.length) { const k = st.pop(), i = k % N.nx; size[id]++; if (N.nl > 1) { if (N.links && N.links.has(k)) for (const [q] of N.links.get(k)) if (!lab[q]) { lab[q] = id; st.push(q); } for (const [a, b] of N4) for (const rev of [false, true]) { const q = navNb(N, k, a, b, rev); if (q >= 0 && !lab[q]) { lab[q] = id; st.push(q); } } continue; } for (const [q, ok] of [[k + 1, i < N.nx - 1], [k - 1, i > 0], [k + N.nx, 1], [k - N.nx, 1]]) if (ok && q >= 0 && q < lab.length && N.g[q] && !lab[q]) { lab[q] = id; st.push(q); } } }
+    const N = NAV[n], lab = new Int32Array(N.g.length), size = [0], back = new Map(); let id = 0; const st = []; if (N.links) for (const [b, l] of N.links) for (const [q] of l) (back.get(q) || back.set(q, []).get(q)).push(b);
+    for (let s = 0; s < N.g.length; s++) { if (!N.g[s] || lab[s]) continue; lab[s] = ++id; size[id] = 0; st.push(s); while (st.length) { const k = st.pop(), i = k % N.nx; size[id]++; if (N.nl > 1) { if (N.links && N.links.has(k)) for (const [q] of N.links.get(k)) if (!lab[q]) { lab[q] = id; st.push(q); } if (back.has(k)) for (const q of back.get(k)) if (!lab[q]) { lab[q] = id; st.push(q); } for (const [a, b] of N4) for (const rev of [false, true]) { const q = navNb(N, k, a, b, rev); if (q >= 0 && !lab[q]) { lab[q] = id; st.push(q); } } continue; } for (const [q, ok] of [[k + 1, i < N.nx - 1], [k - 1, i > 0], [k + N.nx, 1], [k - N.nx, 1]]) if (ok && q >= 0 && q < lab.length && N.g[q] && !lab[q]) { lab[q] = id; st.push(q); } } }
     // nur große, zusammenhängende Flächen zählen (Räume hinter noch geschlossenen Türen bleiben gültig)
     // Flächen am Kartenrand liegen hinter den Mauern und gelten nie als begehbar (außer es ist die Hauptfläche)
     const main = size.indexOf(Math.max(...size)), rim = new Set(); for (let i = 0; i < N.nx; i++) { rim.add(lab[i]); rim.add(lab[N.n2 - 1 - i]); } for (let j = 0; j < N.nz; j++) { rim.add(lab[j * N.nx]); rim.add(lab[j * N.nx + N.nx - 1]); }

@@ -18,7 +18,7 @@ function buildNav(name, x0, z0, x1, z1, cs) {
   for (const d of dk) for (let j = Math.max(0, Math.floor((d.z1 - z0) / cs)); j < nz && z0 + j * cs < d.z2; j++) for (let i = Math.max(0, Math.floor((d.x1 - x0) / cs)); i < nx && x0 + i * cs < d.x2; i++) { const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs; if (!inDeck(d, x, z)) continue; const k = j * nx + i, l = lev.get(k) || []; l.push([deckH(d, x, z), d.solid]); lev.set(k, l); }
   for (const [k, l] of lev) { l.sort((a, b) => a[0] - b[0]); let s = -1; l.forEach((q, i) => { if (q[1]) s = i; }); const o = l.slice(Math.max(0, s)).map(q => q[0]).filter((h, i, a) => !i || h - a[i - 1] > 0.4); o.solid = s >= 0; lev.set(k, o); nl = Math.max(nl, o.length + 1); }
   const g = new Uint8Array(n2 * nl), h = name === 'yard' || name === 'forest' || nl > 1 ? new Float32Array(n2 * nl) : null;
-  const near = circles.filter(c => c[0] > x0 - 2 && c[0] < x1 + 2 && c[1] > z0 - 2 && c[1] < z1 + 2);
+  const near = circles.filter(c => c[0] > x0 - 2 && c[0] < x1 + 2 && c[1] > z0 - 2 && c[1] < z1 + 2 && !(wood && c[1] < -30 && fd(c[0], c[1]) > 0.9));
   const wl = walls.filter(b => !b.dyn && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1), WB = new Map();
   for (const b of wl) for (let j = Math.floor((b.min.z - r) / 4); j <= Math.floor((b.max.z + r) / 4); j++) for (let i = Math.floor((b.min.x - r) / 4); i <= Math.floor((b.max.x + r) / 4); i++) { const q = i + ',' + j; WB.has(q) ? WB.get(q).push(b) : WB.set(q, [b]); }
   const test = (x, z, y) => {
@@ -29,11 +29,10 @@ function buildNav(name, x0, z0, x1, z1, cs) {
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, k = j * nx + i, y = groundY(x, z), L = lev.get(k); if (h) h[k] = y;
-    if (!(L && L.solid) && !(wood && (z < -28 ? fd(x, z) > -r : Math.abs(x) > 4))) g[k] = test(x, z, y);
+    if (!(L && L.solid) && !(wood && (z < -28 ? fd(x, z) > -0.4 : Math.abs(x) > 4))) g[k] = test(x, z, y);
     if (L) L.forEach((y, l) => { h[(l + 1) * n2 + k] = y; g[(l + 1) * n2 + k] = test(x, z, y); });
   }
   // Absprungkanten: der Streifen unten an der Mauer gilt als frei, damit Kreaturen hinterherspringen können (hoch geht nicht)
-  if (wood) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, k = j * nx + i; if (x > -27.6 && x < -19.6 && z < -74.4 && z > -77.4) { g[k] = 1; h[k] = z > -76.6 ? FDROP.h : 0; } }
   if (name === 'yard') for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
   const N = NAV[name] = { x0, z0, x1, z1, nx, nz, n2, nl, cs, g, h, links: null, f: new Float32Array(n2 * nl), gs: new Float32Array(n2 * nl), from: new Int32Array(n2 * nl), mark: new Uint32Array(n2 * nl), gen: 1 };
   for (const L of LADDERS) if (L.x > x0 && L.x < x1 && L.z > z0 && L.z < z1) {

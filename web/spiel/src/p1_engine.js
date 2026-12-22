@@ -16,6 +16,8 @@ const pick = arr => arr[(Math.random() * arr.length) | 0];
 
 // ---------------------------------------------------------------- Dateien
 const MODELS = [
+  // Wald
+  'h_diner', 'barricade_a_1', 'barricade_a_2', 'barricade_b_1', 'barricade_b_3', 'fence_a_1', 'fence_b_1', 'fence_b_pillar', 'fence_e_1', 'fence_e_pillar_1', 'garage_hl_1', 'shed_ax_2', 'wooden_plank_2', 'wooden_plank_4', 'door_hr_13', 'door_hr_12', 'wooden_crate_2_a', 'wooden_board_2', 'pillow_mp_1', 'book_mp_4', 'plate_mp_1', 'planter_pot_mp_1_full', 'lamp_5_on', 'lamp_3_on', 'curtain_rod_mp_1', 'ceiling_fan_mp_1', 'bed_4_2', 'armchair_2', 'coffee_table_1_2', 'pine_tree_n_1_3', 'pine_tree_n_2_4', 'pine_tree_n_3_3',
   'pills_bottle_1',
   'bench_mx_1_1', 'catwalk_1', 'ceiling_lamp_4_off', 'ceiling_lamp_4_on', 'cement_bags_mp_1_pallet_1', 'chair_mp_3', 'coffee_table_1', 'door_mp_1_loose', 'door_mp_6_loose', 'garage_hl_2', 'garage_hm_2', 'gear_mx_1', 'hanging_shelf_mx_1', 'mail_box_mx_1', 'pc_mp_1', 'photo_frame_mp_1', 'pickles_jar_mp_1_medium', 'pickles_jar_mp_1_small', 'pipe_valve_holder_large_2', 'platform_b_handrail_1', 'platform_mx_1', 'saw_blade_1', 'shed_ax_3', 'shed_ax_4', 'shelf_mx_1', 'shelf_mx_6', 'shelf_mx_8', 'sofa_4', 'spring_mx_1_large', 'stand_mx_1', 'stand_mx_2', 'stool_mx_1_1', 'toilet_cabin_mp_1', 'tv_mp_1', 'vending_machine_1', 'vent_mp_1', 'walkie_talkie_1', 'wall_top_part_hr_1', 'wall_top_part_hs_1', 'wall_top_part_rg_1', 'warehouse_mx_3', 'warehouse_mx_4', 'wires_hr_1', 'wires_hr_2', 'wooden_barrel_1',
   'di_bag', 'di_bags', 'di_booth', 'di_boxes', 'di_coffee', 'di_cooler', 'di_cubicles', 'di_fridge', 'di_fryer', 'di_hood', 'di_oven', 'di_plant', 'di_prep', 'di_rack', 'di_shelf', 'di_sink', 'di_soda', 'di_stool', 'di_stove', 'di_stoves', 'di_table', 'di_toilet', 'di_trash', 'di_vending', 'di_washbasin', 'ho_cart', 'ho_curtain', 'ho_pillow', 'ho_plank', 'ho_plaster', 'ho_radiator', 'ho_tile',
@@ -53,7 +55,7 @@ const MODELS = [
   'char_1', 'char_2', 'char_3', 'char_4',
 ];
 const TEXS = ['concrete_wall_12', 'metal_floor_2', 'concrete_tx_3', 'dirt_3', 'misc_tx_1', 'misc_tx_2', 'misc_tx_4', 'plaster_1', 'wood_floor_1',
-  'wood_wall_1', 'tiles_floor_3', 'hl_office_complex_style_drop_ceiling_1', 'blood_wall_hell_1', 'concrete_wall_13', 'concrete_wall_5', 'concrete_7', 'concrete_tx_2', 'metal_rusty_tsk_1', 'asphalt_hr_1', 'misc_tx_3', 'wood_floor_2', 'fabric_tx_1'];
+  'wood_wall_1', 'tiles_floor_3', 'hl_office_complex_style_drop_ceiling_1', 'blood_wall_hell_1', 'concrete_wall_13', 'concrete_wall_5', 'concrete_7', 'concrete_tx_2', 'metal_rusty_tsk_1', 'asphalt_hr_1', 'misc_tx_3', 'wood_floor_2', 'fabric_tx_1', 'rock_3', 'stone_3', 'roofing_2', 'metal_roof_tx_1', 'wood_2', 'wood_6', 'grass_4', 'dirt_5', 'water_2'];
 const SOUNDS = ['ambience_d28_outdoors', 'ambience_the_mystery_1', 'ambience_it_sees_you_1', 'ambience_natural_mx_1_loop', 'ambience_nightmares_mx_1_loop',
   'ambience_pressure_mx_1_loop', 'ambience_whispers_mx_1_loop', 'ambience_it_is_getting_closer_mx_1_loop', 'static_loop_1', 'generator_1_loop',
   'footstep_concrete_a_1', 'footstep_concrete_a_2', 'footstep_concrete_a_3', 'footstep_concrete_a_4', 'footstep_dirt_ufx_1', 'footstep_dirt_ufx_2',
@@ -149,7 +151,7 @@ addEventListener('resize', resize);
 // ---------------------------------------------------------------- Laden
 const gltfs = {}, buffers = {}, texs = {}; let ARMANIM = null;
 const progress = {};
-const TOTAL_BYTES = 72200000; let lastProg = performance.now();
+const TOTAL_BYTES = 78700000; let lastProg = performance.now();
 function showProgress() {
   let l = 0; for (const k in progress) l += progress[k][0];
   lastProg = performance.now();
@@ -401,7 +403,7 @@ function scatter(name, items, opts = {}) {
       });
       im.castShadow = opts.shadow !== false; im.receiveShadow = true;
       im.computeBoundingSphere();
-      if (opts.veg) vegMeshes.push(im);
+      if (opts.veg) { vegMeshes.push(im); im.userData.veg = !name.startsWith('tree'); }
       scene.add(im);
     }
   });

@@ -12,8 +12,9 @@ const MAPS = [
   ] },
   { id: 'forest', name: 'Wald', sub: 'Der Pfad zur Anlage 7', tasks: [
     { id: 'house', text: () => 'Erreiche die Anlage 7' },
-    { id: 'store', text: () => 'Erreiche die Anlage 7' },
-    { id: 'mine', text: () => 'Erreiche die Anlage 7' },
+    { id: 'ranger', text: () => 'Erreiche die Anlage 7' },
+    { id: 'diner', text: () => 'Erreiche die Anlage 7' },
+    { id: 'siedlung', text: () => 'Erreiche die Anlage 7' },
     { id: 'siren', text: () => 'Schalte den Notstrom ein' },
     { id: 'bdoor', text: () => 'Halte durch, bis die Bunkertür offen ist' },
     { id: 'run', text: () => 'Raus hier, in den Bunker!' },
@@ -96,11 +97,11 @@ const SPAWN = {
   },
   forest() {
     const at = (x, z) => { const N = NAV.forest, k = nearestFree(N, navIdx(N, x, z)); return k < 0 ? null : cellPos(N, k); };
-    // Schlurfende am Weg, mehr werden es an den Häusern
-    strewn([[-10, -45], [-24, -50], [-29, -53], [-24, -61], [-22, -67], [-30, -72], [-8, -82], [4, -79], [12, -84], [27, -82], [22, -91], [33, -94], [19, -96], [28, -104], [20, -106], [-15, -107], [-31, -113], [-41, -115], [-47, -124], [-50, -130], [-33, -126], [-38, -134], [28, -46], [46, -110]].filter(() => Math.random() < 0.85).map(([x, z]) => at(x, z)));
-    new Monster('hound', V(47, -114), { mode: 'lurk', wakeR: 9 }); W.wrapperWreck = new Monster('wrapper', V(-47.5, -128), { mode: 'lurk', dir: 0.6, wakeR: 8, bigScare: true });
-    new Monster('weaver', V(-16, -108), { mode: 'hang', dir: Math.PI / 2 });
-    W.doll = new Doll(V(-26.5, -59.5, FDROP.h + 0.1), { wake: () => flags.axe });
+    // Schlurfende auf der Straße, bei den Häusern und in der Siedlung; gegen Ende mehr
+    strewn([[-12, -50], [-30, -52], [-48, -56], [-10, -60], [-27, -61], [-26, -69], [-18, -76], [-24, -84], [-8, -84], [-52, -78], [9, -92], [17, -98], [28, -98], [23, -104], [36, -122], [41, -86], [50, -80], [59, -95], [73, -101], [80, -94], [96, -94], [84, -102], [92, -109], [100, -112], [75, -122], [56, -129], [42, -141], [22, -146], [-6, -150], [-26, -150], [-10, -158], [18, -160], [2, -169], [14, -167], [10, -176], [28, -182], [-12, -184], [28, -204], [34, -207], [-57, -182], [-60, -198], [-50, -224], [-78, -211], [4, -250], [-6, -256], [-14, -254], [16, -254], [-18, -268], [6, -262], [16, -266], [-26, -254], [28, -262], [-31, -266], [-46, -267], [-64, -264], [-58, -262], [-74, -270], [-77, -279], [-60, -276], [-64, -284], [-60, -298], [-46, -296], [-38, -304], [-24, -302]].filter(() => Math.random() < 0.8).map(([x, z]) => at(x, z)));
+    const P = (x, z) => at(x, z) || V(x, z); new Monster('hound', P(-56, -78), { mode: 'lurk', wakeR: 9 }); new Monster('hound', P(24, -186), { mode: 'lurk', wakeR: 9 }); W.wrapperWreck = new Monster('wrapper', P(-74, -276), { mode: 'lurk', dir: 0.6, wakeR: 8, bigScare: true });
+    { const w = [P(32, -200), P(27, -210), P(33, -212), P(36, -207)]; new Monster('contort', w[0].clone(), { mode: 'patrol', way: w }); } new Monster('dragger', P(-79, -209), { mode: 'lurk', dir: 0, wakeR: 7 });
+    W.doll = new Doll(V(24.2, -106.6, 3.24), { wake: () => flags.axe });
   },
   bunker() {
     const at = (i, j, a = 0, b = 0) => { const [x, z] = bC(i, j), N = NAV.bunker, k = nearestFree(N, navIdx(N, x + a, z + b)); return k < 0 ? null : cellPos(N, k); }, chance = l => l.filter(() => Math.random() < 0.85).map(c => at(...c));
@@ -176,18 +177,25 @@ function setupGame() {
     message('Die Torsteuerung ist tot. Kein Strom.'); play('button_2', 0.6);
   }, { range: 2.4, radius: 0.5 });
 
-  // ---------- Wald: Beute liegt am Weg, die Umwege lohnen sich
-  { const y = FDROP.h + 0.09, put = (k, x, z, yy) => pickup(LOOT[k][0], [x, yy ?? H(x, z) + 0.02, z], LOOT[k][1], LOOT[k][2]);
-    layWeapon('axe', [-22.4, y + 0.02, -61.4], 10, () => { flags.axe = true; if (!MP.remote) setTimeout(() => play('sfx_someone_is_watching_you_mx_1', 0.7), 2500); });
-    pickup('note_1', [-21, y, -59.4], 'Zettel lesen', () => showNote('Wenn das jemand findet:<br>Sie kommen in Rudeln. <b>Schießt auf den Kopf.</b><br>Der Weg zur Anlage 7: über die Gartenmauer auf die Straße, <b>durch den Laden</b>, dahinter <b>durch den Stollen</b> zur Kirche.<br>In der Kirche hängt der Notstromkasten. Er öffnet die Bunkertür – aber die Sirene weckt den ganzen Wald.<br>Folgt den Laternen. Ich habe sie für euch angezündet.'), { s: 1.5 });
-    put('v', -26.6, -64.8, y); put('a', -21.2, -67.6, y); put('a', 29.6, -51.2); put('v', 27.2, -50.8); put('a', -48.6, -60.2); put('l', -45.4, -63.8);
-    layWeapon('knife', [-45, H(-45, -60.4) + 0.02, -60.4], 40);
-    put('a', 22.4, -93.2, 0.1); put('a', 32.4, -92.4, 0.1); put('v', 16, -94.6, 0.1); put('a', 48.6, -113.4); put('v', 47.6, -117.4); put('a', -20.6, -107.2, 0.04);
+  // ---------- Wald: Beute liegt in den Häusern (jedes Mal woanders) und in den Verstecken abseits der Wege
+  { const put = (k, x, z, y) => pickup(LOOT[k][0], [x, y ?? H(x, z) + 0.02, z], LOOT[k][1], LOOT[k][2]), S = bShuffle(forest.spots.filter(s => spotOk(s.p, 'forest'))), used = new Set(), get = (h, tag) => { const l = S.filter(s => !used.has(s) && s.h === h), s = l.find(q => (q.tags || []).includes(tag)) || l[0] || (tag === 'loot' && S.find(q => !used.has(q)));/*Haus voll: anderes Haus*/ if (!s) { console.warn('kein Fundort', h, tag); return null; } used.add(s); return s.p.slice(); };
+    // oberste freie Fläche an dieser Stelle (Tische und Theken in fertigen Häusern)
+    const top = (x, z, y0, y1) => { const r = new THREE.Ray(new THREE.Vector3(x, y1, z), new THREE.Vector3(0, -1, 0)), h = collider.boundsTree.raycastFirst(r, THREE.DoubleSide); return h && h.point.y > y0 - 0.1 ? h.point.y + 0.01 : y0 + 0.02; };
+    { const p = get('f_jagd', 'gun') || [22, 3.24, -104]; layWeapon('axe', p, 10, () => { flags.axe = true; if (!MP.remote) setTimeout(() => play('sfx_someone_is_watching_you_mx_1', 0.7), 2500); }); }
+    pickup('note_1', get('f_haus', 'note') || [-20, 1.05, -70], 'Zettel lesen', () => showNote('Wenn das jemand findet:<br>Sie kommen in Rudeln. <b>Schießt auf den Kopf.</b><br>Die Anlage 7 ist der einzige Ort mit dicken Türen. Aber das Tor hat keinen Strom.<br>Der <b>Notstromkasten hängt in der alten Kirche</b>. Er öffnet die Bunkertür – und die Sirene weckt den ganzen Wald.<br>Nehmt mit, was ihr findet. In den Häusern liegt noch genug.'), { s: 1.5 });
+    const box = (k, h) => { const p = get(h, 'loot'); p && put(k, p[0], p[2], p[1]); };
+    for (const [h, l] of [['f_haus', 'avla'], ['f_garage', 'a'], ['f_jagd', 'av'], ['f_ranger', 'aavla'], ['f_h1', 'av'], ['f_h2', 'al']]) for (const k of l) box(k, h);
+    // Verstecke: Zeltplatz, Hochstand, Wachturm, Lager am Bach, Felsen, hinter dem Bunkervorplatz
+    put('a', -53.2, -77.4); put('v', forest.tents[0][0], forest.tents[0][2]); put('l', forest.tents[1][0], forest.tents[1][2]); layWeapon('knife', [-57.4, H(-57.4, -72.6) + 0.02, -72.6], 40);
+    put('a', forest.hoch[0], forest.hoch[2], forest.hoch[1]); put('v', forest.hoch[0] + 0.7, forest.hoch[2], forest.hoch[1]); put('a', forest.turm[0], forest.turm[2], forest.turm[1]); put('v', forest.turm[0], forest.turm[2] - 1.6, forest.turm[1]);
+    put('a', forest.tents[2][0], forest.tents[2][2]); put('v', forest.tents[3][0], forest.tents[3][2]); put('a', 28.2, -210.4); put('a', forest.tents[4][0], forest.tents[4][2]); put('v', -78, -211.4); put('a', -80.6, -210); put('l', -77.6, -212.6); put('a', 25.4, -295.6); put('v', 24, -293.2); put('a', 23.6, -294.6);
+    // Diner und Siedlung
+    for (const [k, x, z, y0, y1] of [['a', 3.4, -174.6, 2.46, 4.2], ['v', 10.8, -175.4, 2.46, 4.2], ['a', 16.2, -174.6, 2.46, 4.2], ['l', -0.6, -168, 2.46, 4], ['a', 13.2, -166.4, 2.46, 4], ['a', 8.4, -265.2, 4, 5.3], ['a', 18.4, -264.4, 4, 5.3], ['v', 2, -266.6, 4, 5.3], ['v', -22.6, -268.8, 4, 5.3], ['a', -17.2, -271.6, 4, 5.3]]) { let a = x, b = z; for (let i = 0; i < 40 && !spotOk([a, top(a, b, y0, y1), b], 'forest'); i++) { a = x + Math.cos(i * 2.4) * i * 0.07; b = z + Math.sin(i * 2.4) * i * 0.07; } put(k, a, b, top(a, b, y0, y1)); }
     // vor dem großen Angriff liegt genug für alle bereit
-    put('a', -39.6, -139, 0.1); put('a', -38.8, -138.6, 0.1); put('v', -33.4, -138.8, 0.1); put('v', -34, -138.2, 0.1); put('a', -31.6, -142.4, 0.1); put('a', 22.4, -129); put('v', 21, -132.6); }
+    for (const [k, x, z] of [['a', -65.6, -289], ['a', -64.8, -288.6], ['v', -59.4, -288.8], ['v', -60, -288.2], ['a', -57.6, -292.4]]) put(k, x, z, 7.1); }
   W.openBunker = () => { if (flags.bunkerDoor) return; flags.bunkerDoor = true; forestRun.hold = 0; complete('bdoor', '<b>Die Bunkertür ist offen! Raus hier!</b>'); play('heavy_door_lock-unlock_1', 1); W.bunkerLamp.on = 1; bunker.outerTarget = 1; };
   addInteract(W.churchBox.o, () => flags.siren ? 'Notstrom läuft' : 'Notstrom der Anlage 7 einschalten', () => {
-    if (flags.siren) return; flags.siren = true; forestRun.hold = 60; forestRun.wave = 0; complete('house'); complete('store'); complete('mine'); complete('siren', 'Die Sirene heult durch den Wald. <b>Haltet durch!</b>');
+    if (flags.siren) return; flags.siren = true; forestRun.hold = 60; forestRun.wave = 0; complete('house'); complete('ranger'); complete('diner'); complete('siedlung'); complete('siren', 'Die Sirene heult durch den Wald. <b>Haltet durch!</b>');
     play('lever_1', 1); W.churchBoxLamp.color.set(0x2aff5a); noise(player.pos, 60);
   }, { range: 2.6, radius: 0.5 });
   addInteract(W.powerBox.o, () => flags.bunkerDoor ? 'Strom liegt an' : 'Kein Strom – der Notstromkasten ist in der Kirche', () => { if (!flags.bunkerDoor) { message('Kein Strom. Der Schalter ist in der Kirche.'); play('button_2', 0.6); } }, { range: 2.4, radius: 0.5 });
@@ -640,12 +648,12 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
   for (const b of [W.gateBox, bunker.outerBox, office.stairBox]) if (b) b.dyn = true;
   LT('bau'); buildCollider(); snapMounts(); buildCollider(); LT('kollision');
   buildNav('yard', -68, -27, 68, YZ + YH * YT + 0.5, 0.5);
-  buildSafe();   // schon jetzt: Fundorte werden auf Erreichbarkeit geprüft
+  buildNav('forest', -88, -322, 108, -24, 0.5); buildSafe();   // schon jetzt: Fundorte werden auf Erreichbarkeit geprüft
   setupArms();
   setupGame(); placeWeapons(); placeGear(); LT('spiel');
   Math.random = REAL_RANDOM; $('loadtxt').textContent = 'Wege werden berechnet …';
   await new Promise(r => setTimeout(r, 30));
-  LT('nav werk'); buildNav('forest', -62, -166, 62, -24, 0.5);
+  LT('nav werk');
   buildNav('bunker', BX - 34, -73, BX + 34, 4, 0.5);
   buildNav('hotel', HX - 4, HZ - 1.5, HX + 62.5, HZ + 49.5, 0.5);
   buildNav('office', OX - 1, OZ - 1, OX + ON * OC + 1, OZ + ON * OC + 1, 0.5);

@@ -196,7 +196,7 @@ function hordeSpot(min = 12, max = 34) {
   const P = squad().map(a => a.pos), T = P.length ? pick(P) : null, N = T && navFor(T); if (!N) return null;
   const F = flowTo(N, 'spawn', T), c0 = min / N.cs * 5, c1 = max / N.cs * 5, seen = p => P.some(q => !blocked(_h1.set(q.x, q.y + 1.5, q.z).clone(), _h2.set(p.x, p.y + 1.1, p.z).clone()));
   if (N === NAV.forest && Math.random() < 0.6) for (let t = 0; t < 24; t++) {
-    const a = rnd(0, 6.28), r = rnd(13, 26), x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; if (z > -30) continue; const d = fd(x, z); if (d < 2.5 || d > 9) continue; const e = fdIn(x, z, 1.1), k = navIdx(N, e.x, e.z); if (k < 0 || !N.g[k] || F.d[k] > c1 * 2 || FFLAT(e.x, e.z)) continue; return { pos: new THREE.Vector3(x, H(x, z), z), enter: new THREE.Vector3(e.x, 0, e.z) };
+    const a = rnd(0, 6.28), r = rnd(13, 26), x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; if (z > -30) continue; const d = fd(x, z); if (d < 2.5 || d > 9 || bachBed(x, z)[0] < 4) continue; const e = fdIn(x, z, 1.1), k = navIdx(N, e.x, e.z); if (Math.abs(H(x, z) - H(e.x, e.z)) > 4) continue; if (k < 0 || !N.g[k] || F.d[k] > c1 * 2 || FFLAT(e.x, e.z)) continue; return { pos: new THREE.Vector3(x, H(x, z), z), enter: new THREE.Vector3(e.x, 0, e.z) };
   }
   let alt = null;
   for (let t = 0; t < 140; t++) { const a = rnd(0, 6.28), r = rnd(min * 0.7, max), k0 = navIdx(N, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r), k = k0 < 0 || N.nl === 1 ? k0 : k0 + N.n2 * ((Math.random() * N.nl) | 0); if (k < 0 || !N.g[k] || F.d[k] < c0 || F.d[k] > c1) continue; const p = cellPos(N, k); if (P.some(q => q.distanceTo(p) < min * 0.7)) continue; if (!seen(p)) return { pos: p }; if (!alt && P.every(q => q.distanceTo(p) > 18)) alt = p; }

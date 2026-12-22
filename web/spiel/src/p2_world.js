@@ -53,7 +53,7 @@ function buildBeams() {
 const BX = 300;
 const bunker = {};
 function buildBunkerEntrance() {
-  const z0 = -150;
+  const z0 = BZ;
   place('bunker_entrance_1', [0, 0, z0], 0);
   const fr = place('blast_door_1_frame', [1.5, -0.05, z0 + 0.4], 0);
   fr.traverse(o => { if (o.name === 'blast_door_1') bunker.outerDoor = o; });
@@ -62,7 +62,6 @@ function buildBunkerEntrance() {
   deco('keypad_1', [1.9, 1.45, z0 + 0.8], 0);
   W.bunkerLamp = lamp([0, 3.0, z0 + 0.9], 0xffd27a, 6, 10, { flick: 0.25, glow: 1, on: 0 });
   deco('lamp_0', [0, 3.1, z0 + 0.9], 0);
-  for (const [x, z] of [[-6.5, -138], [7, -139], [-7, -145.5]]) deco(RP(['wooden_crate_8', 'water_barrel_1', 'supply_box_1']), [x, 0, z], R(0, 90));
   bunker.outerPos = new THREE.Vector3(0, 0, z0 + 0.4);
   const dk = { tint: 0x0b0a08, cast: false };
   slab(0, 1.5, z0 - 3.2, 3.6, 3.2, 0.2, 'concrete_wall_12', dk); slab(-1.75, 1.5, z0 - 1.6, 0.2, 3.2, 3.4, 'concrete_wall_12', dk);
@@ -124,8 +123,8 @@ for (let i = 0; i < 10; i++) { const L = new THREE.PointLight(0xffffff, 0, 10, 1
 const ZONES = {
   yard: { fog: 0x2a2419, dens: 0.029, hemiS: 0x8a7e64, hemiG: 0x2c251a, hemiI: 0.8, sun: 0xc0aa84, sunI: 0.85, sunDir: [0.5, 1, 0.35], sky: 0, dark: 0, expo: 1.6,
     lift: [0.016, 0.013, 0.008], gain: [1.0, 0.94, 0.8] },
-  forest: { fog: 0x4a2e1c, dens: 0.034, hemiS: 0xe09a62, hemiG: 0x2a1a0c, hemiI: 0.42, sun: 0xff7a3a, sunI: 2.2, sunDir: [SUN_DIR.x, SUN_DIR.y, SUN_DIR.z], sky: 1, dark: 0, expo: 1.05,
-    lift: [0.025, 0.012, 0.0], gain: [1.0, 0.88, 0.72] },
+  forest: { fog: 0x202c36, dens: 0.034, hemiS: 0x6a80a0, hemiG: 0x1a1c18, hemiI: 1.5, sun: 0x9ab4dc, sunI: 2.1, sunDir: [-0.45, 1, -0.55], sky: 0, dark: 0, expo: 1.45,
+    lift: [0.006, 0.011, 0.018], gain: [0.88, 0.96, 1.04] },
   bunker: { fog: 0x0c0a08, dens: 0.04, hemiS: 0x8a7a5c, hemiG: 0x2c251a, hemiI: 0.3, sun: 0x000000, sunI: 0, sunDir: [0.3, 1, 0.2], sky: 0, dark: 1, expo: 1.6,
     lift: [0.02, 0.016, 0.01], gain: [0.98, 0.94, 0.78] },
   office: { fog: 0x0b0c0e, dens: 0.065, hemiS: 0x7a8088, hemiG: 0x1e2024, hemiI: 0.1, sun: 0x000000, sunI: 0, sunDir: [0.3, 1, 0.2], sky: 0, dark: 1, expo: 1.45,
@@ -144,12 +143,12 @@ function applyAtmo(t, zone) {
   const a = own ? ZONES[zone] : ZONES.yard, b = own ? ZONES[zone] : ZONES.forest;
   const L = (k) => a[k] + (b[k] - a[k]) * t;
   const C = (k, out) => out.set(a[k]).lerp(cB.set(b[k]), t);
-  C('fog', scene.fog.color); scene.fog.density = L('dens');
+  C('fog', scene.fog.color); scene.fog.density = L('dens'); if (zone === 'forest') { const k = ss(-215, -300, player.pos.z); scene.fog.density += 0.014 * k; scene.fog.color.multiplyScalar(1 - 0.35 * k); }
   C('hemiS', hemi.color); C('hemiG', hemi.groundColor); hemi.intensity = L('hemiI') * 3 * (zone === 'bunker' && flags.bunkerPower ? 2.2 : 1);
   C('sun', sun.color); sun.intensity = L('sunI');
   vA.set(...a.sunDir).lerp(new THREE.Vector3(...b.sunDir), t).normalize();
   sun.userData.dir = vA.clone();
-  if (sky) { sky.material.uniforms.uMix.value = L('sky'); sky.material.uniforms.uFog.value.copy(scene.fog.color); sky.material.uniforms.uDark.value = a.dark; sky.material.uniforms.uNight.value = zone === 'city' ? 0.6 : 0.3; zone === 'city' ? sky.material.uniforms.uTint.value.set(0.55, 0.62, 0.8) : sky.material.uniforms.uTint.value.set(1.0, 0.86, 0.6); sky.visible = !inside; }
+  if (sky) { sky.material.uniforms.uMix.value = L('sky'); sky.material.uniforms.uFog.value.copy(scene.fog.color); sky.material.uniforms.uDark.value = a.dark; sky.material.uniforms.uNight.value = zone === 'city' ? 0.6 : zone === 'forest' ? 0.3 + 0.5 * t : 0.3; zone === 'city' || zone === 'forest' && t > 0.5 ? sky.material.uniforms.uTint.value.set(0.55, 0.62, 0.8) : sky.material.uniforms.uTint.value.set(1.0, 0.86, 0.6); sky.visible = !inside; }
   post.uniforms.uExpo.value = L('expo') * SET.bright;
   post.uniforms.uLift.value.set(...a.lift.map((v, i) => v + (b.lift[i] - v) * t));
   post.uniforms.uGain.value.set(...a.gain.map((v, i) => v + (b.gain[i] - v) * t));
