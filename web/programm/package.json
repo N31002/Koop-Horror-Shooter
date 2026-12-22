@@ -1,0 +1,9 @@
+{
+  "name": "tiefenruh-programm",
+  "productName": "Tiefenruh",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "@electron/packager": "20.3.1", "@fontsource/caveat": "*", "@fontsource/oswald": "*", "@fontsource/special-elite": "*", "electron": "45.8.2", "three": "0.170.0", "three-mesh-bvh": "0.8.3" }
+}

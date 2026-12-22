@@ -281,7 +281,7 @@ function drawRoom() {
   $('mpstart').hidden = !MP.lead; $('mpstart').disabled = wait > 0; $('mpstart').textContent = MP.cdT ? 'Abbrechen' : all.length === 1 ? 'Allein starten' : 'Spiel starten';
   $('count').textContent = cd > 0 ? cd : '';
   const bad = all.some(q => q.hash !== lead.hash); $('roominfo').className = 'small' + (bad ? ' warn' : '');
-  $('roominfo').textContent = bad ? 'Nicht alle haben dieselbe Welt. Bitte Seite neu laden und denselben Browser benutzen.' : cd > 0 ? 'Gleich geht es los …' : MP.lead ? (wait ? 'Noch ' + wait + (wait === 1 ? ' Spieler ist' : ' Spieler sind') + ' nicht bereit.' : all.length === 1 ? window.TR_WEB ? 'Schick deinen Freunden den Link und das Passwort.' : 'Freunde sehen deine Lobby unter „Mehrspieler“.' : 'Alle sind bereit.') : MP.rd ? 'Warte auf den Leiter …' : 'Wähle deine Figur und melde dich bereit.';
+  $('roominfo').textContent = bad ? 'Nicht alle haben dieselbe Welt. Bitte Seite neu laden und denselben Browser benutzen.' : cd > 0 ? 'Gleich geht es los …' : MP.lead ? (wait ? 'Noch ' + wait + (wait === 1 ? ' Spieler ist' : ' Spieler sind') + ' nicht bereit.' : all.length === 1 ? window.TR_WEB && !window.TR_SERVER ? 'Schick deinen Freunden den Link und das Passwort.' : 'Freunde sehen deine Lobby unter „Mehrspieler“.' : 'Alle sind bereit.') : MP.rd ? 'Warte auf den Leiter …' : 'Wähle deine Figur und melde dich bereit.';
 }
 // ---------------------------------------------------------------- 3D-Bühne: die Figuren stehen am Startpunkt im Industriegebiet
 const stage = new Map(), READYW = ['pistol', 'crowbar', 'axe', 'rifle'];
@@ -301,7 +301,8 @@ function updateStage(dt, t) {
 }
 function setupLobby() {
   const box = $('chars'); CHARS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'chr'; const im = document.createElement('img'); im.src = 'tex/face_' + (i + 1) + '.jpg'; im.alt = ''; const n = document.createElement('b'), s = document.createElement('small'); n.textContent = c.name; s.textContent = c.sub; b.append(im, n, s); b.onclick = () => { MP.c = i; saveMp(); mpSend(); lobbyH = ''; drawLobby(); }; box.append(b); });
-  $('mpbtn').onclick = openLobby; $('mpnew').onclick = createGame; $('mpinvite').hidden = !window.TR_WEB; $('mpinvite').onclick = copyInvite; addEventListener('tr-voll', e => { if (MP.g !== e.detail || MP.on) return; leaveGame(); MP.note = 'Diese Lobby ist schon voll.'; drawLobby(); }); $('mpleave').onclick = leaveGame; $('mpstart').onclick = startCount; $('mpback').onclick = () => { MP.note = ''; setState('start'); };
+  if (window.TR_SERVER) { $('quit').hidden = false; $('quit').onclick = () => window.close(); }
+  $('mpbtn').onclick = openLobby; $('mpnew').onclick = createGame; $('mpinvite').hidden = !window.TR_WEB || !!window.TR_SERVER; $('mpinvite').onclick = copyInvite; addEventListener('tr-voll', e => { if (MP.g !== e.detail || MP.on) return; leaveGame(); MP.note = 'Diese Lobby ist schon voll.'; drawLobby(); }); $('mpleave').onclick = leaveGame; $('mpstart').onclick = startCount; $('mpback').onclick = () => { MP.note = ''; setState('start'); };
   $('mpready').onclick = () => { MP.rd = !MP.rd; play('button_1', 0.6); mpSend(); drawLobby(); };
   $('chatform').onsubmit = e => { e.preventDefault(); sendChat(); }; $('chatin').onkeydown = e => e.stopPropagation();
   $('mpname').oninput = e => { const v = e.target.value; MP.name = v.trim() ? cleanName(v) : ''; saveMp(); mpSend(); lobbyH = ''; drawLobby(); }; $('mpname').onkeydown = e => e.stopPropagation();

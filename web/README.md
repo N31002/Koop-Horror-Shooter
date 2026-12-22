@@ -39,3 +39,11 @@ Auf dem eigenen Rechner testen: `npm install`, eine Datei `.dev.vars` mit `PASSW
 ## Grenzen im kostenlosen Tarif
 
 100.000 Anfragen pro Tag für das ganze Cloudflare-Konto (Stand Dezember 2026). Das erste Laden braucht rund 470 davon, danach kommt fast alles aus dem Speicher des Browsers. Nachrichten im Spiel zählen zu einem Zwanzigstel, zu viert sind das rund 10.000 pro Stunde. Ist das Limit erreicht, geht es um 0 Uhr UTC weiter.
+
+## Windows-Programm mit eigenem Server
+
+Statt der Webseite gibt es das Spiel auch als `Tiefenruh.exe`. Bei Cloudflare läuft dann nur der kleine Server `tiefenruh-server` (`wrangler.server.jsonc`), ohne Spieldateien.
+
+- Server hochladen: `npx wrangler deploy -c wrangler.server.jsonc`
+- Der Zugangsschlüssel liegt bei Cloudflare als Secret `SCHLUESSEL` und steht im fertigen Spiel in `spiel/server.js`. Er gehört nicht ins Repo.
+- Programm bauen: im Ordner `programm` eine Datei `server.json` mit `{ "url": "wss://….workers.dev", "key": "…" }` anlegen, dann `npm install` und `npm run build`. Ergebnis: `programm/fertig/`.

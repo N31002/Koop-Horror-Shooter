@@ -15,7 +15,7 @@
   };
   const state = v => { if (open !== v) { open = v; for (const f of onC) f(v); } };
   function connect() {
-    const s = ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws?k=' + key); lastIn = Date.now();
+    const srv = window.TR_SERVER, s = ws = srv ? new WebSocket(srv.url + '/ws?k=' + key, ['tiefenruh', srv.key]) : new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws?k=' + key); lastIn = Date.now();
     s.onmessage = e => {
       if (s !== ws) return; lastIn = Date.now(); if (e.data === 'pong') return; const m = JSON.parse(e.data);
       if (m.t === 'hi') { me = m.id; tries = 0; const old = [...P.keys()]; P.clear(); for (const [id, p] of m.peers) put(id, p); open = false; sent = {}; state(true); flush(true); fire([...P.keys()], old.filter(i => !P.has(i)), []); ready(); }
