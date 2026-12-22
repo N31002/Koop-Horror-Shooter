@@ -4,11 +4,11 @@ const zoneAt = (p) => p.x > 1700 ? 'city' : p.x > 1300 ? 'metro' : p.x > 900 ? '
 let CODE = '';
 const MAPS = [
   { id: 'yard', name: 'Industriegebiet', sub: 'Werk Tiefenruh · Nacht', tasks: [
-    { id: 'roof', text: () => 'Such einen Weg über die Dächer' },
-    { id: 'north', text: () => 'Schlag dich nach Norden durch · das rote Licht ist das Tor' },
-    { id: 'parts', text: () => 'Hol Benzin und Batterie aus den Hallen (' + ((inv.fuel ? 1 : 0) + (inv.starter ? 1 : 0)) + '/2)' },
-    { id: 'power', text: () => 'Starte den Generator am Nordtor' },
-    { id: 'gate', text: () => flags.gateOpen ? 'Lauf durch das Nordtor' : 'Halte durch, bis das Tor offen ist' },
+    { id: 'roof', text: () => 'Finde einen Weg aus dem Werk' },
+    { id: 'north', text: () => 'Finde einen Weg aus dem Werk' },
+    { id: 'parts', text: () => 'Finde Benzin und eine Batterie (' + ((inv.fuel ? 1 : 0) + (inv.starter ? 1 : 0)) + '/2)' },
+    { id: 'power', text: () => 'Starte den Generator' },
+    { id: 'gate', text: () => flags.gateOpen ? 'Raus hier!' : 'Halte durch, bis das Tor offen ist' },
   ] },
   { id: 'forest', name: 'Wald', sub: 'Der Pfad zur Anlage 7', tasks: [
     { id: 'house', text: () => 'Erreiche die Anlage 7' },
@@ -141,18 +141,18 @@ function setupGame() {
   const hide = yardHide();
   pickup('rusty_crowbar_mx_1', [yard.start.x - 1.6, 0.04, yard.start.z - 5.5], takeLabel('crowbar'), () => { giveWeapon('crowbar'); message('Eine rostige Brechstange. Besser als nichts. <b>[Linksklick]</b> zuschlagen.'); }, { r: 80, s: 1 });
   const swap = Math.random() < 0.5, inA = s => s.p[0] < 0, half = l => { const h = hide.pool.filter(s => (s.tags || []).includes('fuel') && inA(s) === l && yardZone(s.p[0], s.p[2]) === 9), s = pick(h); return s.p.slice(); };
-  const part = () => { if (inv.fuel && inv.starter) complete('parts', 'Beides da. Jetzt zum Generator am Nordtor.'); else renderTasks(); };
-  W.jerry = pickup('jerrycan_mx_1', half(swap), 'Benzinkanister nehmen', () => { inv.fuel = true; if (!inv.starter) message('Der Kanister ist halb voll. Das reicht. Fehlt noch die Batterie – in der anderen Halle.'); part(); }, { r: 30, s: 1 }).position;
-  W.starter = pickup('car_battery_1', half(!swap), 'Starterbatterie nehmen', () => { inv.starter = true; if (!inv.fuel) message('Eine geladene Batterie. Fehlt noch das Benzin – in der anderen Halle.'); part(); }, { r: 10, s: 1 }).position;
+  const part = () => { if (inv.fuel && inv.starter) complete('parts', 'Benzin und Batterie. Damit springt der Generator an.'); else renderTasks(); };
+  W.jerry = pickup('jerrycan_mx_1', half(swap), 'Benzinkanister nehmen', () => { inv.fuel = true; if (!inv.starter) message('Der Kanister ist halb voll. Das reicht. Fehlt noch eine Batterie.'); part(); }, { r: 30, s: 1 }).position;
+  W.starter = pickup('car_battery_1', half(!swap), 'Starterbatterie nehmen', () => { inv.starter = true; if (!inv.fuel) message('Eine geladene Batterie. Fehlt noch Benzin.'); part(); }, { r: 10, s: 1 }).position;
   W.codeNote = pickup('note_1', hide.at([1, 2], 'note'), 'Zettel lesen', () => {
-    showNote('Sicherheitsdienst – Nachtschicht<br>Die Hauptstraße ist dicht. Wer raus will, muss <b>über die Dächer</b> in den großen Hof und dann im Bogen nach Norden.<br>Das Tor hat keinen Strom. Der Generator steht daneben, Benzin und Batterie sind in den Hallen am Nordhof.<br>Aber: Der Motor ist <u>laut</u>, und das Tor braucht fast eine Minute.<br>Haltet zusammen. – Kowalski');
+    showNote('Sicherheitsdienst – Nachtschicht<br>Die Hauptstraße ist dicht, und das Tor hat keinen Strom.<br>Der Generator braucht <b>Benzin und eine Batterie</b>.<br>Aber: Der Motor ist <u>laut</u>, und das Tor braucht fast eine Minute.<br>Haltet zusammen. – Kowalski');
   }, { s: 1.5 }).position;
   pickup(buildGun('glock'), (p => [p[0], p[1] + 0.03, p[2]])(hide.at([1, 2], 'gun')), takeLabel('pistol'), () => { giveWeapon('pistol'); player.mag = 15; player.reserve += 30; message('Eine Glock mit 45 Schuss. <b>Kopfschuss tötet sofort.</b> <b>[R]</b> nachladen.'); }, { r: 30, rx: Math.PI / 2 });
   const LOOT = { a: ['ammo_box_mp_1', 'Munition nehmen', () => giveAmmo()], v: ['bandage_mp_1', 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt. <b>[H]</b> heilt dich.'); }], l: ['battery_mp_1', 'Batterie für die Lampe', () => { player.battery = 100; message('Taschenlampe voll aufgeladen.'); }] };
   // Beute am Weg: Umwege lohnen sich, vor dem letzten Abschnitt liegt immer Nachschub
   for (const [k, z, tag] of [['v', [1, 2], 'loot'], ['a', [3], 'loot'], ['l', [3], 'loot'], ['a', [4], 'loot'], ['v', [4], 'loot'], [pick(['a', 'v']), [5], 'loot'], [pick(['a', 'l']), [6, 7], 'loot'], ['a', [8], 'vorrat'], ['v', [8], 'vorrat'], ['l', [8], 'vorrat'], ['a', [9], 'loot']]) pickup(LOOT[k][0], hide.at(z, tag), LOOT[k][1], LOOT[k][2]);
   { const walls0 = bShuffle(yard.plain.slice()), put = (e, y, txt, o) => sprayDecal(txt, yard.at(e, 0, 0.02, y), e.rot, o), near = (c, r) => { const [x, z] = ypos(c, r); return walls0.filter(e => !e.used).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; };
-    [['ÜBER DIE DÄCHER', 5, 21], ['SIE HÖREN DICH', 14, 13], ['NICHT ALLEIN', 24, 21], ['ES ATMET', 31, 12], ['LAUF', 23, 12], ['TOR = LÄRM', 18, 3]].forEach(([s, c, r], k) => { const e = near(c, r); if (e) { e.used = true; put(e, 1.7, s, { w: 2.6, color: k % 2 ? '#8a1414' : '#c8c0b0', font: 'bold 76px Impact, sans-serif' }); } }); }
+    [['KEINER KOMMT', 5, 21], ['SIE HÖREN DICH', 14, 13], ['NICHT ALLEIN', 24, 21], ['ES ATMET', 31, 12], ['LAUF', 23, 12], ['TOR = LÄRM', 18, 3]].forEach(([s, c, r], k) => { const e = near(c, r); if (e) { e.used = true; put(e, 1.7, s, { w: 2.6, color: k % 2 ? '#8a1414' : '#c8c0b0', font: 'bold 76px Impact, sans-serif' }); } }); }
   snapMounts();
   addInteract(W.generator, () => flags.gen ? 'Generator läuft' : inv.fuel && inv.starter ? 'Generator betanken und starten' : 'Generator (braucht Benzin und Batterie)', () => {
     if (flags.gen) return;
@@ -291,8 +291,8 @@ const YSPAWN = [[3, 2], [5, 5], [30, 2], [28, 4], [27, 7], [23, 7]];
 function updateYardRun(dt) {
   if (mapIdx !== 0 || zone !== 'yard' || !live()) return;
   const all = [player.pos, ...mates().map(m => m.pos)], z = yardZone(player.pos.x, player.pos.z), lead = Math.max(...all.map(p => yardZone(p.x, p.z))), host = !MP.on || MP.host;
-  if (all.some(p => yardZone(p.x, p.z) >= 4 && p.y < 1.5)) complete('roof', 'Kein Zurück mehr. Der große Hof … und das rote Licht liegt im Norden.');
-  if (all.some(p => yardZone(p.x, p.z) === 9 && p.y < 1.5)) complete('north', 'Der Nordhof. Da ist das Tor – ohne Strom.');
+  if (all.some(p => yardZone(p.x, p.z) >= 4 && p.y < 1.5)) complete('roof', 'Kein Zurück mehr.');
+  if (all.some(p => yardZone(p.x, p.z) === 9 && p.y < 1.5)) complete('north', 'Das Tor. Es hat keinen Strom.');
   // Speicherpunkte ohne Schutzraum: beim Betreten eines neuen Abschnitts
   for (const [n, c, r, yaw] of [[4, 14, 14, -Math.PI / 2], [7, 23, 11, 0], [9, 19, 4, Math.PI / 2]]) if (z === n && yardRun.cp < n && player.pos.y < 1.5) { yardRun.cp = n; const [x, q] = ypos(c, r); checkpoint = { pos: V(x, q), yaw, idx: 0 }; }
   // Wer trödelt, bekommt Besuch (selten, nie mehr als eine zusätzliche Kreatur auf einmal)

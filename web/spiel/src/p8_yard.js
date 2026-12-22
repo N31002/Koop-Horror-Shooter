@@ -340,7 +340,7 @@ function dressYard(edges, doorAt) {
   S = scene_('Schrottplatz', 's', 24, 22); S.o('car_05', 0, 1.5, 90); for (const [u, o, n] of [[-3.6, 0.55, 5], [-3.6, 1.45, 4], [-4.5, 0.55, 3]]) { const [x, z] = S.at(u, o); tireStack(x, z, n); solids.push({ n: 'Reifen', b: new THREE.Box3(new THREE.Vector3(x - 0.42, 0, z - 0.42), new THREE.Vector3(x + 0.42, 1.2, z + 0.42)) }); } S.spot(-2.9, 2.4, 0.02, 'loot'); S.lamp(4);
   SC.bau('Baustelle', 's', 29, 22); S = scene_('Umgehung', 'n', 26, 21); S.lamp(0); S.o('ub_metaltrashcan_beaten', 1.4, 0.5);
   // ---- 6 Oststraße: Wrack, Fässer, Sackgasse im Norden mit Beute
-  S = scene_('Oststraße', 'e', 32, 19); S.o('car_04', 0, 1.6, 90); S.lamp(4); SC.fass('Fasslager Ost', 'e', 32, 13, 5); S = scene_('Oststraße Nord', 'n', 31, 7); S.o('wooden_crate_hx_2', 0, 1); S.o('wooden_crate_hx_4', 4, 1); S.spot(2, 0.9, 0.03, 'loot'); S.lamp(2);
+  S = scene_('Oststraße', 'e', 32, 19); S.o('car_04', 0, 1.6, 90); S.lamp(4); SC.fass('Fasslager Ost', 'e', 32, 13, 5); S = scene_('Oststraße Nord', 'n', 31, 7); S.o('wooden_crate_hx_2', 0, 1); S.o('wooden_crate_hx_4', 4, 1); S.spot(2, 0.9, 0.03, 'loot');
   S = scene_('Eingang Pumpenhaus', 'e', 32, 10); S.lamp(0);
   // ---- 7 Hinterhof mit Treppe, 8 oberer Laufsteg mit Vorräten vor dem letzten Abschnitt
   S = scene_('Hinterhof', 's', 22, 12); S.o('gas_cylinder_mx_1', -1, 0.3); S.o('gas_cylinder_mx_1', -0.6, 0.3); S.o('wood_pallet_1', -4, 0.9); S.lamp(1);
