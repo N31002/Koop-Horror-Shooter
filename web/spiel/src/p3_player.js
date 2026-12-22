@@ -144,10 +144,10 @@ function selectWeapon(w, force) {
   if (!force && player.weapon === w) return;
   player.weapon = w; player.reloading = 0; player.shells = false; player.trig = false; player.pumpT = 0; setZoom(false); const W = WEAPONS[w];
   for (const k in GRIP) if (arms[k]) arms[k].visible = w === k;
-  if (isLong(w)) { armsPlay('r_idle', 0.25); play(W.res === 'sres' ? 'w_pump' : 'w_rack', 0.35, 1.05); }
-  else if (isGun(w)) armsPlay('p_idle', 0.2);
+  if (isLong(w)) { armsPlay('r_idle', 0.25); play(sv(W.res === 'sres' ? 'f_pump' : 'f_rrack'), 0.55, 1.04); }
+  else if (isGun(w)) { armsPlay('p_idle', 0.2); play(w === 'r8' ? 'f_empty1' : sv('f_prack'), 0.5, 1.03); }
   else if (w === 'fists') armsPlay('guard_draw', 0.15);
-  else { armsPlay('knife_draw', 0.1); play('swing_miss_light', 0.25, W.hv ? 1 : 1.3); }
+  else { armsPlay('knife_draw', 0.1); if (W.t === 'c') play(sv('f_draw'), 0.6, W.hv ? 0.85 : rnd(0.98, 1.08)); else play(sv('s_light'), 0.35, 1.15); }
 }
 function giveWeapon(w) {
   if (MP.remote) { MP.keep = true; return false; }
@@ -176,9 +176,9 @@ const shotDir = new THREE.Vector3(), upv = new THREE.Vector3(), rgt = new THREE.
 let noiseT = 0;
 function shoot(w) {
   const W = WEAPONS[w], A = AMMO[w];
-  if (player[A.m] <= 0) { play('firearm_universal_empty_barrel', 0.7); player.cool = 0.3; player.trig = false; if (player[A.r] > 0) reload(); return; }
+  if (player[A.m] <= 0) { play(sv('f_empty'), 0.9); player.cool = 0.3; player.trig = false; if (player[A.r] > 0) reload(); return; }
   mpEv('f', WLIST.indexOf(w)); player[A.m]--; player.cool = Math.max(0, player.cool + W.cool); if (player.cool < W.cool * 0.5) player.cool = W.cool; player.shake = Math.max(player.shake, Math.min(0.34, 0.07 + W.kick * 0.1));
-  play(W.snd, W.q ? 0.7 : 0.95, rnd(0.96, 1.04)); if (W.bolt) { player.pumpT = 1; setTimeout(() => { if (player.weapon === w) play(W.bolt, 0.6); }, W.cool * 330); }
+  gunSound(w); if (W.bolt) { player.pumpT = 1; setTimeout(() => { if (player.weapon === w) play(sv(W.bolt), 0.85, rnd(0.97, 1.03)); }, W.cool * 330); }
   arms.recoil = Math.min(2.6, (arms.recoil || 0) * 0.4 + 0.45 + W.kick * 0.75); if (performance.now() - noiseT > (W.auto ? 260 : 0)) { noiseT = performance.now(); noise(player.pos, W.q ? 9 : W.slot === 'side' ? 38 : 52); }
   // Streuung: im Laufen und bei Dauerfeuer größer, geduckt oder mit Visier kleiner
   const mv = Math.hypot(player.vel.x, player.vel.z), spr = (W.spr * (player.aim ? 0.08 : 1) + player.bloom * 0.014) * (player.crouch ? 0.65 : 1) * (1 + Math.min(1, mv / 5) * (player.aim ? 0.2 : 0.8)); player.bloom = Math.min(1.6, player.bloom + 0.14 + W.kick * 0.08);
@@ -192,25 +192,25 @@ function shoot(w) {
   }
   kickView(W.kick * rnd(0.85, 1.15), rnd(-0.4, 0.4) * W.kick); player.pitch = Math.min(1.45, player.pitch + W.kick * (W.auto && !W.pel ? 0.0032 : 0.006)); player.yaw += rnd(-1, 1) * W.kick * 0.0022;
   fxShot(w, ends);
-  for (const [c, o] of hurt) { const z = c.cfg.z, n = z ? (o.head && (!W.pel || o.head > 1 || o.d < 7) ? 5 : Math.min(4.4, o.n)) : Math.min(8 * (W.pierce > 5 ? 2 : 1), o.n); hitDir = o.dir; const p = Math.min(9, 2.6 + W.kick * 2.2); play3D(c.group, pick(['w_body1', 'w_body2']), 0.9, 4, rnd(0.9, 1.1)); try { c.damage(n, true, o.dir.clone().setY(Math.max(0.12, o.dir.y)), p); } finally { hitDir = null; } }
+  for (const [c, o] of hurt) { const z = c.cfg.z, n = z ? (o.head && (!W.pel || o.head > 1 || o.d < 7) ? 5 : Math.min(4.4, o.n)) : Math.min(8 * (W.pierce > 5 ? 2 : 1), o.n); hitDir = o.dir; const p = Math.min(9, 2.6 + W.kick * 2.2); play3D(c.group, sv(z && o.head && n >= 4.5 ? 'i_head' : 'i_flesh'), 1, 5, rnd(0.93, 1.07)); try { c.damage(n, true, o.dir.clone().setY(Math.max(0.12, o.dir.y)), p); } finally { hitDir = null; } }
 }
 function strike(w) {
-  const Wp = WEAPONS[w]; player.cool = Wp.cool; player.side ^= 1; mpEv('a', WLIST.indexOf(w)); const cut = Wp.t === 'c';
+  const Wp = WEAPONS[w]; player.cool = Wp.cool; player.side ^= 1; mpEv('a', WLIST.indexOf(w)); 
   if (w === 'fists') armsPlay(player.side ? 'jab.R' : 'jab.L', 0.05); else { const n = player.side ? 'knife_hit_01' : 'knife_hit_02'; armsPlay(n, 0.05); if (arms.actions[n]) arms.actions[n].timeScale = Wp.hv ? 0.78 : Wp.cool < 0.5 ? 1.2 : 1; }
-  play(Wp.hv ? 'w_swh' : 'swing_miss_light', 0.55, rnd(0.9, 1.1) * (Wp.cool < 0.55 ? 1.1 : 0.88));
+  { const M = MSND[w]; play(sv(M[2]), 0.7, M[3] * rnd(0.95, 1.06)); }
   setTimeout(() => {
     let hitAny = false, left = Wp.hv || Wp.range > 2.5 ? 2 : 1;                       // große Waffen treffen bis zu zwei auf einmal
     const L = []; for (const c of monsters) { if (!c.alive() || c.ghost) continue; const to = c.hitCenter(new THREE.Vector3()).sub(camera.position), d = to.length(); to.normalize(); if (d < Wp.range + c.cfg.radius && to.dot(camDir) > 0.45) L.push([c, d - to.dot(camDir) * 0.8]); }
     for (const [c] of L.sort((a, b) => a[1] - b[1])) {
-      if (!left--) break; hitDir = camDir.clone().addScaledVector(right, player.side ? -0.6 : 0.6); if (w !== 'fists') play(cut ? pick(['w_slash1', 'w_slash2']) : pick(['w_blunt1', 'w_blunt2']), 0.6, rnd(0.92, 1.1));
+      if (!left--) break; hitDir = camDir.clone().addScaledVector(right, player.side ? -0.6 : 0.6); hitSound(w, Wp.hv);
       try { c.damage(Wp.dmg, false, camDir.clone().setY(0.25), Wp.kn ?? 2.5); } finally { hitDir = null; } hitAny = true; if (Wp.st) c.stagger(Wp.st);
       player.shake = Math.max(player.shake, Wp.hv ? 0.26 : 0.18); kickView(Wp.hv ? -0.7 : -0.35, player.side ? 0.4 : -0.4);
     }
-    if (!hitAny) for (const b of bodies) if (!b.gone) { const to = b.p.clone().sub(camera.position), d = to.length(); if (d < Wp.range + b.r * 0.6 && to.divideScalar(d).dot(camDir) > 0.75) { if (b.name === 'glass_bottle_1') { b.gone = true; scene.remove(b.o); play('impact_glass', 0.7); } else applyImpulse(b, camDir.clone().multiplyScalar(4 * Math.min(b.m, 12)).add(new THREE.Vector3(0, 1.2 * Math.min(b.m, 12), 0)), b.p.clone().add(new THREE.Vector3(rnd(-0.1, 0.1), 0.1, rnd(-0.1, 0.1)))); hitAny = true; play('blunt_hit_body', 0.5, rnd(0.9, 1.2)); break; } }
+    if (!hitAny) for (const b of bodies) if (!b.gone) { const to = b.p.clone().sub(camera.position), d = to.length(); if (d < Wp.range + b.r * 0.6 && to.divideScalar(d).dot(camDir) > 0.75) { if (b.name === 'glass_bottle_1') { b.gone = true; scene.remove(b.o); play('impact_glass', 0.7); } else applyImpulse(b, camDir.clone().multiplyScalar(4 * Math.min(b.m, 12)).add(new THREE.Vector3(0, 1.2 * Math.min(b.m, 12), 0)), b.p.clone().add(new THREE.Vector3(rnd(-0.1, 0.1), 0.1, rnd(-0.1, 0.1)))); hitAny = true; play(sv(MSND[w][1]), 0.6, MSND[w][3] * rnd(0.95, 1.08)); break; } }
     if (!hitAny) {
       shotRay.origin.copy(camera.position); shotRay.direction.copy(camDir);
       const h = collider.boundsTree.raycastFirst(shotRay, THREE.DoubleSide);
-      if (h && h.distance < Wp.range) { play(w === 'fists' ? 'blunt_hit_body' : 'blunt_hit_metal', 0.35, rnd(0.9, 1.2)); player.shake = Math.max(player.shake, 0.1); if (w !== 'fists') { const n = h.face.normal.clone(); if (n.dot(camDir) > 0) n.negate(); for (let i = 0; i < 6; i++) fxPoint(FX.spark, h.point.x, h.point.y, h.point.z, n.x * 2 + rnd(-2, 2), n.y * 2 + rnd(-0.5, 2.5), n.z * 2 + rnd(-2, 2), 2.2, 1.3, 0.5, 1, 0.009, rnd(0.1, 0.3), 11); fxSmoke(h.point.clone().addScaledVector(n, 0.05), n.multiplyScalar(0.5), 0.08, 0.4, 0.3, 0.5, 0x57524a); } }
+      if (h && h.distance < Wp.range) { play(sv(MSND[w][1]), w === 'fists' ? 0.6 : 0.75, MSND[w][3] * rnd(0.95, 1.07)); player.shake = Math.max(player.shake, 0.1); if (w !== 'fists') { const n = h.face.normal.clone(); if (n.dot(camDir) > 0) n.negate(); for (let i = 0; i < 6; i++) fxPoint(FX.spark, h.point.x, h.point.y, h.point.z, n.x * 2 + rnd(-2, 2), n.y * 2 + rnd(-0.5, 2.5), n.z * 2 + rnd(-2, 2), 2.2, 1.3, 0.5, 1, 0.009, rnd(0.1, 0.3), 11); fxSmoke(h.point.clone().addScaledVector(n, 0.05), n.multiplyScalar(0.5), 0.08, 0.4, 0.3, 0.5, 0x57524a); } }
     }
     noise(player.pos, 5);
   }, Wp.hv ? 240 : Wp.cool < 0.5 ? 110 : 150);
@@ -227,9 +227,9 @@ function reload() {
   const still = fn => () => { if (player.weapon === w && player.reloading > 0) fn(); };
   if (isLong(w)) { const a = arms.actions.r_reload; if (a) { a.timeScale = a.getClip().duration / T; armsPlay('r_reload', 0.15); } }
   if (W.shell) return;
-  if (w === 'r8') { play('pistol_reloading_mag_out', 0.7, 0.85); for (let i = 0; i < 4; i++) setTimeout(still(() => play('w_shell2', 0.4, rnd(1.2, 1.4))), 550 + i * 260); setTimeout(still(() => play('pistol_reloading_mag_in', 0.8, 0.85)), T * 850); return; }
-  if (isLong(w)) { play('rifle_mag_out', 0.8); setTimeout(still(() => play('rifle_mag_in', 0.8)), T * 620); setTimeout(still(() => play(W.bolt || 'w_rack', 0.55)), T * 860); }
-  else { play('pistol_reloading_mag_out', 0.8); setTimeout(still(() => play('pistol_reloading_mag_in', 0.8)), T * 580); }
+  if (w === 'r8') { play('f_pout1', 0.9, 0.85); for (let i = 0; i < 4; i++) setTimeout(still(() => play(sv('f_shell'), 0.4, rnd(1.35, 1.5))), 550 + i * 260); setTimeout(still(() => play(sv('f_prack'), 0.8, 0.85)), T * 850); return; }
+  if (isLong(w)) { const mg = w === 'm249'; play(mg ? 'f_sout' : sv('f_rout'), 0.9, mg ? 0.8 : 1); setTimeout(still(() => play(mg ? 'f_sin' : sv('f_rin'), 0.95, mg ? 0.8 : 1)), T * 600); setTimeout(still(() => play(sv(mg ? 'f_mrack' : W.bolt || 'f_rrack'), 0.85)), T * 820); }
+  else { play(sv('f_pout'), 0.9); setTimeout(still(() => play('f_pin', 0.95)), T * 540); setTimeout(still(() => play(sv('f_prack'), 0.8)), T * 800); }
 }
 function heal() {
   if (inv.bandages <= 0 || player.hp >= 100 || player.down) return;
@@ -388,7 +388,7 @@ function updatePlayer(dt) {
   if (player.reloading > 0) {
     player.reloading -= dt;
     if (player.reloading <= 0 && AMMO[player.weapon]) { const A = AMMO[player.weapon]; const n = Math.min(A.max - player[A.m], player[A.r], player.shells ? 1 : 1e9); player[A.m] += n; player[A.r] -= n;
-      if (player.shells) { play(pick(['w_shell1', 'w_shell2']), 0.6, rnd(0.95, 1.05)); if (player[A.m] < A.max && player[A.r] > 0) player.reloading = player.rt; else { player.shells = false; armsPlay('r_idle', 0.2); setTimeout(() => play('w_pump', 0.5), 120); } } }
+      if (player.shells) { play(sv('f_shell'), 0.9, rnd(0.95, 1.05)); if (player[A.m] < A.max && player[A.r] > 0) player.reloading = player.rt; else { player.shells = false; armsPlay('r_idle', 0.2); setTimeout(() => play(sv('f_pump'), 0.75), 120); } } }
   }
   // langsame Erholung bis 40
   player.regenT -= dt; if (player.regenT < 0 && player.hp < 40 && !player.down) { player.hp = Math.min(40, player.hp + dt * 2); }

@@ -660,6 +660,7 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
 
 // Test-Hilfen
 window.__t = {
+  buffers, sv, SFXN, MSND, listener, gunSound, underRoof, tails,
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },
   yardRun, forestRun, bunkerRun, hotelRun, HX, HZ, HWAY, hotelIn, hotelTop, collider: () => collider, blood, bC, BWAY, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, sued, bauten, DECKS, LADDERS, floorNear, YX, YZ, YT, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,

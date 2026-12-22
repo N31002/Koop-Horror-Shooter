@@ -61,7 +61,7 @@ function fxImpact(p, n, dir, k = 1, snd = true) {
   if (!soil) for (let i = 0; i < 7 * k; i++) { const s = rnd(2, 7.5); fxPoint(FX.spark, p.x, p.y, p.z, r.x * s + rnd(-2, 2), r.y * s + rnd(-1, 2.6), r.z * s + rnd(-2, 2), 1.8, rnd(0.55, 1.05), 0.14, 1, rnd(0.008, 0.016), rnd(0.12, 0.4), 11); }
   for (let i = 0; i < 7 * k; i++) { const s = rnd(0.8, 3.2), g = rnd(0.02, 0.06); fxPoint(FX.bit, p.x, p.y, p.z, n.x * s + rnd(-1.1, 1.1), n.y * s + rnd(0, 1.8), n.z * s + rnd(-1.1, 1.1), soil ? g * 0.9 : g, soil ? g * 0.7 : g * 0.96, soil ? g * 0.45 : g * 0.9, 1, rnd(0.014, 0.034), rnd(0.4, 0.9), 12); }
   const c = soil ? 0x2c241a : 0x57524a; fxSmoke(_fp.copy(p).addScaledVector(n, 0.05), _b.copy(n).multiplyScalar(rnd(0.5, 0.9)), 0.12, 0.75, 0.42, 0.7, c); if (k > 0.6) fxSmoke(_fp.copy(p).addScaledVector(n, 0.1), _b.copy(n).multiplyScalar(rnd(1.2, 2)), 0.08, 0.5, 0.3, 0.45, c);
-  if (snd && Math.random() < 0.32) playAt(p.clone(), pick(['w_ric1', 'w_ric2', 'w_ric3', 'w_ric4']), 0.55, 3, rnd(0.9, 1.15));
+  if (snd) { playAt(p.clone(), sv(soil ? 'w_soft' : 'i_wall'), soil ? 0.5 : 0.7, 4, rnd(0.92, 1.1)); if (!soil && Math.random() < 0.28) playAt(p.clone(), sv('i_ric'), 0.75, 4, rnd(0.9, 1.15)); }
 }
 let hitDir = null;
 // Blut: Tropfen, feiner Nebel und Flecken an Wand oder Boden dahinter
@@ -109,6 +109,6 @@ function updateEffects(dt) {
     if (!n) P.m.visible = false; for (const a of ['position', 'col', 'sz']) P.g.attributes[a].needsUpdate = true; }
   for (const q of FX.smoke) if (q.t > 0) { q.t -= dt; const k = 1 - q.t / q.T; q.v.multiplyScalar(Math.exp(-dt * 3.5)); q.s.position.addScaledVector(q.v, dt); q.s.position.y += dt * 0.12; q.s.scale.setScalar(q.z + q.gz * Math.sqrt(k)); q.s.material.opacity = q.a * (1 - k) ** 1.3; if (q.t <= 0) q.s.visible = false; }
   for (const q of FX.tr) if (q.m.visible) { q.x += 190 * dt; if (q.x > q.L) q.m.visible = false; else placeTracer(q); }
-  let mv = false; FX.sh.forEach((s, i) => { if (s.b > 2 && s.t > 0) { s.t -= dt; if (s.t > 0) return; _m4.makeScale(0, 0, 0); FX.shells.setMatrixAt(i, _m4); mv = true; return; } if (s.t <= 0) return; mv = true; s.v.y -= 11 * dt; s.p.addScaledVector(s.v, dt); s.e.x += s.w * dt; s.e.z += s.w * 0.7 * dt; if (s.p.y < s.y) { s.p.y = s.y; s.b++; s.v.y = Math.abs(s.v.y) * 0.36; s.v.x *= 0.5; s.v.z *= 0.5; s.w *= 0.5; if (s.b === 1) play(s.q ? 'w_shell2' : 'w_tink', s.q ? 0.05 : 0.07, rnd(0.85, 1.2)); if (s.b > 2) s.e.set(Math.PI / 2, 0, s.e.y); } _m4.compose(s.p, _fq.setFromEuler(s.e), _fs.setScalar(s.z)); FX.shells.setMatrixAt(i, _m4); });
+  let mv = false; FX.sh.forEach((s, i) => { if (s.b > 2 && s.t > 0) { s.t -= dt; if (s.t > 0) return; _m4.makeScale(0, 0, 0); FX.shells.setMatrixAt(i, _m4); mv = true; return; } if (s.t <= 0) return; mv = true; s.v.y -= 11 * dt; s.p.addScaledVector(s.v, dt); s.e.x += s.w * dt; s.e.z += s.w * 0.7 * dt; if (s.p.y < s.y) { s.p.y = s.y; s.b++; s.v.y = Math.abs(s.v.y) * 0.36; s.v.x *= 0.5; s.v.z *= 0.5; s.w *= 0.5; if (s.b === 1) play(s.q ? sv('f_shell') : 'w_tink', s.q ? 0.05 : 0.07, rnd(0.85, 1.2)); if (s.b > 2) s.e.set(Math.PI / 2, 0, s.e.y); } _m4.compose(s.p, _fq.setFromEuler(s.e), _fs.setScalar(s.z)); FX.shells.setMatrixAt(i, _m4); });
   if (mv) FX.shells.instanceMatrix.needsUpdate = true;
 }

@@ -232,14 +232,14 @@ class Monster {
   shoved(dir) {
     if (MP.on && !MP.fromNet) { mpEv('v', this.nid || 0, Math.round(dir.x * 100), Math.round(dir.z * 100)); if (!MP.host) { play3D(this.group, 'blunt_hit_body', 1, 3); return; } }
     if (this.kind === 'doll') { this.damage(1); return; }
-    this.knock(dir, 5.6); play3D(this.group, 'blunt_hit_body', 1, 3); if (this.state === 'hang') { this.alert(); return; }
+    this.knock(dir, 5.6); play3D(this.group, sv('h_fist'), 1, 3); if (this.state === 'hang') { this.alert(); return; }
     if (this.state !== 'chase') { this.state = 'chase'; this.t = 0; this.lostT = 0; } this.last.copy(player.pos); this.cool = Math.max(this.cool, 0.5); this.stagger(this.kind === 'brute' ? 0.9 : 0.95);
     if (this.cfg.hit) this.play(this.cfg.hit, 0.05, 1.1, true); else this.play(this.cfg.idle, 0.1, 1.6); this.wasStun = true;
   }
   damage(n, shot, dir, power = 2) {
     if (!this.alive() || this.ghost) return; if (netHit(this, n, shot, dir, power)) return;
     this.hp -= n; if (dir) { this.hitDir = dir.clone(); this.hitPow = power; if (this.hp > 0) this.knock(dir, power * 0.55); }
-    play3D(this.group, shot ? 'blunt_hit_body' : pick(['sharp_hit_light_bloody', 'blunt_hit_body']), 1, 3);
+    if (!hitDir) play3D(this.group, sv(shot ? 'i_flesh' : pick(['h_slash', 'h_soft'])), 0.9, 4);      // eigene Treffer klingen schon in shoot/strike
     spawnBlood(this.hitCenter(new THREE.Vector3()));
     if (this.hp <= 0) return this.die();
     this.stun = Math.max(this.stun, 0.28 * (this.cfg.stunMul ?? 1));
@@ -385,7 +385,7 @@ class Doll extends Monster {
     this.pos.x += Math.sin(this.dir) * step; this.pos.z += Math.cos(this.dir) * step; this.pos.y = floorNear(this.pos.x, this.pos.z, this.pos.y);
     play3D(this.group, 'swing_miss_light', 0.3, 2, 0.6);
   }
-  damage(n, shot, dir, power) { if (!this.alive() || netHit(this, n, shot, dir, power)) return; this.hp -= n; play3D(this.group, 'blunt_hit_body', 0.9, 3); if (this.hp <= 0) { this.state = 'dead'; message('Die Puppe zerspringt.'); } }
+  damage(n, shot, dir, power) { if (!this.alive() || netHit(this, n, shot, dir, power)) return; this.hp -= n; if (!hitDir) play3D(this.group, sv('h_soft'), 0.9, 3); if (this.hp <= 0) { this.state = 'dead'; message('Die Puppe zerspringt.'); } }
 }
 
 function noise(p, r) {
@@ -395,7 +395,7 @@ function noise(p, r) {
 // Treffer melden; true = der Leiter rechnet ihn aus
 function netHit(m, n, shot, dir, power = 2) {
   if (!MP.on || MP.fromNet) return false; mpEv('h', m.nid || 0, Math.round(n * 100), shot ? 1 : 0, dir ? Math.round(dir.x * 100) : 0, dir ? Math.round(dir.y * 100) : 0, dir ? Math.round(dir.z * 100) : 0, Math.round(power * 10));
-  if (MP.host) return false; play3D(m.group, 'blunt_hit_body', 1, 3); spawnBlood(m.hitCenter(new THREE.Vector3())); return true;
+  if (MP.host) return false; if (!hitDir) play3D(m.group, sv('i_flesh'), 0.9, 4); spawnBlood(m.hitCenter(new THREE.Vector3())); return true;
 }
 // Schreckmoment bei dem Spieler, den das Monster gerade meint
 function scareTarget(kind, dur, after) { if (!MP.tgt) return startScare(kind, dur, after); mpEv('S', MP.tgt.id, KINDS.indexOf(kind), dur); after && after(); }

@@ -62,9 +62,8 @@ const SOUNDS = ['ambience_d28_outdoors', 'ambience_the_mystery_1', 'ambience_it_
   'daemon_roar_1', 'dog_hybrid_1', 'stinger_ph_1', 'stinger_ph_2', 'sfx_stinger_mx_1', 'sfx_stinger_mx_2', 'sfx_stinger_mx_3', 'sfx_stinger_mx_4',
   'sfx_shocker_scream_mx_1', 'sfx_poltergeist_mx_2', 'sfx_someone_is_watching_you_mx_1', 'sfx_something_is_off_mx_1', 'sfx_chills_mx_1', 'sfx_impact_mx_5',
   'impact_glass', 'blunt_hit_body', 'blunt_hit_metal', 'bones_breaking_1', 'crack_1_wood', 'sharp_hit_light_bloody', 'swing_miss_light', 'swing_miss_heavy',
-  'pistol_fire', 'pistol_reloading_mag_in', 'pistol_reloading_mag_out', 'rifle_fire', 'rifle_mag_in', 'rifle_mag_out', 'firearm_universal_empty_barrel', 'item_pickup', 'item_equip', 'medkit_use',
-  'new_objective', 'lever_1', 'rusty_gate_mx_1', 'button_1', 'button_2', 'view_note', 'monster_approaching_distant_1',
-  'w_ar1', 'w_ar2', 'w_ar3', 'w_ar4', 'w_arq', 'w_awp', 'w_blunt1', 'w_blunt2', 'w_body1', 'w_body2', 'w_bolt', 'w_drop', 'w_mg', 'w_p1', 'w_p2', 'w_pq', 'w_pump', 'w_rack', 'w_rev', 'w_ric1', 'w_ric2', 'w_ric3', 'w_ric4', 'w_sg1', 'w_sg2', 'w_sg3', 'w_shell1', 'w_shell2', 'w_slash1', 'w_slash2', 'w_smg', 'w_swh'];
+  'firearm_universal_empty_barrel', 'item_pickup', 'item_equip', 'medkit_use',
+  'new_objective', 'lever_1', 'rusty_gate_mx_1', 'button_1', 'button_2', 'view_note', 'monster_approaching_distant_1'];
 
 // ---------------------------------------------------------------- Renderer
 const canvas = $('view');
@@ -228,6 +227,7 @@ async function loadAll() {
   for (let i = 0; i < 4; i++) jobs.push(worker());
   for (const n of SOUNDS) jobs.push(within(new Promise(res => audioLoader.load('audio/' + n + '.mp3', b => { buffers[n] = b; res(); },
     e => { progress[n] = [e.loaded, e.total || e.loaded]; showProgress(); }, () => res())), 60000));
+  jobs.push(loadSfx().catch(e => console.warn('Waffenklänge fehlen', e)));
   jobs.push(fetchText('models/arms_anim.json', 'armanim').then(t => { ARMANIM = JSON.parse(t); }).catch(e => console.warn('Armanimationen fehlen', e)));
   jobs.push(fetchText('models/char_anim.json', 'charanim').then(t => { CHANIM = JSON.parse(t); }).catch(e => console.warn('Figurenanimationen fehlen', e)));
   jobs.push(fetchText('models/zom_anim.json', 'zomanim').then(t => { ZANIM = JSON.parse(t); }));
@@ -260,6 +260,16 @@ function play(name, vol = 1, rate = 1) {
   const b = buffers[name]; if (!b) return null;
   const a = new THREE.Audio(listener); a.setBuffer(b); a.setVolume(vol); a.setPlaybackRate(rate); a.play(); return a;
 }
+// Waffenklänge: ein Paket {name: mp3 als base64}. Namen enden auf eine Nummer, SFXN zählt die Varianten.
+const SFXN = {}, sfxLast = {};
+async function loadSfx() {
+  const P = JSON.parse(await fetchText('models/pack_sfx.json', 'sfx'));
+  await Promise.all(Object.keys(P).map(async n => { try { buffers[n] = await listener.context.decodeAudioData(Uint8Array.from(atob(P[n]), c => c.charCodeAt(0)).buffer); const m = /^(.*)(\d)$/.exec(n); if (m) SFXN[m[1]] = Math.max(SFXN[m[1]] || 0, +m[2]); } catch (e) { console.warn('Klang', n, e); } }));
+}
+// zufällige Variante, nie zweimal dieselbe hintereinander
+function sv(n) { const c = SFXN[n]; if (!c) return n; let i = 1 + Math.floor(Math.random() * c); if (c > 1 && i === sfxLast[n]) i = i % c + 1; sfxLast[n] = i; return n + i; }
+// Begrenzer am Ausgang: viele Schüsse gleichzeitig übersteuern nicht. Der Browser hebt danach an, das nimmt der zweite Regler zurück.
+try { const cx = listener.context, l = cx.createDynamicsCompressor(), g = cx.createGain(); l.threshold.value = -5; l.ratio.value = 10; l.knee.value = 0; l.attack.value = 0.002; l.release.value = 0.12; g.gain.value = 0.733; listener.setFilter(l); l.disconnect(); l.connect(g); g.connect(cx.destination); } catch (e) { console.warn(e); }
 const sndRoot = new THREE.Group(); scene.add(sndRoot);
 function play3D(obj, name, vol = 1, ref = 4, rate = 1) {
   const b = buffers[name]; if (!b) return null;

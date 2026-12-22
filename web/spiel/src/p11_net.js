@@ -84,15 +84,15 @@ function netMonster(m, dt) {
 function mpEvent(a, ev) {
   const [, t, ...v] = ev, n = i => num(v[i]), m = () => monsters.find(q => q.nid === v[0]), mine = v[0] === MP.me;
   switch (t) {
-    case 'h': { const q = m(); if (!q || !q.alive()) return; const dir = new THREE.Vector3(n(3) / 100, n(4) / 100, n(5) / 100); if (MP.host) { MP.fromNet = true; try { withTarget(a, () => q.damage(num(v[1], 0, 800) / 100, !!v[2], dir.lengthSq() > 0.01 ? dir : null, num(v[6], 0, 90) / 10)); } finally { MP.fromNet = false; } } else { play3D(q.group, 'blunt_hit_body', 1, 3); spawnBlood(q.hitCenter(new THREE.Vector3())); } return; }
+    case 'h': { const q = m(); if (!q || !q.alive()) return; const dir = new THREE.Vector3(n(3) / 100, n(4) / 100, n(5) / 100); if (MP.host) { MP.fromNet = true; try { withTarget(a, () => q.damage(num(v[1], 0, 800) / 100, !!v[2], dir.lengthSq() > 0.01 ? dir : null, num(v[6], 0, 90) / 10)); } finally { MP.fromNet = false; } } else { play3D(q.group, sv(v[2] ? 'i_flesh' : 'h_slash'), 0.9, 4); spawnBlood(q.hitCenter(new THREE.Vector3())); } return; }
     case 'g': if (MP.host) m()?.stagger(num(v[1], 0, 2)); return;
     case 'v': { const q = m(); if (!q || !q.alive()) return; if (MP.host) { MP.fromNet = true; try { withTarget(a, () => q.shoved(new THREE.Vector3(n(1) / 100, 0, n(2) / 100))); } finally { MP.fromNet = false; } } else play3D(q.group, 'blunt_hit_body', 1, 3); return; }
     case 'n': if (MP.host) noise(new THREE.Vector3(n(0), a.pos.y, n(1)), num(v[2], 0, 80)); return;
     case 'x': { const b = bodies.find(b => b.id === v[0]); if (b && !b.gone && b.name === 'gas_cylinder_mx_1') { MP.remote = true; try { explode(b); } finally { MP.remote = false; } } return; }
-    case 'f': { const w = isGun(WLIST[v[0]]) ? WLIST[v[0]] : 'pistol'; a.fig?.fire(w); fxMateShot(a, w); playAt(a.pos.clone().setY(a.pos.y + 1.4), GUNT[w].snd, GUNT[w].q ? 0.5 : 1.1, GUNT[w].q ? 3 : 9, rnd(0.95, 1.05)); return; }
-    case 'a': a.fig?.melee(WLIST[v[0]] || 'fists'); playAt(a.pos.clone().setY(a.pos.y + 1.3), 'swing_miss_light', 0.6, 3, rnd(0.8, 1)); return;
+    case 'f': { const w = isGun(WLIST[v[0]]) ? WLIST[v[0]] : 'pistol'; a.fig?.fire(w); fxMateShot(a, w); mateGunSound(a, w); return; }
+    case 'a': a.fig?.melee(WLIST[v[0]] || 'fists'); { const M = MSND[WLIST[v[0]]] || MSND.fists; playAt(a.pos.clone().setY(a.pos.y + 1.3), sv(M[2]), 0.8, 3, M[3] * rnd(0.94, 1.05)); } return;
     case 's': a.fig?.overlay('shove', 0.45); playAt(a.pos.clone().setY(a.pos.y + 1.3), 'swing_miss_heavy', 0.6, 3); return;
-    case 'r': a.fig?.overlay('r_reload', num(v[1], 0.4, 6) || 1.5); playAt(a.pos.clone(), isLong(WLIST[v[0]] || 'fists') ? 'rifle_mag_out' : 'pistol_reloading_mag_out', 0.7, 3); return;
+    case 'r': a.fig?.overlay('r_reload', num(v[1], 0.4, 6) || 1.5); playAt(a.pos.clone(), sv(isLong(WLIST[v[0]] || 'fists') ? 'f_rout' : 'f_pout'), 0.8, 3); return;
     case 'o': if (!a.down) a.fig?.overlay('hit', 0.45); playAt(a.pos.clone().setY(a.pos.y + 1.2), 'sharp_hit_light_bloody', 0.8, 4, 0.8); return;
     case 'S': if (mine && a.id === MP.hostId && KINDS[v[1]]) startScare(KINDS[v[1]], num(v[2], 0.3, 1.5), () => { flickerT = 1; }); return;
     case 'D': if (mine && a.id === MP.hostId) { const k = KINDS[v[2]], q = monsters.find(q => q.nid === v[3]); hurtPlayer(num(v[1], 0, 60), MCFG[k]?.why || '', k, q); } return;

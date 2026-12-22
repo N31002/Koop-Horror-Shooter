@@ -32,7 +32,7 @@ function dropWeapon(w = player.weapon, swap = false) {
   const A = AMMO[w], mag = A ? player[A.m] : 0; if (A) player[A.m] = 0;
   const key = String(MP.me || '').slice(-10) + '_' + (++dropN), r = x => Math.round(x * 100) / 100;
   spawnDrop(w, p, v, player.yaw, mag, key, player.pos); mpEv('w', key, WLIST.indexOf(w), r(p.x), r(p.y), r(p.z), r(v.x), r(v.y), r(v.z), r(player.yaw), mag);
-  delete player.owned[w]; play('swing_miss_light', 0.4, 0.8); if (isGun(w)) setTimeout(() => playAt(p.clone(), 'w_drop', 0.6, 3), 420);
+  delete player.owned[w]; play(sv('s_light'), 0.45, 0.85); setTimeout(() => playAt(p.clone(), isGun(w) ? sv('f_drop') : sv(MSND[w][1]), isGun(w) ? 0.9 : 0.5, 3), 420);
   if (!swap && player.weapon === w) selectWeapon(inSlot('main') || inSlot('side') || 'fists', true);
 }
 function spawnDrop(w, p, v, yaw, mag, key, home) {
@@ -115,13 +115,13 @@ function rayBody(b, ray, max) {
 }
 // Schuss trifft lose Gegenstände und Leichen; geht wie echte Munition durch leichte Sachen hindurch
 function shootBodies(ray, max, power) {
-  for (const b of bodies) { if (b.gone || b.p.distanceToSquared(ray.origin) > (max + 2) ** 2) continue; const t = rayBody(b, ray, max); if (t < 0) continue; const at = ray.direction.clone().multiplyScalar(t).add(ray.origin); if (b.name === 'gas_cylinder_mx_1') { explode(b); continue; } if (b.name === 'glass_bottle_1') { b.gone = true; scene.remove(b.o); playAt(b.p.clone(), 'impact_glass', 0.9, 4, rnd(0.9, 1.2)); continue; } applyImpulse(b, ray.direction.clone().multiplyScalar(power), at); }
-  for (const r of ragdolls) for (const p of r.P) { const t = _b.subVectors(p.p, ray.origin).dot(ray.direction); if (t < 0 || t > max || _c.copy(ray.direction).multiplyScalar(t).add(ray.origin).distanceTo(p.p) > 0.28) continue; r.awake = true; r.still = 0; r.t = Math.min(r.t, 5); p.o.addScaledVector(ray.direction, -power * 0.08 * PH); spawnBlood(p.p, ray.direction, 0.6); break; }
+  for (const b of bodies) { if (b.gone || b.p.distanceToSquared(ray.origin) > (max + 2) ** 2) continue; const t = rayBody(b, ray, max); if (t < 0) continue; const at = ray.direction.clone().multiplyScalar(t).add(ray.origin); if (b.name === 'gas_cylinder_mx_1') { explode(b); continue; } if (b.name === 'glass_bottle_1') { b.gone = true; scene.remove(b.o); playAt(b.p.clone(), 'impact_glass', 0.9, 4, rnd(0.9, 1.2)); continue; } applyImpulse(b, ray.direction.clone().multiplyScalar(power), at); playAt(at, sv(/gas|trash|bucket|barrel|can|waffe/.test(b.name) ? 'i_metal' : 'i_wall'), 0.7, 4, rnd(0.95, 1.1)); }
+  for (const r of ragdolls) for (const p of r.P) { const t = _b.subVectors(p.p, ray.origin).dot(ray.direction); if (t < 0 || t > max || _c.copy(ray.direction).multiplyScalar(t).add(ray.origin).distanceTo(p.p) > 0.28) continue; r.awake = true; r.still = 0; r.t = Math.min(r.t, 5); p.o.addScaledVector(ray.direction, -power * 0.08 * PH); spawnBlood(p.p, ray.direction, 0.6); playAt(p.p.clone(), sv('i_flesh'), 0.7, 4); break; }
 }
 let boomLight = null;
 function explode(b) {
   if (b.gone) return; b.gone = true; scene.remove(b.o); const c = b.p.clone(); if (!MP.remote) mpEv('x', b.id);
-  FX.quick = 0; boomLight.color.set(0xff9a40); boomLight.position.copy(c).y += 0.8; boomLight.intensity = 260; playAt(c, 'sfx_impact_mx_5', 2.2, 12); playAt(c, 'w_awp', 1.6, 10, 0.5);
+  FX.quick = 0; boomLight.color.set(0xff9a40); boomLight.position.copy(c).y += 0.8; boomLight.intensity = 260; playAt(c, 'sfx_impact_mx_5', 2.2, 12); playAt(c, sv('x_boom'), 1.6, 18, rnd(0.94, 1.04));
   for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flames()[0], transparent: true, depthWrite: false, color: 0xffc080 })); s.position.copy(c); s.scale.setScalar(rnd(0.8, 1.8)); scene.add(s); booms.push({ s, v: new THREE.Vector3(rnd(-4, 4), rnd(1, 6), rnd(-4, 4)), t: rnd(0.35, 0.7) }); }
   const dP = player.pos.distanceTo(c); player.shake = Math.max(player.shake, Math.max(0, 1.1 - dP / 14));
   const open = q => { const o = c.clone(); o.y += 0.25; return !blocked(o, q); };
@@ -200,7 +200,7 @@ function shove() {
     const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)); let hit = false;
     for (const m of monsters) { if (!m.alive() || m.ghost || !m.group.visible) continue; const to = m.hitCenter(new THREE.Vector3()), dx = to.x - player.pos.x, dz = to.z - player.pos.z, d = Math.hypot(dx, dz); if (d > 1.9 + m.cfg.radius || Math.abs(m.pos.y - player.pos.y) > 1.8 || d > 0.6 && (dx * f.x + dz * f.z) / d < 0.3 || blocked(camera.position.clone(), to)) continue; hit = true; m.shoved(new THREE.Vector3(dx / (d || 1), 0, dz / (d || 1))); }
     for (const b of bodies) { if (b.gone) continue; const dx = b.p.x - player.pos.x, dz = b.p.z - player.pos.z, d = Math.hypot(dx, dz); if (d > 1.9 || Math.abs(b.p.y - player.pos.y - 0.7) > 1.3 || (dx * f.x + dz * f.z) / (d || 1) < 0.4) continue; hit = true; applyImpulse(b, f.clone().multiplyScalar(5.5 * Math.min(b.m, 14)).setY(1.8 * Math.min(b.m, 14)), b.p.clone().add(_b.set(rnd(-0.1, 0.1), 0.12, rnd(-0.1, 0.1)))); }
-    if (hit) { play('blunt_hit_body', 0.7, rnd(0.8, 1)); player.shake = Math.max(player.shake, 0.22); } noise(player.pos, 5);
+    if (hit) { play(sv('h_fist'), 0.6, rnd(0.85, 0.95)); player.shake = Math.max(player.shake, 0.22); } noise(player.pos, 5);
   }, 90);
 }
 let pAcc = 0, visT = 0;
