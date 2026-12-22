@@ -1,0 +1,405 @@
+
+// ================================================================ INDUSTRIEGEBIET: verschachtelte Höfe, Gassen und Hallen auf einem 4-m-Raster
+const YM = [
+  '            ..........            ', // 0
+  '            ..........   BBBB     ', // 1
+  '  AAAA   .............   BBBB     ', // 2
+  '  AAAA   ...    .........BBBB...  '.slice(0,32)+'  ', // 3
+  '  AAAA......     ...     BBBB...  '.slice(0,32)+'  ', // 4
+  '  AAAA......     ...............  '.slice(0,32)+'  ', // 5
+  '         ..                  ...  ', // 6
+  '  ............CCCC......     ...  ', // 7
+  '  ............CCCC......  DD....  ', // 8
+  '  ...    ..   CCCC........DD....  ', // 9
+  '  ...    ..   CCCC......  DD ...  ', // 10
+  '  ...  .....  CCCC   ...  DD      ', // 11
+  '  ...EE.....  ....        DD ...  ', // 12
+  '  ...EE  ...  ............... ..  ', // 13
+  '     EE  ...  ..FFFF ...........  ', // 14
+  '     EE.....  ..FFFF ..     GGGG  ', // 15
+  '  ...EE  ...  ..FFFF ........GGG  '.replace('........GGG','.......GGGG'), // 16
+  '  ...    ........FFFF.. ... GGGG  '.replace('........FFFF..','.......FFFF ..'), // 17
+  '  ...  ....  .    ..  .     GGGG  ', // 18
+  '  .......... .........  ... ....  ', // 19
+  '       ...   ...  ............... ', // 20
+  '  .......    ...  .....HHHH  .... ', // 21
+  '  .......KKKK...    ...HHHH   ... ', // 22
+  '  ...  ..KKKK.....     HHHH   ... ', // 23
+  '  ...    KKKK  ........HHHH.....  ', // 24
+  '  .......KKKK    ...     .......  ', // 25
+  '   ...... ..   .....  .....       ', // 26
+  '     ... ....  .......... ....... ', // 27
+  '     ........  .....     ........ ', // 28
+  '         ....  .....      ....    ', // 29
+];
+const YD = [['v',6,4,'g'],['h',4,6,'x'],['v',25,3,'d'],['v',29,4,'d'],['h',26,5,'d'],['v',14,7,'g'],['v',18,8,'g'],['h',15,12,'d'],
+  ['v',26,9,'d'],['v',28,8,'d'],['h',26,13,'d'],['v',5,12,'d'],['v',7,15,'d'],['v',5,16,'d'],['v',16,16,'d'],['h',17,18,'x'],['h',18,14,'d'],['h',18,18,'d'],
+  ['v',28,16,'d'],['h',29,19,'g'],['v',23,21,'d'],['h',24,21,'d'],['v',27,24,'d'],['v',23,24,'d'],['v',13,22,'g'],['v',9,22,'d'],['h',10,26,'d']].filter(d => d[3] !== 'x');
+
+const YX = -68, YZ = -24, YT = 4, YW = 34, YH = 30;
+const yt = (c, r) => (YM[r] || '')[c] || ' ', ypos = (c, r) => [YX + (c + 0.5) * YT, YZ + (r + 0.5) * YT];
+const yard = { t: yt, spots: [], plain: [], halls: {}, tiles: [], fires: [] };
+// ---------- Bausatz: Teile sammeln und je Material/Abschnitt zusammenfassen (wenige Zeichenaufrufe)
+const bakeList = [];
+function kit(name, x, y, z, rot = 0, o = {}) {
+  const g = gltfs[name]; if (!g) { console.warn('fehlt', name); return null; }
+  const c = g.scene.clone(true); c.position.set(x, y, z); c.rotation.y = rot * DEG; if (o.s) typeof o.s === 'number' ? c.scale.setScalar(o.s) : c.scale.set(...o.s);
+  if (o.fix) o.fix(c); c.updateMatrixWorld(true);
+  c.traverse(m => { if (m.isMesh && m.visible) bakeList.push([m, o.collide !== false, o.cast !== false]); });
+  return c;
+}
+function bakeKit() {
+  const groups = new Map(), v = new THREE.Vector3();
+  for (const [m, col, cast] of bakeList) {
+    v.setFromMatrixPosition(m.matrixWorld); const mt = m.material, src = mt.map ? (mt.map.source.data && mt.map.source.data.src || mt.map.source.uuid) : mt.uuid;
+    const k = [mt.polygonOffset ? mt.uuid : src, mt.name, mt.type, mt.transparent, mt.alphaTest, mt.side, mt.color && mt.color.getHexString(), mt.map ? mt.map.repeat.x + '/' + mt.map.repeat.y : '', col, cast, Math.floor(v.x / 34), Math.floor((v.z + 24) / 30)].join('|');
+    if (!groups.has(k)) groups.set(k, { mt, col, cast, l: [] });
+    let g = m.geometry.clone(); for (const a in g.attributes) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
+    if (g.index) g = g.toNonIndexed(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (!g.attributes.normal) g.computeVertexNormals(); g.morphAttributes = {}; g.applyMatrix4(m.matrixWorld); groups.get(k).l.push(g);
+  }
+  for (const { mt, col, cast, l } of groups.values()) {
+    const m = new THREE.Mesh(mergeGeometries(l, false), mt); m.castShadow = cast && !mt.transparent; m.receiveShadow = true; scene.add(m); m.updateMatrixWorld(true); if (col) statics.push(m);
+  }
+  yard.baked = groups.size; bakeList.length = 0;
+}
+// Alles, was seit n0 fest in die Szene gestellt wurde, ebenfalls zusammenfassen (bewegliche Teile ausgenommen)
+function bakeSince(old, keep) {
+  const moving = new Set(keep.filter(Boolean)); for (const m of mounts) if (!m.done) moving.add(m.o); for (const L of lamps) moving.add(L.sprite);
+  for (const o of scene.children.slice()) {
+    if (old.has(o) || o.isSprite || o.isInstancedMesh || o.isLight || o.isPoints || o.isCamera || moving.has(o) || o.userData.dyn) continue;
+    let ok = true, n = 0; o.traverse(m => { if (moving.has(m) || m.isSprite || m.isLight || m.isInstancedMesh || m.isSkinnedMesh || m.isMesh && (Array.isArray(m.material) || m.material.vertexColors || m.userData.noCollide)) ok = false; if (m.isMesh) n++; });
+    if (!ok || !n) continue; o.updateMatrixWorld(true); const i = statics.indexOf(o);
+    o.traverse(m => { if (m.isMesh && m.visible) bakeList.push([m, i >= 0 && !m.userData.foliage, m.castShadow]); });
+    scene.remove(o); if (i >= 0) statics.splice(i, 1);
+  }
+  bakeKit();
+}
+// ---------- Feuertonne
+let flameTex = null;
+function flames() {
+  return flameTex ||= [0, 1, 2, 3].map(() => {
+    const c = document.createElement('canvas'); c.width = 24; c.height = 32; const x = c.getContext('2d');
+    for (const [col, k] of [['#c23a08', 1], ['#ff8a18', 0.72], ['#ffe07a', 0.4]]) { x.fillStyle = col; for (let i = 0; i < 24; i++) { const e = 1 - Math.abs(i - 11.5) / 12, h = Math.max(0, (e * 30 * k) * (0.55 + 0.45 * Math.random())); x.fillRect(i, 32 - h, 1, h); } }
+    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+}
+function fireBarrel(x, z) {
+  place('metal_barrel_hr_3', [x, 0, z], R(0, 360));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flames()[0], transparent: true, depthWrite: false, fog: true, color: 0xffd0a0 })); s.center.set(0.5, 0); s.position.set(x, 0.92, z); s.scale.set(0.55, 0.7, 1); scene.add(s);
+  lamp([x, 1.5, z], 0xff7a24, 9, 11, { glow: 1.5, flick: 0.22 }); yard.fires.push(s);
+}
+// Hof und Wald blenden sich gegenseitig aus, solange man den anderen Teil gar nicht sehen kann (spart viel Rechenzeit)
+let cullF = null, cullY = null;
+function updateCull() {
+  const inW = player.pos.x < 200, f = inW && player.pos.z < 6, y = inW && player.pos.z > -75;
+  if (f !== cullF) { cullF = f; for (const o of W.forestRoots) o.visible = f; } if (y !== cullY) { cullY = y; for (const o of W.yardRoots) o.visible = y; }
+}
+function updateFires(t) { updateCull(); if (player.pos.x > 200) return; yard.fires.forEach((s, i) => { const k = Math.floor(t * 9 + i * 1.7); s.material.map = flames()[k % 4]; s.scale.set(0.5 + 0.08 * Math.sin(t * 13 + i), 0.66 + 0.14 * Math.sin(t * 9 + i * 2), 1); }); }
+
+// ---------- Hallen: Stil, Dach und Einrichtung
+const YHALL = {
+  A: { style: 'rtx', floor: 'kit', name: 'GALERIE' }, B: { style: 'rg', floor: 'concrete_tx_2', name: 'TURBINENHAUS' }, C: { style: 'hs', floor: 'concrete_7', name: 'HALLE 3' }, D: { style: 'hr', floor: 'tiles_floor_3', name: 'PUMPENHAUS' },
+  E: { style: 'hr', floor: 'tiles_floor_3', name: 'SCHLOSSEREI' }, F: { style: 'hs', floor: 'concrete_7', name: 'VERLADUNG' }, G: { style: 'rg', floor: 'concrete_tx_2', name: 'LAGER 9' }, H: { style: 'hr', floor: 'concrete_7', name: 'MONTAGE' }, K: { style: 'hs', floor: 'concrete_tx_2', name: 'DEPOT' },
+};
+const openLeaf = a => c => c.traverse(o => { const m = /piece_(\d)/.exec(o.name || ''); if (m && !o.isMesh || m && o.parent === c.children[0] || m) o.rotation.y = (m[1] === '1' ? -1 : 1) * a * DEG; });
+const LOW = { hr: [['wall_hr_1', 34], ['wall_hr_15', 12], ['windows_hr_1', 14], ['window_hr_1', 10], ['doorway_hr_1', 6], ['garage_door_frame_hr_2', 11], ['wall_hr_1_hole_1', 2]], hs: [['wall_hs_1', 36], ['wall_hs_15', 12], ['windows_hs_1', 14], ['window_hs_1', 12], ['garage_door_frame_hs_2', 12]], rg: [['wall_rg_1', 40], ['wall_rg_15', 8], ['windows_rg_1', 14], ['window_rg_1', 12], ['doorway_rg_2_wide', 6], ['garage_door_frame_rg_2', 9]] };
+const pickW = l => { let k = R(0, l.reduce((s, a) => s + a[1], 0)); for (const a of l) if ((k -= a[1]) <= 0) return a[0]; return l[0][0]; };
+
+function buildYard() {
+  const old = new Set(scene.children);
+  const doorAt = new Map(); for (const [k, c, r, g] of YD) { doorAt.set(k + c + ',' + r, [g, 0]); if (g === 'g') doorAt.set(k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), [g, 1]); }
+  for (let r = 0; r < YH; r++) for (let c = 0; c < YW; c++) if (yt(c, r) === '.') yard.tiles.push([c, r]);
+  const isGateRow = (k, c, r) => k === 'h' && r === 0 && c >= 15 && c <= 18;
+  const blockStyle = (c, r) => { const h = Math.abs(Math.sin(Math.floor(c / 5) * 12.99 + Math.floor(r / 4) * 78.23) * 43758.5) % 1; return h < 0.42 ? 'hr' : h < 0.75 ? 'hs' : 'rg'; };
+  const edges = []; yard.edges = edges;
+  // ---------- Kanten → Wände. Jede Wand hat zusätzlich eine massive 9 m hohe Sperre: kein Durchkommen, kein Drüberklettern
+  const wallEdge = (k, c, r) => {
+    const A = k === 'h' ? yt(c, r - 1) : yt(c - 1, r), Bt = yt(c, r), north = k === 'h' && r === 0; if (A === Bt && !(north && A === ' ' && c > 1 && c < 32) || isGateRow(k, c, r)) return;
+    const x = YX + (k === 'h' ? c + 0.5 : c) * YT, z = YZ + (k === 'v' ? r + 0.5 : r) * YT, along = k === 'h';
+    // Vorderseite zeigt zum Hof, sonst in die Halle
+    const toB = Bt === '.' ? true : A === '.' ? false : Bt !== ' ', rot = along ? (toB ? 0 : 180) : (toB ? 90 : -90), nx = along ? 0 : (toB ? 1 : -1), nz = along ? (toB ? 1 : -1) : 0;
+    const hall = YHALL[A] ? A : YHALL[Bt] ? Bt : null, d = doorAt.get(k + c + ',' + r), box = (a, b) => along ? boundary(x + a, z - 0.2, x + b, z + 0.2, 9) : boundary(x - 0.2, z + a, x + 0.2, z + b, 9);
+    let st = hall ? YHALL[hall].style : blockStyle(toB ? (along ? c : c - 1) : c, toB ? (along ? r - 1 : r) : r);
+    const e = { k, c, r, x, z, along, rot, nx, nz, hall, st, door: d && d[0], face: A === '.' || Bt === '.' ? 'yard' : 'hall', plain: false }; edges.push(e);
+    if (d) {
+      if (d[0] === 'g') {
+        if (d[1]) return; const o = 2, gx = along ? x + o : x, gz = along ? z : z + o, s = st === 'rtx' || st === 'rg' ? 'rg' : st;
+        kit('garage_door_frame_' + s + '_1', gx, 0, gz, rot, { fix: c0 => { openLeaf(100)(c0); c0.traverse(n => { if (n.name === 'garage_door_hr_1') n.visible = false, n.traverse(q => q.visible = false); }); } });
+        if (along) { boundary(gx - 4, gz - 0.2, gx - 2, gz + 0.2, 9); boundary(gx + 2, gz - 0.2, gx + 4, gz + 0.2, 9); } else { boundary(gx - 0.2, gz - 4, gx + 0.2, gz - 2, 9); boundary(gx - 0.2, gz + 2, gx + 0.2, gz + 4, 9); }
+        for (const s1 of [1, -1]) { const L = kit('lamp_mx_2_on', gx + nx * 0.22 * s1, 4.6, gz + nz * 0.22 * s1, rot + (s1 < 0 ? 180 : 0), { collide: false }); if (s1 > 0 || R() < 0.5) lamp([gx + nx * 0.6 * s1, 4.4, gz + nz * 0.6 * s1], 0xffb850, s1 > 0 ? 13 : 7, 14, { glow: 1, flick: R() < 0.25 ? 0.4 : 0.03 }); }
+      } else {
+        const low = st === 'rtx' ? 'doorway_rtx_1_wide' : st === 'hs' ? 'doorway_hs_1_wide' : 'doorway_hr_1_wide'; kit(low, x, 0, z, rot, { fix: openLeaf(105) }); kit('wall_' + st + '_1', x, 3, z, rot); box(-2, -0.86); box(0.86, 2);
+        kit('lamp_mx_1_b_on', x + nx * 0.21, 2.95, z + nz * 0.21, rot, { collide: false, s: 1.6 }); lamp([x + nx * 0.5, 2.75, z + nz * 0.5], 0xffc060, 7, 10, { glow: 0.7, flick: R() < 0.3 ? 0.45 : 0.03 });
+      }
+      return;
+    }
+    box(-2, 2);
+    if (hall) {
+      if (st === 'rtx') { const w = A !== ' ' && Bt !== ' ' || R() < 0.3; if (w && R() < 0.7) kit('window_rtx_1', x, 0, z, rot + 90); else kit('wall_rtx_1', x, 0, z, rot); kit('wall_rtx_1', x, 3, z, rot); }
+      else if (R() < (e.face === 'yard' ? 0.62 : 0.4)) { kit('wall_' + st + '_1_m_2', x, 0, z, rot); if (e.face !== 'yard') slab(x - nx * 0.3, 3, z - nz * 0.3, along ? 3 : 0.05, 5.4, along ? 0.05 : 3, 'concrete_7', { tint: 0x1a1c20, collide: false, cast: false }); }
+      else { kit('wall_' + st + '_1_double', x, 0, z, rot); e.plain = true; }
+    } else {
+      const low = pickW(LOW[st]); kit(low, x, 0, z, rot); e.plain = low === 'wall_' + st + '_1'; e.low = low;
+      const big = R() < 0.16 && e.plain; const u = R(); if (e.plain || low.startsWith('wall_') || u < 0.8) kit(u < 0.62 ? 'wall_' + st + '_1' : 'windows_' + st + '_1', x, 3, z, rot); else kit('wall_' + st + '_1', x, 3, z, rot);
+    }
+  };
+  for (let r = 0; r <= YH; r++) for (let c = 0; c <= YW; c++) { wallEdge('h', c, r); wallEdge('v', c, r); }
+  // Pfeiler an allen Ecken: verdecken die Fugen und sind selbst massiv
+  for (let r = 0; r <= YH; r++) for (let c = 0; c <= YW; c++) {
+    const has = (k, a, b) => edges.some(e => e.k === k && e.c === a && e.r === b), w = has('h', c - 1, r), o = has('h', c, r), n = has('v', c, r - 1), s = has('v', c, r); const cnt = w + o + n + s;
+    if (!cnt || (cnt === 2 && (w && o || n && s) && R() < 0.8)) continue; const e = edges.find(e => (e.k === 'h' && e.r === r && (e.c === c || e.c === c - 1)) || (e.k === 'v' && e.c === c && (e.r === r || e.r === r - 1)));
+    const st = e.st === 'rtx' ? 'rg' : e.st, x = YX + c * YT, z = YZ + r * YT; if (doorAt.get('h' + c + ',' + r)?.[1] && w && o || doorAt.get('v' + c + ',' + r)?.[1] && n && s) continue;
+    kit('pillar_' + st + '_5', x, 0, z, 0, { s: [0.62, 1.01, 0.62] }); boundary(x - 0.31, z - 0.31, x + 0.31, z + 0.31, 9);
+  }
+  // Außenring als letzte Sicherung
+  boundary(-82, YZ - 0.5, -8, YZ + 0.2, 9); boundary(8, YZ - 0.5, 82, YZ + 0.2, 9); boundary(-84, YZ, -YW * 2 - 0.3, 100); boundary(YW * 2 + 0.3, YZ, 84, 100); boundary(-84, YZ + YH * 4 + 0.3, 84, 102);
+
+  // ---------- Nordtor zum Wald
+  for (const s of [-1, 1]) { fenceRun(s * 1.8, -25.5, s * 8.2, -25.5, 'metal'); boundary(s * 1.8, -25.75, s * 8.4, -25.25, 9); boundary(s * 8, -26, s * 8.5, -23.8, 9); place('concrete_fence_hr_1', [s * 8.1, 0, -25], 90, { s: [0.5, 1, 1] }); }
+  W.gate = place('metal_fence_hr_1', [0, 0, -25.5], 0, { collide: false });
+  W.gateBox = new THREE.Box3(new THREE.Vector3(-1.9, -20, -25.8), new THREE.Vector3(1.9, 9, -25.2)); walls.push(W.gateBox); W.gateOpen = 0;
+  W.generator = place('generator_1', [-10.6, 0, -22.6], 0);
+  place('pipe_2', [3.2, 0, -25.0], 0, { s: [0.7, 0.55, 0.7] }); W.keypad = deco('keypad_1', [3.2, 1.45, -24.82], 0, { s: 1.4 }); W.gateLamp = lamp([3.2, 2.0, -24.7], 0xff3a2a, 1.5, 3, { glow: 0.35 });
+  place('ub_jersey_barrier', [-5.4, 0, -21.6], 4); place('ub_jersey_barrier_broken_center_dirty', [6.2, 0, -21.4], -3);
+
+  // ---------- Hallen
+  for (const id in YHALL) {
+    let c0 = 99, c1 = -1, r0 = 99, r1 = -1; YM.forEach((l, r) => [...l].forEach((ch, c) => { if (ch === id) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r); } }));
+    const X1 = YX + c0 * YT, X2 = YX + (c1 + 1) * YT, Z1 = YZ + r0 * YT, Z2 = YZ + (r1 + 1) * YT, S = YHALL[id], cx = (X1 + X2) / 2, cz = (Z1 + Z2) / 2;
+    const h = yard.halls[id] = { id, x1: X1 + 0.2, x2: X2 - 0.2, z1: Z1 + 0.2, z2: Z2 - 0.2, cx, cz, H: 6, spots: [], doors: [], need: [] };
+    if (S.floor === 'kit') { for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) { const [x, z] = ypos(c, r); kit(c === c0 + 2 && r === r0 + 2 ? 'floor_ceiling_rtx_3' : 'floor_ceiling_rtx_1', x, -0.05, z, 0, { collide: false }); kit((c + r) % 2 ? 'floor_ceiling_rtx_2' : 'floor_ceiling_rtx_1', x, 6.4, z, 0, { collide: false }); } }
+    else {
+      slab(cx, 0, cz, X2 - X1, 0.05, Z2 - Z1, S.floor, { tint: 0xc8b898, collide: false, cast: false });
+      for (let c = c0; c <= c1; c += 2) { let r = r0; while (r <= r1) { const n = Math.min(4, r1 - r + 1); kit('roof_mh_4_b_' + n, YX + (c + 1) * YT, 6, YZ + (r + n / 2) * YT, 0, { collide: false }); r += n; } }
+      for (let r = r0 + 2; r <= r1; r += 2) { const z = YZ + r * YT; for (let x = X1 + 2; x < X2; x += 4) kit('beam_hl_1', x, 6, z, 0, { collide: false, s: [1, 1.4, 1.2] }); if (X2 - X1 > 12) { kit('pillar_rg_5', cx, 0, z, 0, { s: [0.7, 1, 0.7] }); boundary(cx - 0.35, z - 0.35, cx + 0.35, z + 0.35, 9); } }
+    }
+    for (const e of edges) if (e.door) { const [g, sec] = doorAt.get(e.k + e.c + ',' + e.r); if (sec) continue; const A = e.along ? yt(e.c, e.r - 1) : yt(e.c - 1, e.r), Bt = yt(e.c, e.r); if (A !== id && Bt !== id) continue; const inB = Bt === id, off = g === 'g' ? 2 : 0;
+      h.doors.push({ d: e.along ? (inB ? 1 : 3) : (inB ? 2 : 0), p: (e.along ? e.x : e.z) + off, hw: g === 'g' ? 2.4 : 1.5 }); }
+    h.walls = [0, 1, 2, 3].map(d => { const alongX = d === 1 || d === 3; return { d, alongX, a: alongX ? h.x1 : h.z1, b: alongX ? h.x2 : h.z2, inw: [-1, 1, 1, -1][d], rot: [-90, 0, 90, 180][d], face: [h.x2, h.z1, h.x1, h.z2][d], busy: h.doors.filter(o => o.d === d).map(o => [o.p - o.hw, o.p + o.hw]) }; });
+    h.need = h.doors.map(o => { const w = h.walls[o.d]; return w.alongX ? [o.p, w.face + w.inw * 1.3] : [w.face + w.inw * 1.3, o.p]; });
+    roomPlan(h, R);
+    if (S.floor !== 'kit' && X2 - X1 > 12) for (let r = r0 + 2; r <= r1; r += 2) h.put(cx, YZ + r * YT, 0.35);
+    const s = h.take(3.2, 0.05); if (s) sprayDecal(S.name, s.at(0, 0.02, 3.3), s.rot, { w: 3, color: '#b9ab8a', font: 'bold 90px Impact, sans-serif' });
+  }
+  furnishHalls(); dressYard(edges, doorAt); seed = 145755870; // Wald unabhängig von der Hof-Einrichtung halten
+  bakeSince(old, [W.gate, W.generator, W.keypad, W.car]);
+  yard.start = new THREE.Vector3(2, 0, 91.5);
+}
+
+const big = (h, name, w, d, o = {}) => { const s = h.take(w, d); if (!s) return null; place(name, s.at(o.dx || 0, o.out ?? d / 2, 0), s.rot + (o.r || 0)); if (o.top) h.spots.push({ p: s.at(0, o.topOut ?? d / 2, o.top), top: true }); return s; };
+const mid = (h, name, rad, rot, o = {}) => { const q = o.p && h.put(o.p[0], o.p[1], rad) ? o.p : h.free(rad, 60); if (!q) return null; place(name, [q[0], 0, q[1]], rot, { s: o.s }); if (o.top) h.spots.push({ p: [q[0], o.top, q[1]], top: true }); return q; };
+function hallLamps(h, pts) { for (const [x, z, k] of pts) { deco('lamp_0', [x, 5.55, z], 0, { s: 1.8 }); lamp([x, 5.05, z], 0xffb25a, k || 11, 15, { glow: 0.9, flick: R() < 0.25 ? 0.4 : 0.03 }); } }
+function hallPosters(h, n = 3) { for (let k = 0; k < n; k++) { const s = h.take(1.1, 0.05); if (s) deco(RP(['poster_cx_4', 'poster_cx_5', 'poster_cx_9', 'poster_cx_11', 'poster_cx_12', 'poster_cx_13', 'poster_cx_15']), s.at(0, 0.03, 1.75), s.rot, { s: 1.35 }); } }
+function hallPipes(h, d) { const w = h.walls[d], L = w.b - w.a; for (let p = w.a + 2; p <= w.b - 2; p += 4) { if (w.busy.some(([s, e]) => p + 2 > s && p - 2 < e)) continue; const q = w.alongX ? [p, 0.55, w.face + w.inw * 0.03] : [w.face + w.inw * 0.03, 0.55, p]; kit('pipes_hr_5_middle', ...q, w.rot, { collide: false }); } for (let p = w.a + 2; p <= w.b - 2; p += 4) kit('pipes_hr_5_middle', ...(w.alongX ? [p, 4.9, w.face + w.inw * 0.03] : [w.face + w.inw * 0.03, 4.9, p]), w.rot, { collide: false }); }
+const CR = ['wooden_crate_hx_2', 'wooden_crate_hx_2_1', 'wooden_crate_hx_4', 'wooden_crate_hx_5'];
+// ---------- Hallen: jede Halle hat eine klare Aufgabe, alles steht in Reihen
+// Gegenstand an fester Stelle; belegt seine Grundfläche und meldet sich, wenn er Türen oder Wege versperren würde
+function hput(h, name, x, z, rot = 0, o = {}) {
+  const b = new THREE.Box3().setFromObject(gltfs[name].scene), a = Math.round(rot / 90) & 1, s = o.s || 1, hx = (a ? b.max.z - b.min.z : b.max.x - b.min.x) / 2 * s, hz = (a ? b.max.x - b.min.x : b.max.z - b.min.z) / 2 * s;
+  if (!o.y && !o.flat && !h.block(x - hx, z - hz, x + hx, z + hz)) { console.warn('szene: kein Platz', h.id, name, x.toFixed(1), z.toFixed(1)); return null; }
+  const g = place(name, [x, o.y || 0, z], rot, { s: o.s }); const q = new THREE.Box3().setFromObject(g), c = q.getCenter(new THREE.Vector3()); g.position.x += x - c.x; g.position.z += z - c.z; g.updateMatrixWorld(true); return g;
+}
+const spot = (h, x, y, z, ...tags) => h.spots.push({ p: [x, y, z], top: y > 0.1, tags });
+// Kistenstapel im Raster, oben auf einzelnen Kisten eine zweite Lage
+function crateGrid(h, x, z, nx, nz) { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) hput(h, (i + j) % 3 === 2 ? 'wooden_crate_hx_5' : (i + j) % 3 ? 'wooden_crate_hx_2_1' : 'wooden_crate_hx_2', x + i * 1.6, z + j * 1.6, 0); }
+function palletBoxes(h, x, z, full = true) {
+  if (!hput(h, 'wood_pallet_1', x, z)) return;
+  for (const [a, b] of [[-0.36, -0.3], [0.36, -0.3]]) for (let k = 0; k < (full ? 2 : 1); k++) hput(h, 'cardboard_box_1', x + a, z + b, 0, { y: 0.2 + k * 0.37 });
+  hput(h, 'supply_box_1', x - 0.33, z + 0.33, 0, { y: 0.2 }); spot(h, x + 0.36, full ? 0.95 : 0.58, z - 0.3, 'note');
+}
+function barrelRow(h, x, z, n, alongX = true, rows = 2) {
+  const N = ['metal_barrel_hr_1', 'metal_barrel_hr_1', 'metal_barrel_hr_2'];
+  const L = n * 0.74 / 2, W = rows * 0.74 / 2; if (!h.block(x - (alongX ? L : W), z - (alongX ? W : L), x + (alongX ? L : W), z + (alongX ? W : L))) { console.warn('szene: kein Platz', h.id, 'Fassreihe'); return; }
+  for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const a = (i - (n - 1) / 2) * 0.74, b = (j - (rows - 1) / 2) * 0.74; place(N[(i + j) % 3], [x + (alongX ? a : b), 0, z + (alongX ? b : a)], R(0, 360)); }
+}
+function tireStack(x, z, n) { for (let k = 0; k < n; k++) place('tire_1', [x + R(-0.03, 0.03), k * 0.24, z + R(-0.03, 0.03)], R(0, 360)); }
+// Werkbank an der Wand mit Werkzeugkiste
+function bench(h, ...tags) { const s = bFns.table(h, ['toolbox_mx_1'], false), q = h.spots[h.spots.length - 1]; if (s) q.tags = tags; return s; }
+// Regallager: drei Reihen mit freien Gängen
+function warehouse(h) {
+  for (const dz of [-3.6, 0, 3.6]) for (const dx of [-2.6, 2.6]) {
+    if (!hput(h, dx < 0 ? 'metal_shelf_1' : 'metal_shelf_2', h.cx + dx, h.cz + dz, 0)) continue;
+    for (const a of [-1.15, -0.35, 0.45, 1.2]) shelfFill.push({ x: h.cx + dx + a, z: h.cz + dz, r: 0, names: ['supply_box_1', 'cardboard_box_1', 'supply_box_1', 'canned_food_3'], p: 0.85 });
+  }
+}
+function furnishHalls() {
+  const H = yard.halls, F = bFns; let h;
+  // A – Galeriehalle (Bild 1): Kistenlager links hinten, Fässer an der Wand, Feuertonne mit Bank in der Mitte
+  h = H.A; for (const d of [0, 2]) { const w = h.walls[d]; for (let z = h.z1 + 1.8; z < h.z2 - 1; z += 4) kit('platform_ax_2', w.face, 3.3, z, d === 2 ? 0 : 180, { collide: false }); }
+  crateGrid(h, h.x1 + 1.6, h.z1 + 1.6, 3, 2); barrelRow(h, h.x1 + 1.2, h.z2 - 3.4, 6, false); spot(h, h.x1 + 2.5, 0.02, h.z2 - 3.4, 'fuel');
+  if (h.put(h.cx, h.cz, 0.5)) fireBarrel(h.cx, h.cz); hput(h, 'bench_mx_1', h.cx, h.cz - 1.6, 0); hallPosters(h, 3); bench(h, 'note', 'gun'); F.locker(h);
+  big(h, 'electrical_equipment_2', 1.6, 0.9, { out: 0.05 }); kit('speaker_mx_1', h.x2 - 0.05, 3.2, h.cz + 5, -90, { collide: false, s: 1.6 }); hallLamps(h, [[h.cx - 4, h.cz - 4], [h.cx + 4, h.cz + 4]]);
+  // B – Turbinenhaus: Maschinen in einer Linie, Schaltschränke nebeneinander, Rohre dahinter
+  h = H.B; hallPipes(h, 1); for (const x of [-4.6, 0, 4.6]) hput(h, 'machinery_mx_1', h.cx + x, h.z1 + 0.65, 0);
+  for (const [n, z] of [['electrical_equipment_1', -5], ['electrical_equipment_2', -3.5], ['electrical_equipment_1', -2]]) hput(h, n, h.x2 - 0.45, h.cz + z, -90);
+  hput(h, 'tank_system_mx_1', h.x1 + 1.9, h.z2 - 1.9, 180); barrelRow(h, h.x2 - 2, h.z2 - 0.6, 3, true, 1); spot(h, h.x2 - 2, 0.02, h.z2 - 1.5, 'fuel'); hput(h, 'portal_mx_1', h.cx, h.cz - 0.5, 0, { s: 0.95 });
+  bench(h, 'note', 'battery'); hallPosters(h, 3); hallLamps(h, [[h.cx - 4, h.cz], [h.cx + 4, h.cz + 4], [h.cx, h.z1 + 3, 8]]);
+  // C – große Halle (Bild 3): Container und Käfig an der Nordwand, Prüfmaschinen in Linie, Kistenblock
+  h = H.C; hput(h, 'shipping_container_mx_2', h.x2 - 3.2, h.z1 + 1.5, 90); hput(h, 'cage_mx_1', h.cx - 1.6, h.z1 + 1.3, 0); for (const z of [14, 18.2]) hput(h, 'test_machine_mx_1', h.x1 + 1.9, z, 90);
+  crateGrid(h, h.x2 - 2.6, h.z2 - 5.8, 2, 4); if (h.put(h.cx + 2.2, h.cz + 1.4, 0.45)) fireBarrel(h.cx + 2.2, h.cz + 1.4); hput(h, 'bench_mx_1', h.cx + 2.2, h.cz + 3, 0); bench(h, 'note', 'gun'); hallPosters(h, 3); F.locker(h);
+  hallLamps(h, [[h.cx - 4, h.cz - 5], [h.cx + 4, h.cz + 5], [h.cx + 4, h.cz - 6, 7]]);
+  // D, E – schmale Maschinenhallen (Bild 2)
+  h = H.D; hallPipes(h, 0); for (const z of [15.4, 19.2, 23]) hput(h, 'machinery_mx_1', h.x2 - 0.65, z, -90); hput(h, 'electrical_equipment_1', h.x1 + 0.4, 18.2, 90); hput(h, 'electrical_equipment_1', h.x1 + 0.4, 19.6, 90); hput(h, 'electrical_equipment_2', h.x1 + 0.45, 21.1, 90);
+  bench(h, 'battery', 'note'); F.locker(h); barrelRow(h, h.x1 + 1.6, h.z1 + 0.6, 3, true, 1); spot(h, h.x1 + 1.6, 0.02, h.z1 + 1.5, 'fuel'); hallPosters(h, 3); hallLamps(h, [[h.cx, h.cz - 4], [h.cx, h.cz + 5, 7]]);
+  h = H.E; hallPipes(h, 0); for (const z of [26.6, 30, 33.4]) hput(h, 'distillery_mx_1', h.x2 - 1.2, z, -90); hput(h, 'electrical_equipment_2', h.x1 + 0.45, 31.2, 90); hput(h, 'electrical_equipment_1', h.x1 + 0.4, 32.8, 90);
+  barrelRow(h, h.x2 - 0.6, 42, 3, false, 1); spot(h, h.x2 - 1.5, 0.02, 42, 'fuel'); bench(h, 'note', 'loot'); F.locker(h); hallPosters(h, 3); hallLamps(h, [[h.cx, h.cz - 4], [h.cx, h.cz + 5, 7]]);
+  // F – Verladung: Lieferwagen wird beladen, Kistenblock gegenüber
+  h = H.F; hput(h, 'van_1', h.x1 + 3.6, h.z1 + 3.6, 180); crateGrid(h, h.x2 - 2.6, h.cz - 3.4, 2, 4); palletBoxes(h, h.x1 + 3.6, h.z2 - 1.2); palletBoxes(h, h.x1 + 1.6, h.z2 - 1.2, false); spot(h, h.x1 + 3.6, 0.02, h.cz - 0.3, 'battery'); bench(h, 'note', 'gun'); hallPosters(h, 3); F.locker(h);
+  hallLamps(h, [[h.cx - 4, h.cz - 4], [h.cx + 4, h.cz + 4]]);
+  // G – Lager, K – Depot: Regalreihen mit freien Gängen
+  h = H.G; warehouse(h); for (const x of [1.4, 3.2, 5]) palletBoxes(h, h.x1 + x, h.z1 + 0.9, x !== 3.2); hput(h, 'metal_crate_3', h.x2 - 0.9, h.z1 + 0.9); spot(h, h.x2 - 0.9, 1.13, h.z1 + 0.9, 'loot', 'gun'); bench(h, 'note', 'battery'); hallPosters(h, 3); hallLamps(h, [[h.cx - 4, h.cz + 5.4], [h.cx + 4, h.cz - 5.4], [h.cx, h.cz + 1.8, 8]]);
+  h = H.K; warehouse(h); for (const x of [6, 7.8, 9.6]) palletBoxes(h, h.x1 + x, h.z1 + 0.9, x !== 7.8); for (const x of [0.9, 2.2]) hput(h, 'metal_crate_3', h.x2 - x, h.z2 - 0.8); spot(h, h.x2 - 2.2, 1.13, h.z2 - 0.8, 'loot', 'gun'); bench(h, 'note', 'battery'); hallPosters(h, 3); hallLamps(h, [[h.cx - 4, h.cz + 5.4], [h.cx + 4, h.cz - 5.4], [h.cx, h.cz + 1.8, 8]]);
+  // H – Werkstatt: zwei Autos in der Mitte, Werkbänke, Spinde und Reifen an der Wand
+  h = H.H; hput(h, 'car_03', h.cx - 3.9, h.cz, 0); hput(h, 'car_01', h.cx + 3.9, h.cz, 180); hallPipes(h, 3);
+  if (h.block(h.x2 - 2.6, h.z1, h.x2, h.z1 + 1)) { tireStack(h.x2 - 0.5, h.z1 + 0.5, 5); tireStack(h.x2 - 1.36, h.z1 + 0.5, 4); tireStack(h.x2 - 2.2, h.z1 + 0.5, 2); }
+  spot(h, h.cx - 3.9, 0.02, h.cz + 3.3, 'battery'); spot(h, h.cx + 3.9, 0.02, h.cz + 2.9, 'battery'); bench(h, 'battery', 'loot'); bench(h, 'battery', 'note'); F.locker(h); big(h, 'electrical_equipment_1', 1.3, 0.7, { out: 0.03 }); barrelRow(h, h.cx, h.z2 - 0.6, 3, true, 1); hallPosters(h, 3);
+  hallLamps(h, [[h.cx - 3.9, h.cz], [h.cx + 3.9, h.cz]]);
+  for (const id in H) for (const s of H[id].spots) { s.hall = id; }
+}
+// ---------- Hof-Szenen: feste Gruppen an einer Hauswand. side = Wandseite des Feldes (c, r); u = längs der Wand, o = Abstand zur Wand
+const solids = yard.solids = [];
+function scene_(id, side, c, r) {
+  const [cx, cz] = ypos(c, r), rot = { n: 0, s: 180, w: 90, e: -90 }[side], sn = Math.round(Math.sin(rot * DEG)), cs = Math.round(Math.cos(rot * DEG));
+  const at = (u, o) => [cx - sn * 1.8 + u * cs + o * sn, cz - cs * 1.8 - u * sn + o * cs];
+  if (yt(c - sn, r - cs) === '.' || yt(c, r) !== '.') console.warn('szene: keine Wand', id, side, c, r);
+  const S = { at, rot,
+    o(name, u, o, dr = 0, q = {}) {
+      const [x, z] = at(u, o), g = place(name, [x, q.y || 0, z], rot + dr, { s: q.s, rx: q.rx, rz: q.rz, ...(q.flat ? { collide: false, shadow: false } : {}) }), b = new THREE.Box3().setFromObject(g);
+      if (q.flat || q.y > 0.05) return g;
+      const why = b.max.y - b.min.y > 6 ? '' : [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.min.x, b.max.z], [b.max.x, b.max.z]].some(([a, e]) => { const tx = (a - YX) / YT, tz = (e - YZ) / YT; if (yt(Math.floor(tx), Math.floor(tz)) !== '.') return true; return [[0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]].some(([i, k]) => yt(Math.floor((a + i - YX) / YT), Math.floor((e + k - YZ) / YT)) !== '.'); }) ? 'Wand'
+        : yard.edges.some(e => { if (!e.door) return false; const dx = b.min.x < e.x + (e.along ? 1.7 : 2) && b.max.x > e.x - (e.along ? 1.7 : 2), dz = b.min.z < e.z + (e.along ? 2 : 1.7) && b.max.z > e.z - (e.along ? 2 : 1.7); return dx && dz; }) ? 'Tür'
+          : (solids.find(k => k.b.min.x < b.max.x - 0.03 && k.b.max.x > b.min.x + 0.03 && k.b.min.z < b.max.z - 0.03 && k.b.max.z > b.min.z + 0.03) || {}).n;
+      if (why) { console.warn('szene: kein Platz', id, name, u, o, why); scene.remove(g); if (statics.includes(g)) statics.splice(statics.indexOf(g), 1); return null; }
+      solids.push({ n: id + ' ' + name, b }); return g;
+    },
+    spot(u, o, y, ...tags) { const [x, z] = at(u, o); yard.outSpots.push({ p: [x, y, z], hall: id, tags }); },
+    fire(u, o) { const [x, z] = at(u, o); fireBarrel(x, z); solids.push({ n: id + ' Feuer', b: new THREE.Box3(new THREE.Vector3(x - 0.36, 0, z - 0.36), new THREE.Vector3(x + 0.36, 1, z + 0.36)) }); },
+    lamp(u, o = 0.01) { const [x, z] = at(u, o), [lx, lz] = at(u, o + 0.55); kit('lamp_mx_2_on', x, 4.3, z, rot, { collide: false, s: 1.25 }); lamp([lx, 4.05, lz], 0xffb23c, 12, 15, { glow: 1.1, flick: 0.03 }); },
+  };
+  return S;
+}
+const SC = {
+  // 1 Laderampe: beladene Paletten in einer Reihe an der Wand
+  laden(id, side, c, r, n = 3) { const S = scene_(id, side, c, r); for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * 1.75; S.o('wood_pallet_1', u, 0.8); if (k % 3 === 1) { for (const a of [-0.36, 0.36]) for (const y of [0.2, 0.57]) S.o('cardboard_box_1', u + a, 0.6, 0, { y }); S.o('supply_box_1', u, 1.2, 0, { y: 0.2 }); S.spot(u + 0.36, 0.6, 0.95, 'note', 'loot'); } else S.o(k ? 'wooden_crate_hx_5' : 'wooden_crate_hx_2', u, 0.8, 0, { y: 0.2 }); } S.lamp(0); return S; },
+  // 2 Fasslager: Fässer in geraden Reihen, Gasflaschen daneben, eins ist umgekippt
+  fass(id, side, c, r, n = 7) { const S = scene_(id, side, c, r); for (let k = 0; k < n; k++) for (let j = 0; j < 2; j++) if (!(j && k === n - 1)) S.o(['metal_barrel_hr_1', 'metal_barrel_hr_1', 'metal_barrel_hr_2'][(k + j) % 3], (k - (n - 1) / 2) * 0.76, 0.45 + j * 0.76, R(0, 360) * 0); const e = n * 0.38 + 0.35; for (let k = 0; k < 4; k++) S.o('gas_cylinder_mx_1', e + k * 0.36, 0.28); S.o('metal_barrel_hr_1', n * 0.38 - 0.1, 2.1, 0, { rz: 90, y: 0.34 }); S.spot(e + 0.5, 0.85, 0.02, 'fuel', 'loot'); S.lamp(0); return S; },
+  // 5 Schlafplatz: Matratze an der Wand, Koffer, Hocker, Flaschen, Feuertonne davor
+  schlaf(id, side, c, r) { const S = scene_(id, side, c, r); S.o('old_mattress_mx_1', -0.2, 0.75); S.o('luggage_mp_1', 1.6, 0.3); S.o('stool_mx_1', 1.5, 1.5, 20); S.fire(0.1, 2.5); for (const [u, o] of [[1.35, 0.75], [1.5, 0.8], [1.22, 0.9]]) S.o('glass_bottle_1', u, o, 0, { flat: true }); S.o('canned_food_3', -1.75, 0.5, 0, { flat: true }); S.o('trash_2', -1.6, 1.9, 0, { flat: true }); S.spot(1.5, 1.5, 0.34, 'note', 'loot'); S.spot(-0.8, 0.75, 0.21, 'gun', 'loot'); return S; },
+  // 6 Müllecke
+  muell(id, side, c, r) { const S = scene_(id, side, c, r); S.o('ub_dumpster_lid_closed_blue', -2.6, 1.1, 90); S.o('ub_dumpster_full_lid_open_red', 2.6, 1.45, 90); S.o('ub_metaltrashcan_beaten', 5, 0.5); S.o('trash_1', 0, 0.9, 0, { flat: true }); S.o('trash_3', 0.1, 1.9, 40, { flat: true }); S.o('trash_2', 3.9, 1.5, 80, { flat: true }); S.o('cardboard_box_1', 0, 0.45, 8); S.spot(0, 0.45, 0.38, 'loot'); S.lamp(0); return S; },
+  // 7 Baustelle: Ziegel, Bretter, Betonrohr, Absperrung
+  bau(id, side, c, r) { const S = scene_(id, side, c, r); S.o('concrete_pipe_hm_1_middle', 2.6, 1.15, 90, { y: -0.3 }); for (const u of [-3.2, -1.7]) { S.o('wood_pallet_1', u, 0.75); for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) S.o('bricks_stacked_mx_1', u - 0.27 + i * 0.52, 0.32 + j * 0.37, 0, { y: 0.2 + k * 0.18 }); } for (let k = 0; k < 4; k++) S.o('wooden_board_1', -1.2 + (k % 2) * 0.06, 2.1 + (k & 1) * 0.02 + (k > 1 ? 0.3 : 0), 90, { y: 0.02 + (k % 2) * 0.03, flat: true }); S.o('gravel_pile_hr_2', -0.2, 0.9); S.o('ub_type_3_barrier_3_planks', -2.4, 2.9); S.spot(-0.1, 1.95, 0.06, 'loot'); return S; },
+  // Wachposten: Feuertonne mit Bank
+  wache(id, side, c, r) { const S = scene_(id, side, c, r); S.o('bench_mx_1', 0, 0.35); S.fire(0, 1.9); S.o('wooden_crate_3', 1.5, 0.5); return S; },
+};
+function dressYard(edges, doorAt) {
+  const at = (e, u, out, y = 0) => e.along ? [e.x + u, y, e.z + e.nz * (0.2 + out)] : [e.x + e.nx * (0.2 + out), y, e.z + u];
+  const nearDoor = e => edges.some(d => d.door && Math.hypot(d.x - e.x, d.z - e.z) < 5), nearGate = e => Math.abs(e.x) < 14 && e.z < -18, nearStart = e => Math.hypot(e.x - 2, e.z - 91) < 7;
+  const ye = edges.filter(e => e.face === 'yard' && !e.door && !(e.r === 0 && e.k === 'h' && yt(e.c, 0) === ' '));
+  let li = 0; const cab = []; yard.outSpots = [];
+  for (const e of ye) {
+    e.free = e.plain; const nd = nearDoor(e);
+    if (++li % 8 === 4) { const on = R() < 0.72; kit(RP(['lamp_mx_2_on', 'lamp_mx_4_on', 'lamp_mx_3_on']), ...at(e, 0, 0.01, 4.3), e.rot, { collide: false, s: 1.25 }); if (on) lamp(at(e, 0, 0.55, 4.05), 0xffb23c, 12, 15, { glow: 1.1, flick: R() < 0.25 ? 0.4 : 0.02 }); }
+    if (R() < 0.3) for (const u of [0]) kit('pipes_hr_1_horizontal_middle_1', ...at(e, u, 0.01, 2.95), e.rot, { collide: false, s: [2, 1, 1] });
+    if (R() < 0.13) { mount(RP(['poster_cx_5', 'poster_cx_12', 'poster_cx_15', 'poster_cx_9', 'poster_cx_13', 'poster_cx_11']), at(e, R(-1.4, 1.4), 0.1, 1.75), e.rot, { s: 1.3 }); e.free = false; }
+    // An den Mauern nur Fest-Installiertes: Rohre und einzelne Schaltschränke. Alles Bewegliche steht in den Szenen unten
+    if (!nearGate(e) && !nearStart(e) && !nd && e.plain) { const u = R(); if (u < 0.22) { kit('pipes_hr_5_middle', ...at(e, 0, 0.02, 0.55), e.rot, { collide: false }); e.free = false; } else if (u < 0.27) cab.push(e); }
+    if (e.free && R() < 0.12) { mount(RP(['graffiti_mx_1', 'graffiti_mx_2', 'graffiti_mx_4', 'graffiti_mx_5']), at(e, 0, 0.1, 1.5), e.rot); e.free = false; }
+  }
+  // ---------- Szenen: jede Ecke hat eine Aufgabe
+  const T = (c, r) => [YX + c * YT, YZ + r * YT];
+  const tower = T(20.2, 8.6); place('water_tower_hm_1', [tower[0], 0, tower[1]], 0, { s: 0.9 }); solids.push({ n: 'Wasserturm', b: new THREE.Box3(new THREE.Vector3(tower[0] - 3.3, 0, tower[1] - 3.3), new THREE.Vector3(tower[0] + 3.3, 3, tower[1] + 3.3)) });
+  let S;
+  { const [x, z] = T(19.4, 28.2); W.car = place('van_1', [x, 0, z], 205); solids.push({ n: 'Startwagen', b: new THREE.Box3().setFromObject(W.car) }); lamp([x - 1.7, 0.8, z - 2.8], 0xfff1c8, 5, 9, { glow: 0.6 }); lamp([x + 0.9, 0.8, z - 3.4], 0xfff1c8, 5, 9, { glow: 0.6 }); }
+  // Laderampen vor den Hallentoren, der Lieferwagen steht mit dem Heck zum Tor
+  S = SC.laden('Rampe A', 'n', 7, 4, 4); S.o('van_1', 3.2, 4.6, 90); S.spot(3.2 + 3.9, 4.6, 0.02, 'battery', 'loot');
+  S = SC.laden('Rampe G', 'e', 32, 21, 3); S = scene_('Rampe G', 'n', 29, 19); S.o('van_1', 2, 7.9, 0); S.spot(2.6, 3.9, 0.02, 'battery', 'loot');
+  SC.laden('Rampe K', 'n', 17, 23, 2);
+  // Fasslager mit Tanks
+  SC.fass('Fasslager West', 's', 6, 8, 8); S = scene_('Fasslager West', 'n', 5, 7); S.o('storage_tank_mx_1', 0.4, 1.2); S.o('storage_tank_mx_1', 5.6, 1.2); S = scene_('Fasslager West', 'w', 2, 7); S.o('tank_system_mx_1', 0, 1.8, 0);
+  SC.fass('Fasslager Mitte', 's', 25, 14, 6); SC.fass('Fasslager Süd', 's', 6, 28, 6);
+  // Containerplätze: parallel ausgerichtet, dazwischen schmale Gassen
+  yard.hollow = [];
+  const cont = (id, n, x, z, rot) => { const o = place(n, [x, 0, z], rot), b = new THREE.Box3().setFromObject(o); const hit = solids.find(k => k.b.min.x < b.max.x && k.b.max.x > b.min.x && k.b.min.z < b.max.z && k.b.max.z > b.min.z); if (hit && !(/hollow/.test(n) && / Container/.test(hit.n))) console.warn('szene: Container überschneidet', id, n, hit.n); solids.push({ n: id + ' Container', b });
+    if (/hollow/.test(n)) { const v = new THREE.Vector3(0.6, 0.12, -4.4).applyMatrix4(o.matrixWorld); yard.hollow.push({ p: [v.x, v.y, v.z], top: false, hall: id, tags: ['loot', 'gun'] }); } };
+  cont('Platz Südost', 'shipping_container_mx_1_1', 46.6, 85.55, 90); cont('Platz Südost', 'shipping_container_mx_1_hollow_1_1', 53.6, 89.8, -90); cont('Platz Südost', 'shipping_container_mx_2_1', 46.4, 94.4, 90); cont('Platz Südost', 'shipping_container_mx_2', 55.4, 85.55, 90);
+  cont('Platz West', 'shipping_container_mx_1_hollow_1', -44, 62.2, 90); cont('Platz West', 'shipping_container_mx_1_1', -44.6, 66.55, 90);
+  cont('Platz Ost', 'shipping_container_mx_1_hollow_1', 52.6, 2.8, 0); cont('Platz Ost', 'shipping_container_mx_2_1', 58.45, 1.2, 0); cont('Platz Ost', 'shipping_container_mx_2', 58.45, 6.9, 0);
+  // Schrottplatz: eingezäunt, Autowracks, Reifenstapel, Altmetall
+  S = scene_('Schrottplatz', 'w', 2, 10); S.o('car_04', 1.3, 1.5, 90); S.o('car_05', -4.9, 1.7, 90);
+  for (const [u, o, n] of [[-7.4, 0.55, 5], [-7.4, 1.45, 4], [-8.3, 0.55, 3], [-8.3, 1.45, 5]]) { const [x, z] = S.at(u, o); tireStack(x, z, n); solids.push({ n: 'Reifen', b: new THREE.Box3(new THREE.Vector3(x - 0.42, 0, z - 0.42), new THREE.Vector3(x + 0.42, 1.2, z + 0.42)) }); }
+  S.lamp(-7.9); for (let k = 0; k < 9; k++) S.o('scrap_metal_mx_1', -10 + (k % 3) * 0.5, 0.6 + Math.floor(k / 3) * 0.5, k * 47, { flat: true, s: 2.4 }); S.spot(-1.9, 2.2, 0.02, 'battery', 'loot'); S.spot(-9.4, 2.4, 0.02, 'loot', 'battery');
+  // Schlafplätze in geschützten Ecken
+  SC.schlaf('Schlafplatz Mitte', 'w', 9, 9); SC.schlaf('Schlafplatz Ost', 'n', 30, 12); SC.schlaf('Schlafplatz West', 'e', 4, 24); SC.schlaf('Schlafplatz Nord', 's', 13, 2);
+  // Müllecken
+  SC.muell('Müll Nord', 'n', 20, 13); SC.muell('Müll Mitte', 's', 22, 11); SC.muell('Müll Süd', 'n', 16, 26);
+  // Baustellen
+  SC.bau('Baustelle Süd', 's', 23, 27); SC.bau('Baustelle Südwest', 's', 10, 29); SC.bau('Baustelle Mitte', 'w', 9, 14);
+  // Wachposten mit Feuertonne
+  SC.wache('Posten Tor', 'n', 13, 0); SC.wache('Posten Start', 'w', 15, 28); SC.wache('Posten Turm', 's', 19, 10); SC.wache('Posten Süd', 's', 4, 19);
+  for (const e of cab) { const b = new THREE.Box3(new THREE.Vector3(e.x - 1.5, 0, e.z - 1.5), new THREE.Vector3(e.x + 1.5, 3, e.z + 1.5)); if (!solids.some(k => k.b.intersectsBox(b))) { place('electrical_equipment_1', at(e, 0, 0.02), e.rot); e.free = false; } }
+  for (const e of ye) { const p = at(e, 0, 0.8), b = new THREE.Box3(new THREE.Vector3(p[0] - (e.along ? 1.9 : 0.8), 0, p[2] - (e.along ? 0.8 : 1.9)), new THREE.Vector3(p[0] + (e.along ? 1.9 : 0.8), 3, p[2] + (e.along ? 0.8 : 1.9))); if (solids.some(k => k.b.intersectsBox(b))) e.free = false; }
+  // Rohrbrücken quer über die Gassen
+  for (const [c, r, rot] of [[10, 4.5, 0], [10, 5.5, 0], [22, 4.6, 0], [20.3, 13.5, 90], [21.3, 13.5, 90], [22.3, 13.5, 90], [28.6, 20.4, 90], [27.6, 20.4, 90], [11.3, 28.5, 90], [12.3, 28.5, 90]]) { const [x, z] = T(c, r); kit('pipe_dx_2', x, 0, z, rot, { collide: false }); boundary(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 9); }
+  // Stacheldrahtzäune verschachteln die großen Höfe
+  const fence = (c, r, n, alongX) => { for (let i = 0; i < n; i++) { const [x, z] = T(c + (alongX ? i * 0.9 + 0.45 : 0), r + (alongX ? 0 : i * 0.9 + 0.45)); place('fence_e_2', [x, 0, z], alongX ? 0 : 90); if (alongX) boundary(x - 1.8, z - 0.08, x + 1.8, z + 0.08, 9); else boundary(x - 0.08, z - 1.8, x + 0.08, z + 1.8, 9); } };
+  fence(16, 3, 4, true); fence(2, 9, 2, true); fence(18, 11, 3, true); fence(20, 19.95 + 1, 2, false); fence(28, 14, 3, true);
+  // Kulisse hinter den Mauern (dort kommt niemand hin)
+  const used = []; for (let r = 3; r < 34; r += 1) for (let c = -4; c < 38; c += 1) {
+    const inside = c > -1 && c < YW && r < YH; let ok = true; for (let a = -2; a <= 2 && ok; a++) for (let b = -2; b <= 2; b++) if (yt(c + a, r + b) !== ' ') { ok = false; break; }
+    if (!ok || used.some(u => Math.hypot(u[0] - c, u[1] - r) < 6)) continue; used.push([c, r]); const [x, z] = ypos(c, r), n = used.length % 4;
+    if (n === 0) place('boiler_hx_4', [x, 0, z], R(0, 360), { collide: false, s: 1.5 }); else if (n === 1) place('warehouse_mx_1', [x, 1, z], RP([0, 90, 180]), { collide: false, s: 0.95 }); else if (n === 2) place('warehouse_hl_1', [x, 1.5, z], RP([0, 90]), { collide: false }); else place('water_tower_hm_1', [x, 0, z], R(0, 90), { collide: false, s: 0.75 });
+  }
+  // Wassertürme und Kesseltürme direkt hinter den Dächern, damit man sie über die Mauern sieht
+  for (let r = 2; r < YH - 1; r++) for (let c = 1; c < YW - 1; c++) {
+    let ok = true; for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1; b++) if (yt(c + a, r + b) !== ' ') { ok = false; break; }
+    if (!ok || used.some(u => Math.hypot(u[0] - c, u[1] - r) < 4.5)) continue; used.push([c, r]); const [x, z] = ypos(c, r);
+    if (used.length % 3 === 0) place('water_tower_hm_1', [x, 0, z], R(0, 90), { collide: false, s: 0.7 }); else if (used.length % 3 === 1) place('boiler_hx_4', [x, 0, z], R(0, 360), { collide: false, s: 1.35 }); else place('roof_mh_4_a_1', [x, 6, z], RP([0, 90]), { collide: false, s: [1.2, 1.3, 1.6] });
+  }
+  yard.back = used.length;
+  // Schutt nur direkt an den Mauern, Gullydeckel in der Wegmitte – die Wege bleiben frei
+  for (let i = 0; i < 22; i++) { const e = RP(ye), p = at(e, R(-1.2, 1.2), 0.55), b = new THREE.Box3(new THREE.Vector3(p[0] - 0.7, 0, p[2] - 0.7), new THREE.Vector3(p[0] + 0.7, 1, p[2] + 0.7)); if (nearDoor(e) || solids.some(k => k.b.intersectsBox(b))) continue; deco(RP(['gravel_pile_hr_1', 'gravel_pile_hr_2', 'brick_mx_1', 'debris_bricks_mx_2']), [p[0], 0.01, p[2]], e.rot); }
+  for (let i = 0; i < 9; i++) { const [c, r] = RP(yard.tiles), [x, z] = ypos(c, r); if (!solids.some(k => k.b.containsPoint(new THREE.Vector3(x, 0.5, z)))) deco('drain_cover_2', [x, 0.01, z], 0); }
+  const tufts = []; for (const e of ye) for (let k = 0; k < 3; k++) if (R() < 0.7) { const p = at(e, R(-1.9, 1.9), R(0.05, 0.4)); tufts.push([p[0], 0, p[2], R(0, 6.3), R(0.5, 1.1)]); }
+  ['grass_1', 'grass_2', 'grass_4'].forEach((g, k) => scatter(g, tufts.filter((_, i) => i % 3 === k), { shadow: false }));
+  yard.plain = ye.filter(e => e.free && !nearDoor(e) && !nearGate(e) && !nearStart(e) && Math.hypot(e.x - 2, e.z - 91) > 30 && e.z > -8); yard.at = at;
+}
+
+// ---------- Verstecke: jedes Spiel andere Orte, wichtige Dinge nie im selben Gebäude
+function yardHide() {
+  // Jeder Gegenstand liegt dort, wo er hingehört – aber jedes Mal an einer anderen passenden Stelle
+  const pool = bShuffle([...Object.values(yard.halls).flatMap(h => h.spots.filter(s => s.p[1] < 1.6)), ...yard.outSpots, ...yard.hollow]), used = new Set(), usedH = new Set();
+  const get = (fresh, tag) => { const free = pool.filter(s => !used.has(s)), t = free.filter(s => (s.tags || ['loot']).includes(tag)); const s = t.find(s => !usedH.has(s.hall)) || t[0] || free.find(s => !usedH.has(s.hall)) || free[0]; if (!s) return [2, 0.02, 80]; used.add(s); usedH.add(s.hall); return s.p.slice(); };
+  return { get, pool };
+}
+const SAFE = {}; let safePos = null, safeZone = '', safeBad = 0;
+function buildSafe() {
+  for (const n in NAV) {
+    const N = NAV[n], lab = new Int32Array(N.g.length), size = [0]; let id = 0; const st = [];
+    for (let s = 0; s < N.g.length; s++) { if (!N.g[s] || lab[s]) continue; lab[s] = ++id; size[id] = 0; st.push(s); while (st.length) { const k = st.pop(), i = k % N.nx; size[id]++; for (const [q, ok] of [[k + 1, i < N.nx - 1], [k - 1, i > 0], [k + N.nx, 1], [k - N.nx, 1]]) if (ok && q >= 0 && q < lab.length && N.g[q] && !lab[q]) { lab[q] = id; st.push(q); } } }
+    // nur große, zusammenhängende Flächen zählen (Räume hinter noch geschlossenen Türen bleiben gültig)
+    // Flächen am Kartenrand liegen hinter den Mauern und gelten nie als begehbar (außer es ist die Hauptfläche)
+    const main = size.indexOf(Math.max(...size)), rim = new Set(); for (let i = 0; i < N.nx; i++) { rim.add(lab[i]); rim.add(lab[lab.length - 1 - i]); } for (let j = 0; j < N.nz; j++) { rim.add(lab[j * N.nx]); rim.add(lab[j * N.nx + N.nx - 1]); }
+    if (n === 'bunker') { const h = lab[navIdx(N, bunker.entry.x, bunker.entry.z)]; for (let k = 1; k < size.length; k++) if (rim.has(k) && k !== h) size[k] = 0; } else if (n !== 'metro' && n !== 'yard' && n !== 'forest') for (const k of rim) if (k !== main) size[k] = 0;
+    const mx = Math.max(...size), keep = new Uint8Array(lab.length); for (let k = 0; k < lab.length; k++) if (lab[k] && size[lab[k]] > (n === 'yard' ? mx * 0.5 : Math.min(mx * 0.5, 30 / (N.cs * N.cs)))) keep[k] = 1;
+    if (n === 'bunker') { const ok = new Set([lab[navIdx(N, bunker.entry.x, bunker.entry.z)], ...bunker.cells.map(c => lab[navIdx(N, c.x, c.z)]), ...Object.values(bunker.rooms).map(r => lab[nearestFree(N, navIdx(N, r.cx, r.cz))]), lab[nearestFree(N, navIdx(N, BX, -60))]]); for (let k = 0; k < keep.length; k++) keep[k] = lab[k] && ok.has(lab[k]) ? 1 : 0; }
+    const rad = Math.max(1, Math.round((n === 'metro' ? 2.5 : n === 'forest' ? 2 : 1.25) / N.cs)), out = new Uint8Array(lab.length);
+    for (let k = 0; k < keep.length; k++) if (keep[k]) { const i = k % N.nx, j = (k / N.nx) | 0; for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u < N.nx && w < N.nz) out[w * N.nx + u] = 1; } }
+    if (n === 'office' || n === 'city' || n === 'metro') { let a = 1e9, b = -1, c = 1e9, d = -1; for (let k = 0; k < keep.length; k++) if (keep[k]) { const i = k % N.nx, j = (k / N.nx) | 0; a = Math.min(a, i); b = Math.max(b, i); c = Math.min(c, j); d = Math.max(d, j); } for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) out[j * N.nx + i] = 1; }
+    // Hotel und Büro: gültig ist alles innerhalb der Außenwände
+    if (n === 'hotel' || n === 'office') { const [x0, z0, w] = n === 'hotel' ? [HX, HZ, HN * CS] : [OX, OZ, ON * OC]; for (let k = 0; k < out.length; k++) { const x = N.x0 + (k % N.nx + 0.5) * N.cs, z = N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs; if (x > x0 && x < x0 + w && z > z0 && z < z0 + w) out[k] = 1; } }
+    // Industriegebiet: gültig ist genau, was im Grundriss Hof oder Halle ist
+    if (n === 'yard') for (let k = 0; k < out.length; k++) { const x = N.x0 + (k % N.nx + 0.5) * N.cs, z = N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs; if (z > YZ) out[k] = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, b]) => yt(Math.floor((x + a - YX) / YT), Math.floor((z + b - YZ) / YT)) !== ' ') ? 1 : 0; }
+    SAFE[n] = { keep, out };
+  }
+}
+function updateSafe(dt) {
+  const p = player.pos, N = navFor(p); if (!N) return; const n = Object.keys(NAV).find(k => NAV[k] === N), k = navIdx(N, p.x, p.z), S = SAFE[n]; if (!S) return;
+  if (safeZone !== n) { safeZone = n; safePos = null; safeBad = 0; }
+  const low = p.y < groundY(p.x, p.z) - 1.2; if (n === 'metro' && !low && p.x > MX && p.x < MX + 30) return;
+  if (k >= 0 && S.keep[k] && !low) { safePos = safePos ? safePos.copy(p) : p.clone(); safeBad = 0; return; }
+  const inLift = lifts.some(L => Math.hypot(L.front.x - p.x, L.front.z - p.z) < 4) || (n === 'yard' || n === 'forest') && Math.abs(p.x) < 3 && p.z < -22 && p.z > -28;
+  if (!low && (k >= 0 && S.out[k] || inLift)) { safeBad = 0; return; }
+  safeBad += dt; if (safeBad > 0.15 && safePos) { p.copy(safePos); player.vel.set(0, 0, 0); safeBad = 0; yard.saved = (yard.saved || 0) + 1; }
+}

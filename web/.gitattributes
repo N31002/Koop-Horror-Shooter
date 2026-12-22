@@ -1,0 +1,5 @@
+# Dieser Ordner wird von Cloudflare gebaut: Dateien normal speichern, nicht über Git LFS
+* !filter !diff !merge !lockable
+*.jpg binary
+*.png binary
+*.mp3 binary

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiefenruh – Kapitel 1</title>
+<meta name="claude:search" content="Kapitel 1 eines 3D-Horrorspiels in der Ego-Perspektive im Browser: Industriegebiet, Wald, Bunker und ein Hotel-Labyrinth aus Zimmern, je drei Aufgaben, Kreaturen die lauern, patrouillieren und jagen, Jumpscares, Waffen zum Finden.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@600&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050607;--ink:#d9d4c7;--blood:#9e1b1b;--dim:#7d776b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:16px/1.5 "Special Elite",Georgia,serif}
+#view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+.layer{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px}
+.layer.on{display:flex}
+#start,#loading{background:radial-gradient(ellipse at 50% 60%,#1a1512 0,#050607 70%)}
+h1{font:700 clamp(40px,8vw,84px)/1.05 Oswald,Impact,sans-serif;letter-spacing:.04em;margin:0;color:#e8e1d0;text-shadow:0 0 30px #9e1b1b88}
+.sub{font-size:18px;color:var(--dim);margin:8px 0 28px}
+.keys{display:grid;grid-template-columns:auto auto;gap:6px 18px;text-align:left;font-size:15px;margin:0 auto 28px;max-width:520px}
+.keys b{font:500 14px Oswald,sans-serif;color:#e8e1d0;background:#1c1a17;border:1px solid #3a352d;border-radius:4px;padding:1px 8px;white-space:nowrap;justify-self:end}
+button{font:600 18px Oswald,sans-serif;letter-spacing:.05em;color:#f3ead8;background:var(--blood);border:0;border-radius:4px;padding:12px 28px;cursor:pointer;min-height:44px}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.small{font-size:13px;color:var(--dim);margin-top:18px;max-width:560px}
+#bar{width:min(420px,80vw);height:6px;background:#1c1a17;border-radius:3px;overflow:hidden;margin-top:18px}
+#bar i{display:block;height:100%;width:0;background:var(--blood)}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-align:center}
+#hud.on{display:block}
+#cross{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#e8e1d0aa;border-radius:50%}
+#prompt{position:absolute;left:0;right:0;top:58%;font:500 18px Oswald,sans-serif;letter-spacing:.04em;color:#f3ead8;text-shadow:0 2px 4px #000}
+#goal{position:absolute;left:0;right:0;top:16px;font-size:16px;color:#cfc7b4;text-shadow:0 2px 4px #000}
+#msg{position:absolute;left:0;right:0;top:44px;font-size:15px;color:#e6a0a0;text-shadow:0 2px 4px #000;transition:opacity .6s}
+#stats{position:absolute;left:20px;bottom:18px;font:500 15px Oswald,sans-serif;letter-spacing:.04em;text-shadow:0 2px 3px #000}
+#stats .row{display:flex;align-items:center;gap:10px;margin-top:6px}
+#stats .meter{width:150px;height:8px;background:#0008;border:1px solid #fff3}
+#stats .meter i{display:block;height:100%}
+#ammo{position:absolute;right:22px;bottom:18px;font:700 28px Oswald,sans-serif;text-shadow:0 2px 3px #000;text-align:right}
+#inv{position:absolute;left:22px;bottom:96px;font:500 14px Oswald,sans-serif;color:#cfc7b4;text-shadow:0 2px 3px #000;line-height:1.5}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+button.ghost{background:#2c2f32}
+#ammo small{display:block;font:500 14px Oswald,sans-serif;color:#cfc7b4}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,#a00 120%);opacity:0;transition:opacity .25s}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}
+#static{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen;background-size:256px 256px;image-rendering:pixelated}
+body.scaring #hud{display:none}
+body.scaring #view{filter:contrast(1.5) saturate(1.5)}
+#view{transform-origin:50% 50%}
+#note .paper{background:#e7dfc8;color:#231d15;width:min(420px,90vw);padding:34px 30px;transform:rotate(-2deg);box-shadow:0 20px 60px #000;font:600 26px/1.35 Caveat,cursive;text-align:left}
+#note .paper .big{font-size:40px;color:#7d1010;letter-spacing:.12em}
+#keypad .pad{background:linear-gradient(#3a3d40,#1f2123);border:2px solid #555;border-radius:10px;padding:18px;width:min(300px,90vw);box-shadow:0 20px 60px #000}
+#kdisp{font:700 34px "Courier New",monospace;letter-spacing:.35em;background:#0b1a0b;color:#7dff8a;border-radius:4px;padding:8px 0;margin-bottom:14px;text-shadow:0 0 8px #3f3}
+#kgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#kgrid button{background:#2c2f32;border:1px solid #666;font:700 22px Oswald,sans-serif;padding:10px 0;color:#ddd}
+#kgrid button.ok{background:#1e5a26}#kgrid button.del{background:#6a2020}
+#dead,#win{background:#000c}
+#dead h1{color:#c41a1a}
+.hint{font-size:14px;color:var(--dim);margin-top:12px}
+#tasks{position:absolute;right:20px;top:18px;width:min(330px,40vw);font:500 15px Oswald,sans-serif;letter-spacing:.03em;color:#d9d4c7;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,transparent,#0007 30%);padding:8px 10px 8px 30px;text-align:left}
+#tasks .mt{font-weight:700;font-size:13px;color:#b8433a;letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px}
+#tasks .task{display:flex;gap:9px;align-items:flex-start;line-height:1.35;margin:3px 0}
+#tasks .task i{flex:none;width:12px;height:12px;border:1.5px solid #d9d4c7;margin-top:4px}
+#tasks .task.ok{color:#7d776b;text-decoration:line-through}
+#tasks .task.ok i{background:#7d776b;border-color:#7d776b}
+#zone{position:fixed;left:0;right:0;top:30%;pointer-events:none;text-align:center;font:700 clamp(34px,6vw,64px)/1.1 Oswald,Impact,sans-serif;letter-spacing:.08em;color:#e8e1d0;text-shadow:0 0 30px #000,0 0 12px #9e1b1b88;opacity:0;transition:opacity 1.5s}
+#zone small{display:block;font:400 18px "Special Elite",serif;letter-spacing:.06em;color:#a49d8e}
+#timer{position:absolute;left:0;right:0;top:64px;font:700 26px Oswald,sans-serif;color:#ff4a3a;text-shadow:0 0 10px #000}
+#info{position:absolute;right:8px;bottom:4px;font:11px monospace;color:#fff4}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1s;display:flex;align-items:center;justify-content:center;font-size:20px;color:#a49d8e}
+.ws{margin-top:6px;display:flex;gap:5px}.ws b{font-weight:500;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #fff3;background:#0006;color:#a49d8e}.ws b.on{border-color:#d9d4c7;color:#fff;background:#9e1b1b88}
+#msg{top:auto;bottom:24%;font-size:17px;color:#e8d8c0;padding:0 15%}
+
+/* Menüs */
+.layer.menu{align-items:flex-start;justify-content:center;text-align:left;padding:6vh 8vw;background:linear-gradient(90deg,#030304f2 0,#030304d9 34%,#03030440 70%,transparent)}
+#pause.menu,#opts.menu,#ctrl.menu,#confirm.menu{background:linear-gradient(90deg,#030304f5 0,#030304e0 40%,#03030499)}
+.mpanel{max-width:440px;width:100%}
+.mpanel.wide{max-width:620px}
+.mpanel h1{font-size:clamp(48px,8vw,92px);letter-spacing:.08em}
+.mpanel h2{font:700 clamp(30px,4vw,44px)/1.1 Oswald,Impact,sans-serif;letter-spacing:.06em;margin:0 0 20px;color:#e8e1d0}
+.mpanel .sub{margin:6px 0 34px;letter-spacing:.06em}
+.mbtns{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:30px}
+.mbtns button{text-align:left;white-space:nowrap;background:none;border-radius:0;padding:8px 0 8px 18px;font:500 clamp(22px,2.6vw,28px) Oswald,sans-serif;letter-spacing:.08em;color:#bdb6a6;border-left:3px solid transparent;text-transform:uppercase;transition:color .15s,border-color .15s,padding .15s}
+.mbtns button:hover,.mbtns button:focus-visible{color:#fff;border-left-color:var(--blood);padding-left:26px;outline:none}
+.mbtns #go,.mbtns #resume{color:#f3ead8}
+.mpanel .keys{margin:0 0 28px;max-width:none}
+.mpanel .btns{justify-content:flex-start}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 3.5em;gap:14px 16px;align-items:center;margin-bottom:30px;font:500 17px Oswald,sans-serif;letter-spacing:.04em}
+.opts output{font:500 15px Oswald,sans-serif;color:var(--dim);text-align:right}
+.opts input[type=range]{width:100%;accent-color:#b02222;height:28px}
+.opts input[type=checkbox]{width:24px;height:24px;accent-color:#b02222;justify-self:start}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3em;font-size:15px}.layer.menu{padding:5vh 6vw}}
+@media(max-width:700px){.keys{font-size:13px}#stats .meter{width:100px}}
+body.inmenu #zone{visibility:hidden}
+/* Mehrspieler */
+[hidden]{display:none!important}
+#mp.menu{overflow:auto;justify-content:safe center;background:linear-gradient(90deg,#030304f5 0,#030304e0 45%,#03030488)}
+.mprow{display:flex;align-items:center;gap:14px;margin-bottom:18px;font:500 17px Oswald,sans-serif;letter-spacing:.04em}
+#mpname{flex:1;max-width:260px;font:500 18px Oswald,sans-serif;color:#f3ead8;background:#12110f;border:1px solid #3a352d;border-radius:4px;padding:9px 12px}
+#mpname:focus-visible{outline:2px solid #d9d4c7}
+#mpname,#chatin{min-height:44px}
+#mpbrowse h3{font:500 18px Oswald,sans-serif;letter-spacing:.05em;margin:26px 0 6px;color:#cfc7b4}
+#mp.room{padding:0;overflow:hidden;background:linear-gradient(180deg,#030304d0 0,transparent 24%,transparent 48%,#030304e8 74%)}
+#mproom{width:100%;height:100%;display:flex;flex-direction:column;padding:3vh 3vw}
+#mproom header{flex:1}#mproom h2{font:700 clamp(26px,4vw,44px)/1.1 Oswald,Impact,sans-serif;letter-spacing:.05em;margin:0;color:#e8e1d0;overflow-wrap:anywhere}#roomsub{margin:4px 0;color:#a49d8e}
+#count{position:absolute;left:0;right:0;top:24%;text-align:center;font:700 clamp(90px,20vh,190px)/1 Oswald,Impact,sans-serif;color:#e8e1d0;text-shadow:0 0 40px #9e1b1b;pointer-events:none}
+#slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 -3vw 2.2vh}
+.slot{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 6px;text-shadow:0 2px 4px #000}
+.slot b{font:500 clamp(16px,1.8vw,22px)/1.25 Oswald,sans-serif;letter-spacing:.03em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3ead8}
+.slot small{font-size:13px;color:#b5ad9c}.slot i{font:500 14px Oswald,sans-serif;letter-spacing:.04em;margin-top:5px;padding:2px 12px;border-radius:3px;background:#1c1a17d9;color:#b5ad9c}
+.slot i.rd{background:#2f5a2b;color:#eaf5e4}.slot i.lead{background:#7a1717;color:#f8e6dc}.slot.free b,.slot.free small{color:#8b8475}
+#roombar{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(190px,.8fr);gap:20px;align-items:end}
+#roomact{display:flex;flex-direction:column;gap:8px}#roomact .small{margin:0}#roomact button{padding:9px 18px}
+#chatlog{height:96px;overflow-y:auto;font-size:14px;line-height:1.45;overflow-wrap:anywhere;margin-bottom:6px}#chatlog p{margin:2px 0}#chatlog b{font:500 14px Oswald,sans-serif;color:#e0b48a}#chatlog .sys{color:#a49d8e}
+#chatform{display:flex;gap:8px}#chatin{flex:1;font:400 15px "Special Elite",serif;color:#f3ead8;background:#0b0a09d0;border:1px solid #3a352d;border-radius:4px;padding:8px 10px}#chatin:focus-visible{outline:2px solid #d9d4c7}#chatform button{padding:8px 14px;font-size:15px;background:#2c2f32}
+#chars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chr{display:flex;flex-direction:column;padding:0 0 5px;background:#12110fe0;border:2px solid #2a2721;border-radius:4px;overflow:hidden;text-align:center;letter-spacing:.02em}
+.chr img{width:100%;aspect-ratio:1/1;object-fit:cover;object-position:50% 20%;display:block;filter:saturate(.7) brightness(.75)}
+.chr b{font-weight:500;font-size:15px;margin-top:4px}.chr small{display:none}
+.chr:hover img,.chr.on img{filter:none}.chr.on{border-color:var(--blood);background:#241110}
+.chr:disabled{opacity:.35;cursor:not-allowed}
+button:disabled{opacity:.4;cursor:not-allowed}
+#mplist{margin-bottom:20px;min-height:52px}#mplist p{margin:4px 0}#mplist .sub{font-size:16px}
+#mplist .warn{color:#e0a08a}
+#mplist .game{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;margin:8px 0;padding:10px 14px;background:#1a1c1ee0;border:1px solid #3a352d;text-align:left}#mplist .game:hover:enabled{border-color:var(--blood)}
+.game small{display:block;font:400 14px "Special Elite",serif;letter-spacing:0;color:#a49d8e}.game b{font-weight:500}.faces{display:flex;gap:4px;flex:none}.faces img{width:34px;height:42px;object-fit:cover}
+#team{position:absolute;left:20px;top:18px;display:flex;flex-direction:column;gap:8px}
+.mate{display:flex;gap:9px;align-items:center;text-align:left;font:500 14px Oswald,sans-serif;letter-spacing:.03em;text-shadow:0 2px 3px #000}
+.mate img{width:34px;height:42px;object-fit:cover;border:1px solid #fff3}.mate .meter{width:104px;height:6px;margin-top:4px;background:#0008;border:1px solid #fff3}.mate .meter i{display:block;height:100%}
+.mate.down{color:#ff7a66}.mate.down img{filter:grayscale(1) brightness(.6)}
+#downed{position:absolute;left:0;right:0;top:36%;display:none;flex-direction:column;gap:8px;text-shadow:0 2px 6px #000}#downed.on{display:flex}
+#downed b{font:700 clamp(30px,5vw,52px) Oswald,Impact,sans-serif;letter-spacing:.06em;color:#d02a22}#downed span{font-size:17px}
+@media(max-width:760px){#roombar{grid-template-columns:1fr;gap:10px}#chatlog{height:54px}.chr img{aspect-ratio:2/1}#roomact{flex-flow:row wrap}#roomact .small{width:100%}#roomact button{flex:1;font-size:16px}.slot small{display:none}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="loading" class="layer on">
+  <h1>TIEFENRUH</h1>
+  <p class="sub">Lade Kapitel 1 …</p>
+  <div id="bar"><i></i></div>
+  <p class="small" id="loadtxt">0 MB</p>
+</div>
+
+<div id="start" class="layer menu">
+  <div class="mpanel">
+    <h1>TIEFENRUH</h1>
+    <p class="sub">Kapitel 1 · Anlage 7</p>
+    <nav class="mbtns">
+      <button id="go">Allein spielen</button>
+      <button id="mpbtn">Mehrspieler</button>
+      <button data-open="opts">Einstellungen</button>
+      <button data-open="ctrl">Steuerung</button>
+    </nav>
+    <p class="small">Mit Kopfhörern spielen. Du startest ohne Waffe – Waffen liegen auf den Karten. Rennen und Schüsse sind laut. Jede Karte hat mehrere Aufgaben. Im Mehrspieler seid ihr zu viert unterwegs.</p>
+  </div>
+</div>
+
+<div id="pause" class="layer menu">
+  <div class="mpanel">
+    <h1>PAUSE</h1>
+    <p class="sub" id="pausewhere">Kapitel 1</p>
+    <nav class="mbtns">
+      <button id="resume">Weiter</button>
+      <button data-open="opts">Einstellungen</button>
+      <button data-open="ctrl">Steuerung</button>
+      <button id="pcheck">Vom Checkpoint neu starten</button>
+      <button id="pmenu">Hauptmenü</button>
+    </nav>
+  </div>
+</div>
+
+<div id="mp" class="layer menu">
+  <div id="mpbrowse" class="mpanel wide">
+    <h2>Mehrspieler</h2>
+    <div class="mprow"><label for="mpname">Dein Name</label><input id="mpname" maxlength="16" autocomplete="off" placeholder="Name eingeben"></div>
+    <h3>Offene Lobbys</h3>
+    <div id="mplist" aria-live="polite"></div>
+    <div class="btns"><button id="mpnew">Lobby erstellen</button><button id="mpback" class="ghost">Zurück</button></div>
+  </div>
+  <div id="mproom" hidden>
+    <header><h2 id="roomname">Lobby</h2><p id="roomsub"></p></header>
+    <div id="count" aria-live="assertive"></div>
+    <div id="slots"></div>
+    <div id="roombar">
+      <div id="chars" role="group" aria-label="Figur wählen"></div>
+      <div id="chat"><div id="chatlog" role="log" aria-label="Chat"></div><form id="chatform"><input id="chatin" maxlength="120" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht"><button>Senden</button></form></div>
+      <div id="roomact"><p id="roominfo" class="small" aria-live="polite"></p><button id="mpinvite" class="ghost" hidden>Einladungslink kopieren</button><button id="mpready">Bereit</button><button id="mpstart" hidden>Spiel starten</button><button id="mpleave" class="ghost">Lobby verlassen</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="opts" class="layer menu">
+  <div class="mpanel wide">
+    <h2>Einstellungen</h2>
+    <div class="opts">
+      <label for="o_sens">Mausempfindlichkeit</label><input type="range" id="o_sens" min="0.3" max="2.5" step="0.05"><output id="v_sens"></output>
+      <label for="o_vol">Lautstärke</label><input type="range" id="o_vol" min="0" max="1" step="0.05"><output id="v_vol"></output>
+      <label for="o_fov">Sichtfeld</label><input type="range" id="o_fov" min="60" max="95" step="1"><output id="v_fov"></output>
+      <label for="o_bright">Helligkeit</label><input type="range" id="o_bright" min="0.6" max="1.8" step="0.05"><output id="v_bright"></output>
+      <label for="o_inv">Maus Y umkehren</label><input type="checkbox" id="o_inv"><output></output>
+      <label for="o_psx">PSX-Filter (grobe Pixel)</label><input type="checkbox" id="o_psx"><output></output>
+      <label for="o_mparms">Eigene Arme im Mehrspieler</label><input type="checkbox" id="o_mparms"><output></output>
+      <label for="o_low">Schwacher PC</label><input type="checkbox" id="o_low"><output id="v_low"></output>
+    </div>
+    <div class="btns"><button class="back">Zurück</button><button class="ghost" id="o_reset">Standard</button></div>
+  </div>
+</div>
+
+<div id="ctrl" class="layer menu">
+  <div class="mpanel wide">
+    <h2>Steuerung</h2>
+    <div class="keys">
+      <b>W A S D</b><span>Gehen</span>
+      <b>Leertaste</b><span>Springen</span>
+      <b>Shift</b><span>Rennen (laut, kostet Puste)</span>
+      <b>C / Strg</b><span>Ducken (leise)</span>
+      <b>E</b><span>Benutzen / Aufheben</span>
+      <b>F</b><span>Taschenlampe</span>
+      <b>1 / 2 / 3</b><span>Gewehr oder Nahkampf / Pistole / Fäuste</span>
+      <b>Q / Mausrad</b><span>Waffe wechseln</span>
+      <b>G</b><span>Waffe fallen lassen</span>
+      <b>Linke Maustaste</b><span>Zuschlagen / Schießen</span>
+      <b>Rechte Maustaste / V</b><span>Wegstoßen (Gegner taumeln zurück)</span>
+      <b>R</b><span>Nachladen</span>
+      <b>H</b><span>Verband benutzen</span>
+      <b>Esc</b><span>Pause (im Mehrspieler läuft das Spiel weiter)</span>
+    </div>
+    <div class="btns"><button class="back">Zurück</button></div>
+  </div>
+</div>
+
+<div id="confirm" class="layer menu">
+  <div class="mpanel">
+    <h2>Zum Hauptmenü?</h2>
+    <p class="sub">Dein Fortschritt in diesem Kapitel geht verloren.</p>
+    <div class="btns"><button id="c_yes">Ja, zum Hauptmenü</button><button class="ghost back">Abbrechen</button></div>
+  </div>
+</div>
+
+<div id="note" class="layer"><div class="paper" id="notetxt"></div><p class="hint">[E] oder Klick zum Schließen</p></div>
+
+<div id="keypad" class="layer"><div class="pad"><div id="kdisp">____</div><div id="kgrid"></div></div><p class="hint">Ziffern tippen oder klicken · Enter bestätigt · Esc schließt</p></div>
+
+<div id="dead" class="layer"><h1>DU BIST TOT</h1><p class="sub" id="deadtxt"></p><div class="btns"><button id="retry">Vom Checkpoint</button><button id="fresh" class="ghost">Ganz neu</button></div></div>
+
+<div id="win" class="layer"><h1>KAPITEL 1 GESCHAFFT</h1><p class="sub" id="wintxt"></p><button id="again">Nochmal spielen</button></div>
+
+<div id="hud">
+  <div id="cross"></div>
+  <div id="tasks"></div>
+  <div id="timer"></div>
+  <div id="team"></div>
+  <div id="downed"><b>DU BIST AM BODEN</b><span id="downt"></span></div>
+  <div id="msg"></div>
+  <div id="prompt"></div>
+  <div id="stats">
+    <div class="row"><span>LEBEN</span><div class="meter"><i id="hp" style="background:#b32020"></i></div></div>
+    <div class="row"><span>LAMPE</span><div class="meter"><i id="bat" style="background:#d8c878"></i></div></div>
+    <div class="row"><span>PUSTE</span><div class="meter"><i id="sta" style="background:#8aa0b8"></i></div></div>
+  </div>
+  <div id="ammo"></div>
+  <div id="inv"></div>
+  <div id="info"></div>
+</div>
+<div id="zone"></div>
+<div id="fade"><span id="fadetxt"></span></div>
+<div id="hurt"></div><div id="flash"></div><div id="static"></div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"
+}}
+</script>
+<script type="module" src="ch1.js"></script>
+</body>
+</html>

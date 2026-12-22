@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tiefenruh",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Jede Anfrage geht zuerst durch die Passwortprüfung
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "durable_objects": { "bindings": [ { "name": "RAUM", "class_name": "Raum" }, { "name": "WACHE", "class_name": "Wache" } ] },
+  "migrations": [ { "tag": "v1", "new_sqlite_classes": ["Raum", "Wache"] } ]
+  // Das Passwort steht nicht hier, sondern als Secret PASSWORT bei Cloudflare. Ohne das Secret bleibt die Seite gesperrt.
+}
