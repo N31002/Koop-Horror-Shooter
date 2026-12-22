@@ -11,23 +11,23 @@ const MAPS = [
     { id: 'gate', text: () => flags.gateOpen ? 'Lauf durch das Nordtor' : 'Halte durch, bis das Tor offen ist' },
   ] },
   { id: 'forest', name: 'Wald', sub: 'Der Pfad zur Anlage 7', tasks: [
-    { id: 'house', text: () => 'Folge den Laternen zum Forsthaus' },
-    { id: 'store', text: () => 'Über die Mauer zur Straße und durch den Laden' },
-    { id: 'mine', text: () => 'Hinter dem Laden durch den alten Stollen' },
-    { id: 'siren', text: () => 'Leg in der Kirche den Notstrom der Anlage 7 um' },
+    { id: 'house', text: () => 'Erreiche die Anlage 7' },
+    { id: 'store', text: () => 'Erreiche die Anlage 7' },
+    { id: 'mine', text: () => 'Erreiche die Anlage 7' },
+    { id: 'siren', text: () => 'Schalte den Notstrom ein' },
     { id: 'bdoor', text: () => 'Halte durch, bis die Bunkertür offen ist' },
-    { id: 'run', text: () => 'Hinten aus der Kirche raus und zum roten Licht!' },
+    { id: 'run', text: () => 'Raus hier, in den Bunker!' },
   ] },
   { id: 'bunker', name: 'Bunker', sub: 'Anlage 7 · unter dem Wald', tasks: [
-    { id: 'lager', text: () => 'Folge der gelben Linie' },
-    { id: 'werk', text: () => 'Durch den Schlafsaal in die Werkstatt' },
-    { id: 'levers', text: () => 'Schalte im Generatorraum den Strom ein', target: () => W.leverA.o.position },
+    { id: 'lager', text: () => 'Schalte den Strom ein' },
+    { id: 'werk', text: () => 'Schalte den Strom ein' },
+    { id: 'levers', text: () => 'Schalte den Strom ein', target: () => W.leverA.o.position },
     { id: 'schott', text: () => 'Halte durch, bis das Schott offen ist' },
-    { id: 'card', text: () => 'Durch den Arrest · hol die Schlüsselkarte aus dem Funkraum', target: () => W.cardObj.position },
-    { id: 'hall', text: () => 'Weiter in die Tresorhalle' },
-    { id: 'vault', text: () => 'Öffne den Tresor mit der Karte', target: () => W.cardReader.position },
+    { id: 'card', text: () => 'Finde die Schlüsselkarte', target: () => W.cardObj.position },
+    { id: 'hall', text: () => 'Öffne den Tresor' },
+    { id: 'vault', text: () => 'Öffne den Tresor', target: () => W.cardReader.position },
     { id: 'vhold', text: () => 'Halte durch, bis der Tresor offen ist' },
-    { id: 'lift', text: () => 'Durch den Tresor und in den Aufzug!', target: () => W.liftB.panel.position },
+    { id: 'lift', text: () => 'Fahr mit dem Aufzug nach oben', target: () => W.liftB.panel.position },
   ] },
   { id: 'hotel', name: 'Hotel Tiefenruh', sub: 'Keller · Gästezimmer', tasks: [
     { id: 'key', text: () => 'Hol den Generalschlüssel an der Rezeption', target: () => W.masterKey.position },
@@ -183,7 +183,7 @@ function setupGame() {
     put('a', 22.4, -93.2, 0.1); put('a', 32.4, -92.4, 0.1); put('v', 16, -94.6, 0.1); put('a', 48.6, -113.4); put('v', 47.6, -117.4); put('a', -20.6, -107.2, 0.04);
     // vor dem großen Angriff liegt genug für alle bereit
     put('a', -39.6, -139, 0.1); put('a', -38.8, -138.6, 0.1); put('v', -33.4, -138.8, 0.1); put('v', -34, -138.2, 0.1); put('a', -31.6, -142.4, 0.1); put('a', 22.4, -129); put('v', 21, -132.6); }
-  W.openBunker = () => { if (flags.bunkerDoor) return; flags.bunkerDoor = true; forestRun.hold = 0; complete('bdoor', '<b>Die Bunkertür ist offen! Raus hier, zum roten Licht!</b>'); play('heavy_door_lock-unlock_1', 1); W.bunkerLamp.on = 1; bunker.outerTarget = 1; };
+  W.openBunker = () => { if (flags.bunkerDoor) return; flags.bunkerDoor = true; forestRun.hold = 0; complete('bdoor', '<b>Die Bunkertür ist offen! Raus hier!</b>'); play('heavy_door_lock-unlock_1', 1); W.bunkerLamp.on = 1; bunker.outerTarget = 1; };
   addInteract(W.churchBox.o, () => flags.siren ? 'Notstrom läuft' : 'Notstrom der Anlage 7 einschalten', () => {
     if (flags.siren) return; flags.siren = true; forestRun.hold = 60; forestRun.wave = 0; complete('house'); complete('store'); complete('mine'); complete('siren', 'Die Sirene heult durch den Wald. <b>Haltet durch!</b>');
     play('lever_1', 1); W.churchBoxLamp.color.set(0x2aff5a); noise(player.pos, 60);
@@ -195,9 +195,9 @@ function setupGame() {
   addInteract(LV.m.o, () => LV.done ? 'Strom ist an' : 'Haupthebel umlegen', () => {
     if (LV.done) return; LV.done = true; play('lever_1', 1); play('blunt_hit_metal', 0.6); noise(player.pos, 40); LV.m.o.rotation.z += 0.3; powerBunker();
   }, { range: 2.4, radius: 0.5 });
-  W.openSchott = () => { if (flags.schott) return; flags.schott = true; bunkerRun.hold = 0; complete('schott', '<b>Das Schott ist offen! Weiter, der gelben Linie nach!</b>'); play('heavy_door_lock-unlock_1', 1); playAt(new THREE.Vector3(bunker.gate.x, 1.5, bunker.gate.z), 'heavy_door_open-close_1', 1.2, 14); bunker.gate.target = 1; W.gateLampB.color.set(0x2aff5a); W.gateLampB.flick = 0; };
+  W.openSchott = () => { if (flags.schott) return; flags.schott = true; bunkerRun.hold = 0; complete('schott', '<b>Das Schott ist offen! Weiter!</b>'); play('heavy_door_lock-unlock_1', 1); playAt(new THREE.Vector3(bunker.gate.x, 1.5, bunker.gate.z), 'heavy_door_open-close_1', 1.2, 14); bunker.gate.target = 1; W.gateLampB.color.set(0x2aff5a); W.gateLampB.flick = 0; };
   W.openVault = () => {
-    if (flags.vaultOpen) return; flags.vaultOpen = true; bunkerRun.hold = 0; complete('vhold', '<b>Der Tresor ist offen! Rein da, zum Aufzug!</b>'); play('heavy_door_lock-unlock_1', 1); bunker.vault.target = 1; W.cardLamp.color.set(0x2aff5a);
+    if (flags.vaultOpen) return; flags.vaultOpen = true; bunkerRun.hold = 0; complete('vhold', '<b>Der Tresor ist offen! Rein da!</b>'); play('heavy_door_lock-unlock_1', 1); bunker.vault.target = 1; W.cardLamp.color.set(0x2aff5a);
     flags.liftB = true; setTimeout(() => { flags.liftReady = true; W.liftB.lamp.on = 1; liftOpen(W.liftB); }, 2500);
   };
   W.cardObj = pickup('keycard_1_authorization_level_2', bunker.cardPos, 'Schlüsselkarte nehmen', () => { inv.card = true; complete('card', 'Schlüsselkarte „Stufe 2“. Damit geht der Tresor auf.'); flickerT = 1.6; play('monster_approaching_distant_1', 0.8); }, { s: 2.2, r: 20, color: 0x9ad0ff });
@@ -576,7 +576,7 @@ function updateWorld(dt, t) {
     if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! REIN DA und Knopf drücken!</b>', 5); }
     $('timer').textContent = flags.exitOpen ? '' : 'Aufzug: ' + Math.ceil(Math.max(0, finale.t)) + ' s';
   } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : bunkerRun.hold > 0 ? (bunkerRun.stage === 1 ? 'Schott' : 'Tresor') + ' offen in ' + Math.ceil(bunkerRun.hold) + ' s' : flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
-  updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHorde(dt); cleanCorpses();
+  updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHorde(dt); cleanCorpses(dt);
   // Kartenwechsel Hof → Wald
   if (mapIdx === 0 && flags.gateOpen && player.pos.z < -33 && mpOnce('M1')) mapStart(1, new THREE.Vector3(0, 0, -30), 0);
   // Atmosphäre

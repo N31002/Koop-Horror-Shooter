@@ -7,7 +7,15 @@ const ZKINDS = ['z_man', 'z_woman', 'z_cop', 'z_nurse', 'z_mech', 'z_haz'];
   for (const [k, h] of [['z_man', 1.76], ['z_woman', 1.68], ['z_cop', 1.84], ['z_nurse', 1.69], ['z_mech', 1.8], ['z_haz', 1.85]]) { MCFG[k] = { ...base, h }; SCARE[k] = { anim: 'Attack2', rate: 1, height: h, dist: 0.7, at: 0.2 }; } }
 const mkMon = (kind, pos, opts) => MCFG[kind].z ? new Zombie(kind, pos, opts) : new Monster(kind, pos, opts);
 // Bewegungen gelten für alle Figuren gemeinsam (gleiches Skelett)
+// Ausschnitte aus den langen Aufnahmen: [Quelle, von, bis] in Sekunden
+const ZCUT = { Attack: ['Attack', 0.35, 1.75], Attack3: ['Attack3', 0.5, 2.3], Punch2: ['Punch2', 0.6, 2.2], Kick: ['Kick', 0.3, 1.7], Kick2: ['Kick2', 0.55, 2], Headbutt: ['Headbutt', 0.2, 1.8], NeckBite: ['NeckBite', 0.5, 3.2], Scream: ['Scream', 0.3, 2.3],
+  BiteUp: ['Bite', 4.7, 6.5], Stagger: ['Stumble', 0.2, 1.9], Stumble: ['Stumble', 1.9, 3.87], StandUp2: ['StandUp2', 0, 4], StandUp3: ['StandUp3', 0, 3.4], Turn: ['Turn', 0.7, 2.2], Trans2: ['Trans2', 0, 5], Death: ['Death', 0.15, 2.5], Dying: ['Dying', 0.2, 3.1] };
+// Angriffe: [Tempo, Treffer nach s, Ende nach s, Schaden]
+const ZATK = { Attack: [1.6, 0.45, 0.87, 4], Attack2: [1.2, 0.36, 0.85, 4], Attack3: [2, 0.48, 0.9, 5], Punch2: [1.5, 0.45, 1.05, 4], Kick: [1.3, 0.44, 1.05, 4], Kick2: [1.4, 0.46, 1.03, 5], Headbutt: [1.5, 0.47, 1.05, 4], NeckBite: [2, 0.55, 1.33, 6], Bite2: [1.9, 0.42, 1.05, 4] };
+// Natürliches Tempo der Gangarten in m/s: danach richtet sich die Abspielgeschwindigkeit, damit die Füße nicht rutschen
+const ZGAIT = { Run: 2.65, Run2: 2.65, RunCrawl: 1.97, Walk: 0.29, Walk2: 0.48, Walk3: 0.29, Crawl: 0.37 }, ZIDLE = ['Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6'], ZUP = /^Idle[56]$/, ZLOW = /^(Crawl|RunCrawl|Bite|Bite2|BiteUp|StandUp|Stumble$)/;
 function zombieClips(A) {
+  for (const [n, [q, a, b]] of Object.entries({ ...ZCUT })) { const s = A[q].src || A[q], st = s.d / (s.n - 1), i = Math.round(a / st), j = Math.min(s.n - 1, Math.round(b / st)), o = { d: (j - i) * st, n: j - i + 1, p: s.p.slice(i * 3, j * 3 + 3), q: {}, src: s }; for (const k in s.q) o.q[k] = s.q[k].slice(i * 4, j * 4 + 4); A[n] = o; }
   const clips = Object.entries(A).map(([name, a]) => { const t = Array.from({ length: a.n }, (_, i) => a.d * i / (a.n - 1)), tr = [new THREE.VectorKeyframeTrack('pelvis.position', t, a.p.map(v => v / 1e4))]; for (const b in a.q) tr.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', t, a.q[b].map(v => v / 1e4))); return new THREE.AnimationClip(name, a.d, tr); });
   for (const k of ZKINDS) if (gltfs[k]) { gltfs[k].animations = clips; gltfs[k].scene.traverse(o => { if (o.isMesh) o.material.side = THREE.FrontSide; }); }
 }
@@ -37,17 +45,56 @@ const _h1 = new THREE.Vector3(), _h2 = new THREE.Vector3(), _h3 = new THREE.Vect
 const attackers = z => { let n = 0; for (const m of monsters) if (m !== z && m.state === 'attack' && m.cfg.z && m.tg === z.tg) n++; return n; };
 class Zombie extends Monster {
   constructor(kind, pos, opts = {}) {
-    super(kind, pos, opts); this.cfg.run *= opts.net ? 1 : rnd(0.88, 1.12); this.runA = Math.random() < 0.5 ? 'Run' : 'Run2'; this.cfg.runA = this.runA; this.cfg.idle = Math.random() < 0.5 ? 'Idle' : 'Idle2'; this.cfg.walkA = Math.random() < 0.5 ? 'Walk' : 'Walk2'; this.cfg.walkRate = this.cfg.walkA === 'Walk' ? 1.7 : 1.1;
+    super(kind, pos, opts); const c = this.cfg, r = Math.random(), h = !!opts.horde;
+    // Gangart: rennen, auf allen vieren hetzen, schlurfen oder kriechen
+    this.gait = r < (h ? 0.76 : 0.6) ? 'run' : r < (h ? 0.89 : 0.73) ? 'four' : r < (h ? 0.96 : 0.92) ? 'slow' : 'crawl';
+    c.walkA = pick(['Walk', 'Walk2', 'Walk3']); c.idle = pick(ZIDLE);
+    if (this.gait === 'run') { c.runA = pick(['Run', 'Run2']); c.run = opts.net ? c.run : c.run * rnd(h ? 0.85 : 0.72, 1.12); }
+    if (this.gait === 'four') { c.runA = 'RunCrawl'; c.run = rnd(3.9, 4.6); }
+    if (this.gait === 'slow') { c.runA = c.walkA; c.run = c.walkA === 'Walk2' ? rnd(1.15, 1.4) : rnd(0.8, 0.95); }
+    if (this.gait === 'crawl') { c.runA = c.walkA = c.idle = 'Crawl'; c.run = rnd(0.85, 1.05); }
+    c.walkRate = c.walkA === 'Walk2' ? 1.15 : c.walkA === 'Crawl' ? 1 : 1.6; c.walk = ZGAIT[c.walkA] * c.walkRate; this.act = null; this.pose = '';
     this.horde = !!opts.horde; this.enter = opts.enter || null; this.wpT = 0; this.off0 = rnd(-0.5, 0.5);
     this.model.traverse(o => { if (o.name === 'head') this.headB = o; else if (o.name === 'pelvis') this.pelB = o; else if (o.name === 'neck_01') this.neckB = o; else if (o.name === 'calf_l') this.legL = o; else if (o.name === 'calf_r') this.legR = o; });
-    if (this.state !== 'gone') { if (this.horde) this.startChase(); else if (this.cur) { this.cur = null; this.play(this.cfg.idle, 0, rnd(0.7, 1)); this.cur.time = rnd(0, 3); } }
+    if (this.state !== 'gone') { if (this.horde) this.startChase(); else if (!opts.net) this.settle(); }
   }
-  startChase() { this.state = 'chase'; this.t = 0; this.lostT = 0; this.play(this.cfg.runA, 0.15, 1.75 * this.cfg.run / 4.7); }
+  // Ausgangslage: liegt am Boden, frisst, krümmt sich oder steht einfach da
+  settle() {
+    const r = Math.random(), c = this.cfg; this.cur = null;
+    if (this.gait === 'crawl') this.play('Crawl', 0, 0.2);
+    else if (r < 0.12) { this.pose = 'lie'; this.riseA = pick(['StandUp', 'StandUp2', 'StandUp3']); this.play(this.riseA, 0, 0, true); }
+    else if (r < 0.24) { this.pose = 'feed'; this.play('Bite2', 0, rnd(0.8, 1.1)); }
+    else if (r < 0.32) { this.pose = 'pain'; this.play('Agony', 0, rnd(0.85, 1.1)); }
+    else this.play(c.idle, 0, rnd(0.7, 1));
+    if (this.pose !== 'lie') this.cur.time = rnd(0, 2);
+  }
+  low() { return ZLOW.test(this.an ? this.an[0] : ''); }
+  hitCenter(out) { return this.low() ? out.set(this.pos.x, this.pos.y + 0.4, this.pos.z) : super.hitCenter(out); }
+  // stehen bleiben: anders dastehen, sich aufrichten oder am Boden etwas fressen
+  rest(walked) {
+    const c = this.cfg; if (this.gait === 'crawl') return this.play('Crawl', 0.4, 0.2); const up = this.an && ZUP.test(this.an[0]), idle = () => this.play(c.idle, 0.4, 0.9); c.idle = pick(ZIDLE);
+    if (!walked && Math.random() < 0.15) { this.waitT = 9; return this.doAct('Bite', 1, idle, { fade: 0.35 }); }
+    if (ZUP.test(c.idle) && !up) { this.waitT = 9; return this.doAct('Trans2', 1.2, idle, { fade: 0.4 }); }
+    if (up && !ZUP.test(c.idle)) return this.doAct('Trans', 0.9, idle, { fade: 0.3 }); idle();
+  }
+  // feste Bewegung bis zum Ende abspielen, danach weiter mit then
+  doAct(name, rate, then, o = {}) { this.play(name, o.fade ?? 0.15, rate, true); const d = this.cur.getClip().duration / rate; this.act = { t: d, d, then, v: o.v || 0, turn: (o.turn || 0) / d }; }
+  // aufschrecken: erst aufstehen, aufrichten oder schreien, dann los
+  wake(first) {
+    const p = this.pose; this.pose = ''; this.state = 'chase'; this.t = 0; this.lostT = 0; const go = () => this.startChase();
+    if (p === 'lie') return this.doAct(this.riseA, { StandUp: 1.7, StandUp2: 2.1, StandUp3: 1.9 }[this.riseA], go, { fade: 0 });
+    if (p === 'feed') return this.doAct('BiteUp', 1.7, go);
+    if (this.gait !== 'crawl' && !this.stun) { if (this.an && ZUP.test(this.an[0])) return this.doAct('Trans', 1.6, go); if (first && Math.random() < 0.35) return this.doAct('Scream', 1.6, go); }
+    go();
+  }
+  // hinfallen und wieder hochkommen
+  fall(v = 0) { this.state = 'chase'; this.t = 0; this.doAct('Stumble', 1.7, () => this.doAct('StandUp3', 1.9, () => this.startChase(), { fade: 0.25 }), { v }); }
+  startChase() { const c = this.cfg; this.act = null; this.pose = ''; this.state = 'chase'; this.t = 0; this.lostT = 0; this.play(c.runA, 0.2, c.run / ZGAIT[c.runA]); }
   hear(p, r) { if (this.state === 'chase' || this.state === 'attack' || !this.alive()) return; if (this.pos.distanceTo(p) < r * 0.75) this.alert(); }
   // wer einen Spieler sieht, reißt die Nachbarn mit
   alert() {
-    if (!this.alive() || this.state === 'chase' || this.state === 'attack') return; play3D(this.group, this.cfg.roar, 1.1, 5, rnd(0.9, 1.15)); this.startChase(); let n = 0;
-    for (const m of monsters) if (m !== this && m.cfg.z && m.alive() && m.state !== 'chase' && m.state !== 'attack' && n < 4 && m.pos.distanceTo(this.pos) < 6) { n++; m.startChase(); }
+    if (!this.alive() || this.state === 'chase' || this.state === 'attack') return; play3D(this.group, this.cfg.roar, 1.1, 5, rnd(0.9, 1.15)); this.wake(true); let n = 0;
+    for (const m of monsters) if (m !== this && m.cfg.z && m.alive() && m.state !== 'chase' && m.state !== 'attack' && n < 4 && m.pos.distanceTo(this.pos) < 6) { n++; m.wake(); }
   }
   // Kopf vor Körper: { d, head }
   rayHit(r) {
@@ -57,7 +104,20 @@ class Zombie extends Monster {
     for (const l of [this.legL, this.legR]) if (r.distanceSqToSegment(pe, l.getWorldPosition(_h3), null, null) < 0.02) return { d: pe.distanceTo(r.origin), head: false };
     return null;
   }
-  damage(n, shot, dir, power) { if (shot && !MP.fromNet && n >= 2) { play3D(this.group, 'bones_breaking_1', 0.9, 4, 1.2); if (this.headB) { spawnBlood(this.headB.getWorldPosition(new THREE.Vector3())); } } super.damage(n, shot, dir, power); }
+  damage(n, shot, dir, power) { this.cfg.hit = this.low() ? null : pick(['Hit', 'Hit2', 'Stagger']); if (this.alive() && this.act && !this.low() && !(MP.on && !MP.host)) this.act = null; this.headKill = n >= 2; if (shot && !MP.fromNet && n >= 2) { play3D(this.group, 'bones_breaking_1', 0.9, 4, 1.2); if (this.headB) { spawnBlood(this.headB.getWorldPosition(new THREE.Vector3())); } } super.damage(n, shot, dir, power); }
+  shoved(dir) {
+    const own = !MP.on || MP.host, low = this.low(); this.cfg.hit = low ? null : pick(['Hit', 'Hit2', 'Stagger']);
+    if (own && this.pose) { this.knock(dir, 3); play3D(this.group, 'blunt_hit_body', 1, 3); if (MP.on && !MP.fromNet) mpEv('v', this.nid || 0, Math.round(dir.x * 100), Math.round(dir.z * 100)); return this.alert(); }
+    const act = this.act; super.shoved(dir); if (!own || !this.alive()) return; if (low) { this.act = act; if (!act) this.play(this.cfg.runA, 0.1, 0.4); return; }
+    this.act = null; if (Math.random() < 0.35) { this.stun = 0; this.wasStun = false; this.fall(); }
+  }
+  // manche brechen in Ruhe zusammen, die anderen übernimmt sofort die Physik
+  die() {
+    const h = this.hitDir, N = navFor(this.pos), fx = Math.sin(this.dir), fz = Math.cos(this.dir), back = h && h.x * fx + h.z * fz > 0.2, s = back ? 1.5 : -1.5;
+    if (this.low() || this.act || this.enter || this.headKill || (this.hitPow || 0) > 4 || Math.random() > 0.5 || !N || !navLine(N, this.pos.x, this.pos.z, this.pos.x + fx * s, this.pos.z + fz * s)) return super.die();
+    this.state = 'dead'; this.t = 0; play3D(this.group, 'monster_1', 1.1, 4, 0.8); this.doAct(back ? 'Dying' : 'Death', 1.6, () => { this.dead = new Ragdoll(this, null, 0); }, { fade: 0.12 }); if (this.opts.onDeath) this.opts.onDeath(this);
+  }
+  sink(dt) { if (this.state !== 'dead' || !this.act) return; this.mixer.update(dt); this.move(0, dt); this.act.t -= dt; if (this.act.t <= 0) { const f = this.act.then; this.act = null; f(); } }
   follow(target, speed, dt) {
     const N = navFor(this.pos), pp = target;
     if (this.enter) {                                                        // kommt über die Böschung aus dem Wald
@@ -85,25 +145,34 @@ class Zombie extends Monster {
     if (dist < 60 || this.state === 'chase') this.mixer.update(dt); this.t += dt; this.cool -= dt; this.stun = Math.max(0, this.stun - dt); this.voiceT -= dt;
     if (this.voiceT < 0) { this.voiceT = rnd(5, 14); if (dist < 30) play3D(this.group, pick(c.voices), this.state === 'chase' ? 0.8 : 0.45, 3, rnd(0.85, 1.2)); }
     if (this.pos.x > 500 && this.pos.x < 900) for (const d of hotel.doors) if (d.open < 0.5 && Math.abs(d.x - this.pos.x) + Math.abs(d.z - this.pos.z) < 1.6) { d.target = 1; d.swing = (d.alongX ? Math.sign(d.z - this.pos.z) : Math.sign(d.x - this.pos.x)) || 1; d.fast = 1; playAt(new THREE.Vector3(d.x, 1.2, d.z), 'heavy_door_open-close_1', 0.8, 3, 1.4); }
+    if (this.act) { const a = this.act; a.t -= dt; a.v *= Math.exp(-dt * 2.5); if (a.turn) { this.dir += a.turn * dt; this.group.rotation.y = this.dir; } this.move(a.v, dt); if (a.t <= 0) { this.act = null; a.then(); } return; }
     if (this.stun > 0) { this.move(0, dt); this.wasStun = true; return; }
     if (this.wasStun) { this.wasStun = false; if (this.state === 'idle') this.play(c.idle, 0.2, 0.9); else this.startChase(); }
     switch (this.state) {
       case 'chase':
         if (this.blind) { this.move(0, dt); return; } this.follow(pp, c.run, dt);
-        if (!this.enter && dist < c.range && dy < 1.5 && this.cool <= 0 && attackers(this) < 5) { this.state = 'attack'; this.t = 0; this.hitDone = false; this.play('Attack2', 0.08, 1.2, true); }
+        if (this.gait === 'run' && !this.enter && dist > 6 && dist < 25 && Math.random() < dt * 0.018) return this.fall(c.run);          // stolpert im Lauf
+        if (!this.enter && dist < c.range && dy < 1.5 && this.cool <= 0 && attackers(this) < 5) { this.state = 'attack'; this.t = 0; this.hitDone = false; const n = this.gait === 'crawl' || this.gait === 'four' ? 'Bite2' : pick(['Attack', 'Attack2', 'Attack2', 'Attack3', 'Punch2', 'Kick', 'Kick2', 'Headbutt', 'NeckBite']); this.atk = ZATK[n]; this.play(n, 0.1, this.atk[0], true); }
         // abgehängt oder unerreichbar: verschwindet, wenn niemand hinsieht
         this.lostT = dist > 45 || this.far >= 1e9 ? this.lostT + dt : 0; if (this.lostT > 10 && (dist > 60 || blocked(camera.position, this.hitCenter(_h1)))) this.remove();
         return;
       case 'attack':
-        this.face(pp, dt, 6); this.move(this.t < c.hitT ? 1.4 : 0, dt);
-        if (!this.hitDone && this.t > c.hitT) { this.hitDone = true; if (dist < c.range + 0.45 && dy < 1.5) hurtPlayer(c.dmg, c.why, this.kind, this); }
-        if (this.t > c.endT) { this.startChase(); this.cool = c.cool * rnd(0.7, 1.6); }
+        this.face(pp, dt, 6); this.move(this.t < this.atk[1] ? Math.min(1.4, c.run) : 0, dt);
+        if (!this.hitDone && this.t > this.atk[1]) { this.hitDone = true; if (dist < c.range + 0.45 && dy < 1.5) hurtPlayer(this.atk[3], c.why, this.kind, this); }
+        if (this.t > this.atk[2]) { this.startChase(); this.cool = c.cool * rnd(0.7, 1.6); }
         return;
       default:
-        this.senseT = (this.senseT || rnd(0, 0.4)) - dt; if (this.senseT <= 0) { this.senseT = 0.35; if (!this.blind && (dist < 2.2 && dy < 2 || this.sees())) return this.alert(); }
+        this.senseT = (this.senseT || rnd(0, 0.4)) - dt; if (this.senseT <= 0) { this.senseT = 0.35; if (!this.blind && (this.pose === 'lie' || this.pose === 'feed' ? dist < (player.crouch ? 2 : 4.2) && dy < 2 : dist < 2.2 && dy < 2 || this.sees())) return this.alert(); }
         // schlurft langsam in der Nähe herum
-        this.waitT -= dt; if (this.waitT <= 0) { this.waitT = rnd(3, 9); const N = navFor(this.pos), a = rnd(0, 6.28), x = this.home.x + Math.cos(a) * rnd(1, 3.5), z = this.home.z + Math.sin(a) * rnd(1, 3.5); this.walkTo = !this.walkTo && N && navLine(N, this.pos.x, this.pos.z, x, z) ? new THREE.Vector3(x, 0, z) : null; this.play(this.walkTo ? c.walkA : c.idle, 0.4, this.walkTo ? c.walkRate : 0.9); }
-        if (this.walkTo && Math.hypot(this.walkTo.x - this.pos.x, this.walkTo.z - this.pos.z) > 0.4) { this.face(this.walkTo, dt, 2.5); this.move(c.walk, dt); } else { if (this.walkTo) { this.walkTo = null; this.play(c.idle, 0.4, 0.9); } this.move(0, dt); }
+        if (this.pose) { this.move(0, dt); return; }
+        this.waitT -= dt; if (this.waitT <= 0) {
+          this.waitT = rnd(4, 10); const N = navFor(this.pos), a = rnd(0, 6.28), x = this.home.x + Math.cos(a) * rnd(1, 3.5), z = this.home.z + Math.sin(a) * rnd(1, 3.5), was = this.walkTo;
+          this.walkTo = !was && N && navLine(N, this.pos.x, this.pos.z, x, z) ? new THREE.Vector3(x, 0, z) : null;
+          if (this.walkTo) { const go = () => { if (this.walkTo) this.play(c.walkA, 0.3, c.walkRate); }, w = Math.atan2(x - this.pos.x, z - this.pos.z) - this.dir, d = Math.atan2(Math.sin(w), Math.cos(w)); if (this.gait !== 'crawl' && Math.abs(d) > 1.3) this.doAct('Turn', 1, go, { turn: d }); else go(); }
+          else this.rest(was);
+          if (this.act) return;
+        }
+        if (this.walkTo && Math.hypot(this.walkTo.x - this.pos.x, this.walkTo.z - this.pos.z) > 0.4) { this.face(this.walkTo, dt, 2.5); this.move(c.walk, dt); } else { if (this.walkTo) { this.walkTo = null; this.rest(true); } this.move(0, dt); }
     }
   }
 }
@@ -142,7 +211,8 @@ function updateHorde(dt) {
   horde.next -= dt; if (horde.next <= 0) { horde.next = rnd(C[1], C[2]); callHorde(C[0], horde.n === 0 ? 'Eine Horde! Rücken an die Wand!' : horde.n < 3 ? 'Da kommt wieder eine Horde!' : ''); }
 }
 // Körper räumen: höchstens 14 bleiben liegen, die ältesten zuerst weg
-function cleanCorpses() {
+function cleanCorpses(dt) {
+  for (const m of monsters) if (m.sink) m.sink(dt);
   if (MP.on && !MP.host) for (const m of monsters) if (m.cfg.z && m.np && m.state !== 'dead' && performance.now() - m.nt > 6000) m.remove();
   const l = monsters.filter(m => m.cfg.z && m.state === 'dead'); if (l.length > 14) for (const m of l.slice(0, l.length - 14)) m.remove();
   for (let i = ragdolls.length - 1; i >= 0; i--) if (ragdolls[i].m.state === 'gone') ragdolls.splice(i, 1);

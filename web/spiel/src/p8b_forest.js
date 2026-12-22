@@ -48,16 +48,7 @@ function forestGround() {
   geo.setIndex(ix); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
   const m = texMat('dirt_3', 64, 60, 0xffffff).clone(); m.vertexColors = true; const f = new THREE.Mesh(geo, m); f.receiveShadow = true; scene.add(f); f.updateMatrixWorld(); statics.push(f);
 }
-// Holzschild mit Schrift und Pfeil: zeigt immer, wohin es weitergeht
-function woodSign(x, z, rot, txt, o = {}) {
-  const y = o.y ?? H(x, z), g = new THREE.Group(), wd = texMat('wood_wall_1', 1.8, 0.5, 0x8a745a), w = o.w || 1.9, h = o.h || 0.5, by = o.by ?? 1.75;
-  const add = (sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), wd); m.position.set(px, py, pz); m.castShadow = m.receiveShadow = true; g.add(m); };
-  if (!o.wall) add(0.12, by + 0.35, 0.12, 0, (by + 0.35) / 2, -0.09); add(w, h, 0.06, 0, by, 0);
-  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const q = c.getContext('2d'); let fs = c.height * 0.62; do { q.font = 'bold ' + fs + 'px "Arial Narrow", Arial, sans-serif'; fs -= 3; } while (q.measureText(txt).width > 470); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = o.color || '#e8dcc0'; q.fillText(txt, 256, c.height * 0.54); q.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 160; k++) { q.globalAlpha = rnd(0.2, 0.7); q.fillRect(rnd(0, 512), rnd(0, c.height), rnd(2, 9), 2); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.96, h * 0.9), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: o.glow ?? 0.12 })); m.position.set(0, by, 0.035); g.add(m);
-  g.position.set(x, y, z); g.rotation.y = rot * DEG; scene.add(g); g.updateMatrixWorld(true); return g;
-}
-// Laterne am Weg: die Kette der Lichter führt zum Ziel
+// Laterne an einem Durchgang
 function lantern(x, z, o = {}) { const y = o.y ?? H(x, z); slab(x, y + 1.05, z, 0.1, 2.1, 0.1, 'wood_wall_1', { tint: 0x6a5844 }); slab(x, y + 2.16, z, 0.2, 0.22, 0.2, 'metal_rusty_tsk_1', { tint: 0x8a7050, collide: false }); return lamp([x, y + 2.18, z], o.c || 0xffb050, o.i || 6.5, 13, { flick: 0.06, glow: 1.3 }); }
 
 function buildForest() {
@@ -96,10 +87,8 @@ function buildForest() {
   const cy = H(-47, -62); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; deco('stone_5', [-47 + Math.cos(a) * 0.8, cy, -62 + Math.sin(a) * 0.8], R(0, 360), { s: 0.6 }); } for (const a of [0.4, 2.2, 4.1]) { const x = -47 + Math.cos(a) * 2.4, z = -62 + Math.sin(a) * 2.4; deco('tree_log_1', [x, H(x, z), z], a / DEG + 90, { s: 0.8 }); } W.fire = lamp([-47, cy + 0.4, -62], 0xff6a20, 7, 10, { flick: 0.9, glow: 1 });
   W.wreck = place('van_1', [51.6, H(51.6, -117.5) + 1.5, -117.5], 30, { rz: 88 }); lamp([48.2, H(48, -114) + 0.5, -114], 0xffd090, 3, 8, { flick: 0.5, glow: 0.5 });
   place('shed_ax_1', [23.2, H(23, -130.5), -130.5], -90).traverse(o => { if (o.name === 'door_hr_7') { o.rotation.y += 1.5; o.traverse(m => m.userData.noCollide = true); } });
-  // ---------- Schilder und Lichterkette
-  woodSign(-3.2, -36.5, 20, '◄ HAUS'); woodSign(3.4, -41.5, 0, 'HOCHSTAND ►', { w: 1.7 }); woodSign(-13.6, -74.2, 0, 'STRASSE ▼', { w: 1.6 }); woodSign(-10, -77.4, 0, 'LADEN ►', { w: 2 }); woodSign(11.2, -86.3, 0, 'DURCH DEN LADEN ►', { w: 2.3 });
-  woodSign(10.2, -103.6, 90, '▲ STOLLEN', { w: 2 }); woodSign(-26, -106, 70, '▲ KIRCHE'); woodSign(-29, -146.6, 0, 'ANLAGE 7 ►', { color: '#ff8a70' }); woodSign(-15, -141.6, 40, 'ANLAGE 7 ►', { color: '#ff8a70' });
-  for (const [x, z] of [[-3.6, -31], [3.6, -37], [-6.5, -40.5], [-15.6, -47], [-19.4, -54.6], [-20, -72.5], [-15.5, -77], [-9, -85], [2, -77.4], [17, -85.3], [22.6, -86], [18, -100.6], [10.5, -110], [-26.5, -111], [-31, -107.8], [-39, -119], [-33, -119], [-38, -147], [-27, -151.8], [-19.5, -143.6], [-9, -141.2]]) lantern(x, z);
+  // ---------- Kein Schild, kein Pfeil: Licht brennt nur an Durchgängen (Haus, Wanddurchbruch, Laden, Stollen, Kirche)
+  for (const [x, z] of [[-3.6, -31], [-19.4, -54.6], [-20, -72.5], [17, -85.3], [18, -100.6], [10.5, -110], [-26.5, -111], [-33, -119], [-38, -147], [-19.5, -143.6], [-9, -141.2], [1.5, -146.5]]) lantern(x, z);
   const inLamp = (x, y, z, i = 5) => lamp([x, y, z], 0xffd49a, i, 10, { flick: 0.12, glow: 0.6 }); inLamp(-22.2, FDROP.h + 2.5, -62.5, 6); inLamp(-22, FDROP.h + 2.4, -68, 3.5); inLamp(19, 2.6, -89, 5); inLamp(23, 2.6, -95, 6); inLamp(33, 2.6, -94, 3); inLamp(-33, 2.6, -142.8, 4);
   // Rotes Leuchtfeuer über dem Bunker: von überall als Ziel zu sehen
   slab(4.6, 4, -150.5, 0.22, 8, 0.22, 'metal_rusty_tsk_1', { tint: 0x7a7a7a }); W.beacon = lamp([4.6, 8.3, -150.5], 0xff2a18, 5, 30, { glow: 3.2 }); W.beacon.sprite.material.fog = false;
@@ -129,9 +118,9 @@ const forestRun = { hold: 0, cp: 0, wave: 0 };
 const FCP = [[1, -22.2, -52, 0, (x, z) => z < -46.5 && z > -56 && x < -13], [2, -20, -79, -Math.PI / 2, (x, z) => z < -77 && z > -86], [3, 24, -102, Math.PI / 2, (x, z) => z < -99.4 && z > -108 && x > 12], [4, -30, -111, Math.PI / 3, (x, z) => x < -25 && z < -106 && z > -121]];
 function updateForestRun(dt) {
   if (mapIdx !== 1 || !live()) return; const all = [player.pos, ...mates().map(m => m.pos)].filter(p => p.x < 200), any = f => all.some(p => f(p.x, p.z)), host = !MP.on || MP.host;
-  if (any((x, z) => z < -56 && x < -19 && z > -76)) complete('house', 'Das Forsthaus. Leer – und hinten ist die Wand eingerissen.');
-  if (any((x, z) => z < -88 && z > -99.4 && x > 13)) complete('store', 'Der Laden. Hinten raus, da brennt noch Licht.');
-  if (any((x, z) => x < -24.5 && z < -104 && z > -121)) complete('mine', 'Da vorn, die Kirche. Von dort läuft der Notstrom der Anlage.');
+  if (any((x, z) => z < -56 && x < -19 && z > -76)) complete('house', 'Das Forsthaus. Hier wohnt niemand mehr.');
+  if (any((x, z) => z < -88 && z > -99.4 && x > 13)) complete('store', 'Der alte Laden. Hier hat sich jemand verschanzt.');
+  if (any((x, z) => x < -24.5 && z < -104 && z > -121)) complete('mine', 'Die Kirche. Von hier läuft der Notstrom der Anlage.');
   for (const [n, x, z, yaw, f] of FCP) if (forestRun.cp < n && f(player.pos.x, player.pos.z)) { forestRun.cp = n; checkpoint = { pos: V(x, z), yaw, idx: 1 }; }
   if (W.beacon) W.beacon.on = (performance.now() / 900 | 0) % 2 ? 1 : 0.25;
   if (!flags.siren || flags.bunkerDoor) return;

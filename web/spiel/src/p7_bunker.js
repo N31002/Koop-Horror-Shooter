@@ -12,7 +12,7 @@ const BROOMS = [
   { id: 'schlaf', i: 0, j: 5, w: 2, h: 2, H: 3.2 }, { id: 'arrest', i: 7, j: 4, w: 3, h: 2, H: 3.4 }, { id: 'werkstatt', i: 3, j: 5, w: 2, h: 2, H: 3.4 },
   { id: 'vorrat2', i: 9, j: 6, w: 1, h: 2, H: 3.1 }, { id: 'funk', i: 8, j: 8, w: 2, h: 1, H: 3.1 }, { id: 'tresor', i: 4, j: 8, w: 3, h: 2, H: 4.4, gate: { i: 5, j: 9 } },
 ];
-// Hauptweg Feld für Feld (gelbe Linie am Boden), danach die Abstecher und Schleifen
+// Hauptweg Feld für Feld (hell beleuchtet, ohne Markierung), danach die Abstecher und Schleifen
 const BWAY = '5,0 5,1 4,1 3,1 2,1 1,1 0,1 0,2 0,3 0,4 0,5 0,6 1,6 2,6 3,6 4,6 4,5 4,4 5,4 6,4 6,3 6,2 7,2 8,2 9,2 9,3 9,4 8,4 7,4 7,5 6,5 6,6 6,7 7,7 8,7 8,8 7,8 6,8 5,8 5,9 5,10 5,11'.split(' ').map(c => c.split(',').map(Number));
 const BSIDE = ['3,1 3,2', '4,1 4,0 3,0', '0,3 1,3 2,3 2,4 2,5 2,6', '5,4 5,5 5,6', '7,2 7,1 7,0 8,0 8,1', '6,6 7,6 8,6', '8,7 9,7', '4,9 3,9 3,8 3,7 4,7 5,7 5,8', '3,8 2,8 1,8'].map(l => l.split(' ').map(c => c.split(',').map(Number)));
 
@@ -32,8 +32,8 @@ function bunkerPlan() {
   const rooms = BROOMS.map(r => ({ ...r, doors: edges.filter(e => e.A === r.id || e.B === r.id).map(e => {
     const fromA = e.A === r.id, [i, j] = fromA ? [e.i, e.j] : [e.a, e.b]; return { i, j, d: fromA ? e.d : (e.d + 2) % 4 };
   }) }));
-  // Richtung und Ziel für die Wegweiser
-  BWAY.forEach(([i, j], k) => { const c = cell(i, j), n = BWAY[k + 1]; if (!c) return; c.way = k; c.next = n[0] > i ? 0 : n[1] > j ? 1 : n[0] < i ? 2 : 3; c.goal = k < 23 ? 'GENERATOR' : k < 35 ? 'FUNKRAUM' : 'TRESOR'; });
+  // Lage auf dem Hauptweg
+  BWAY.forEach(([i, j], k) => { const c = cell(i, j); if (c) c.way = k; });
   return { cells, cell, rooms };
 }
 
@@ -113,7 +113,7 @@ function bunkerRoom(r) {
   // Runde Tunnelöffnungen
   for (const o of r.doors) { const [x, z] = bC(o.i, o.j), k = BG / 2 - 0.05; place('tunnel_hole_2', [x + BD[o.d][0] * k, 0, z - BD[o.d][1] * k], o.d % 2 ? 0 : 90); }
   r.need = r.doors.map(o => { const [x, z] = bC(o.i, o.j); return [Math.min(x2 - 0.9, Math.max(x1 + 0.9, x + BD[o.d][0] * 9)), Math.min(z2 - 0.9, Math.max(z1 + 0.9, z - BD[o.d][1] * 9))]; });
-  // die gelbe Linie bleibt frei: Möbel dürfen nicht darauf stehen
+  // der Hauptweg bleibt frei: Möbel dürfen nicht darauf stehen
   r.line = []; for (let k = 1; k < BWAY.length; k++) { const [a, b] = bC(...BWAY[k - 1]), [c, d] = bC(...BWAY[k]), q = [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]; if (q[2] > x1 && q[0] < x2 && q[3] > z1 && q[1] < z2) r.line.push(q); }
   roomPlan(r, bR);
   if (r.gate) { const [gx] = bC(r.gate.i, r.gate.j); r.walls[1].busy.push([gx - 3.4, gx + 3.4]); r.need.push([gx, z1 + 1.2]); }
@@ -185,7 +185,6 @@ function buildBunker() {
   place('wall_1_plain', [B, 0, 3.05], 0, { s: [1, 1, 2] }); place('blast_door_1_frame', [B + 1.5, 0, 2.95], 180, { collide: false });
   // ---------- Tunnel
   let run = 0;
-  const signs = [];
   for (const c of plan.cells) {
     const [x, z] = bC(c.i, c.j), O = c.open, start = c.i === 5 && c.j === 0; c.x = x; c.z = z;
     const n = O.size, straightZ = O.has(1) && O.has(3), straightX = O.has(0) && O.has(2);
@@ -208,7 +207,7 @@ function buildBunker() {
       }
     }
     // Licht: ein Teil der Gitterlampen brennt schon, der Rest erst mit Notstrom
-    if (!c.shaft) { const m = Math.random(); cageLamp(x, 2.66, z, c.way !== undefined || m < 0.25 ? 'an' : 'strom', c.way !== undefined ? { flick: m < 0.2 ? 0.4 : 0.04 } : {}); if (m > 0.86) lamp([x, 2.3, z], 0xff2a18, 1.6, 6, { glow: 0.22, flick: 0.05, group: 'emergency' }); }
+    if (!c.shaft) { const m = Math.random(); if (c.way !== undefined) cageLamp(x, 2.66, z, 'an', { flick: m < 0.12 ? 0.25 : 0.04 }); if (c.way === undefined && m > 0.86) lamp([x, 2.3, z], 0xff2a18, 1.6, 6, { glow: 0.22, flick: 0.05, group: 'emergency' }); }
     // Einrichtung gerader Gänge: immer nur an einer Seite
     const L = (al, side, y) => c.axis === 'z' ? [x + side, y, z + al] : [x + al, y, z + side], ar = c.axis === 'z' ? 0 : 90;
     if (c.axis && !c.shaft && !start) {
@@ -221,16 +220,10 @@ function buildBunker() {
       if (Math.random() < 0.4) deco('wires_hr_3', L(bR(-1, 1), os * 1.3, 2.1), ar + 90);
     }
     if (Math.random() < 0.55) deco(bP(['trash_4', 'trash_5', 'canned_food_mp_5_rusty', 'drain_cover_2']), [x + bR(-0.7, 0.7), 0.01, z + bR(-0.7, 0.7)], bR(0, 360));
-    // Wegweiser
-    if (c.way !== undefined && n === 2 && c.axis && !c.shaft && !start && c.way % 2 === 0) signs.push([c, c.next]);
-  }
-  for (const [c, td] of signs) {
-    if (c.axis === 'z') sprayDecal(td === 1 ? c.goal + ' →' : '← ' + c.goal, [c.x - 1.62, 1.5, c.z + 0.6], 90, { w: 1.5, color: '#d8b04a', font: 'bold 76px Impact, sans-serif' });
-    else sprayDecal(td === 0 ? c.goal + ' →' : '← ' + c.goal, [c.x + 0.6, 1.5, c.z - 1.62], 0, { w: 1.5, color: '#d8b04a', font: 'bold 76px Impact, sans-serif' });
   }
   { const st = plan.cell(5, 0); if (st.axis === 'z') sprayDecal('SCHUTZRAUM 7', [B - 1.62, 1.55, 0.4], 90, { w: 1.7, color: '#c9b48a', font: 'bold 80px Impact, sans-serif' }); }
 
-  bunkerLine();
+  bunkerSides(plan);
   // Sackgassen: Kisten und Fässer aus dem Stollen, dahinter Beute
   bunker.nooks = plan.cells.filter(c => c.dead >= 0).map(c => { const d = c.dead, side = c.axis === 'z' ? [0.95, 0] : [0, 0.95]; const p = [c.x + BD[d][0] * 0.9 + side[0], 0, c.z - BD[d][1] * 0.9 + side[1]]; place(bP(['mine_crate', 'mine_crate2']), p, bR(0, 40)); return [c.x + BD[d][0] * 0.7 - side[0] * 0.7, 0.03, c.z - BD[d][1] * 0.7 - side[1] * 0.7]; });
 
@@ -245,7 +238,7 @@ function buildBunker() {
   bunker.gate = bunkerGate(room.generator); W.gateLampB = lamp([bunker.gate.x, 3.35, bunker.gate.z + 0.5], 0xff2a18, 2.6, 7, { glow: 0.35 });
   { const c = plan.cell(9, 3); place('tunnel_hole_2', [c.x, 0, c.z + 2.95], 0); }
   // Nachrichten von denen, die vorher hier waren
-  wallTxt(room.lager, 'FOLGT DER GELBEN LINIE', '#a31010', 2.8); wallTxt(room.generator, 'STROM MACHT LÄRM', '#a31010', 2.4); wallTxt(room.funk, 'KARTE LIEGT HIER', '#c9b48a', 2); wallTxt(room.tresor, 'ES DAUERT 60 SEKUNDEN', '#a31010', 2.8);
+  wallTxt(room.lager, 'MACHT KEINEN LÄRM', '#a31010', 2.6); wallTxt(room.generator, 'STROM MACHT LÄRM', '#a31010', 2.4); wallTxt(room.tresor, 'ES DAUERT 60 SEKUNDEN', '#a31010', 2.8);
   { const r = room.lager; F.barrels(r); F.shelfBox(r); F.boxes(r); F.shelfBox(r); F.boxes(r); F.table(r, ['canned_food_3', 'military_radio_1']); F.drum(r); F.barrels(r); F.island(r, 3); wallTxt(r, 'LAGER 2');
     // Einstiegsschacht im Boden mit Leiter
     const mx = r.cx + bR(-1, 1), mz = r.cz + bR(-0.5, 0.5), hole = new THREE.Mesh(new THREE.CircleGeometry(0.62, 16), new THREE.MeshBasicMaterial({ color: 0x020201 })); hole.rotation.x = -Math.PI / 2; hole.position.set(mx, 0.012, mz); scene.add(hole);
@@ -335,16 +328,15 @@ function bunkerNav(G, open) {
   const N = NAV.bunker; if (!N) return; if (!G.nav) { G.nav = []; for (let x = G.box.min.x; x <= G.box.max.x; x += N.cs / 2) for (let z = G.box.min.z; z <= G.box.max.z; z += N.cs / 2) { const k = navIdx(N, x, z); if (k >= 0 && N.g[k] && !G.nav.includes(k)) G.nav.push(k); } }
   for (const k of G.nav) N.g[k] = open ? 1 : 0;
 }
-// gelbe Leitlinie mit Pfeilen
-function bunkerLine() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#e0ac2c'; g.fillRect(25, 0, 14, 256); g.beginPath(); g.moveTo(32, 90); g.lineTo(62, 134); g.lineTo(62, 158); g.lineTo(32, 114); g.lineTo(2, 158); g.lineTo(2, 134); g.fill();
-  g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 420; k++) { g.globalAlpha = bR(0.2, 0.8); g.fillRect(bR(0, 64), bR(0, 256), bR(1, 5), bR(1, 5)); }
-  const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.1, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 });
-  const P = []; for (let k = 0; k < BWAY.length; k++) { const a = BWAY[k - 1], b = BWAY[k], n = BWAY[k + 1]; if (!a || !n || (n[0] - b[0]) !== (b[0] - a[0]) || (n[1] - b[1]) !== (b[1] - a[1])) P.push(bC(...b)); }
-  for (let k = 1; k < P.length; k++) {
-    const [ax, az] = P[k - 1], [bx, bz] = P[k], L = Math.hypot(bx - ax, bz - az), q = new THREE.PlaneGeometry(0.6, L), uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * L / 2.4);
-    q.rotateX(-Math.PI / 2); const o = new THREE.Mesh(q, m); o.position.set((ax + bx) / 2, 0.025, (az + bz) / 2); o.rotation.y = Math.atan2(-(bx - ax), -(bz - az)); o.receiveShadow = true; o.userData.noCollide = true; scene.add(o);
+// Ohne Schilder: der Hauptweg ist hell und offen, Abzweige sind dunkel und mit Brettern halb vernagelt
+function bunkerSides(plan) {
+  const way = new Set(BWAY.map(String)), link = new Set(); for (let k = 1; k < BWAY.length; k++) { link.add(BWAY[k - 1] + '>' + BWAY[k]); link.add(BWAY[k] + '>' + BWAY[k - 1]); }
+  const boards = (x, z, d) => { const ax = d % 2 === 0, w = (y, rz, o) => { const m = slab(x + (ax ? o : 0), y, z + (ax ? 0 : o), ax ? 0.05 : 2.9, 0.24, ax ? 2.9 : 0.05, 'wood_wall_1', { tint: bP([0x6a5a48, 0x7a6850, 0x5a4c3c]), collide: false }); if (m) { m.rotation[ax ? 'x' : 'z'] = rz; m.updateMatrixWorld(true); } }; w(2.28, bR(-0.12, 0.12), 0.04); w(2.55, bR(-0.16, 0.16), -0.04); if (Math.random() < 0.5) w(2.4, bR(0.18, 0.3) * bP([-1, 1]), 0); };
+  for (const [i, j] of BWAY) for (let d = 0; d < 4; d++) {                                            // Abzweige vom Hauptweg
+    const c = plan.cell(i, j), n = [i + BD[d][0], j + BD[d][1]]; if (!c || !c.open || !c.open.has(d) || way.has(String(n)) || !way.has(i + ',' + j)) continue; const [x, z] = bC(i, j); boards(x + BD[d][0] * 2.75, z - BD[d][1] * 2.75, d);
+  }
+  for (const r of plan.rooms) for (const o of r.doors) {                                              // Ausgänge der Räume
+    const n = [o.i + BD[o.d][0], o.j + BD[o.d][1]], main = link.has([o.i, o.j] + '>' + n), on = main && BWAY.some((c, q) => q && c + '' === n + '' && BWAY[q - 1] + '' === [o.i, o.j] + ''), [x, z] = bC(o.i, o.j), k = BG / 2; if (on) lamp([x + BD[o.d][0] * (k - 0.7), 2.75, z - BD[o.d][1] * (k - 0.7)], 0xffb765, 4.5, 7, { glow: 0.5, flick: 0.04 }); else if (!main) boards(x + BD[o.d][0] * (k + 0.35), z - BD[o.d][1] * (k + 0.35), o.d);
   }
 }
 // ---------- Ablauf im Bunker: nächster Schritt, Speicherpunkte, zweimal Durchhalten (Schott und Tresor)

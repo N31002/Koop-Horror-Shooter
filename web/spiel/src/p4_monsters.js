@@ -118,7 +118,7 @@ class Monster {
     this.model.scale.setScalar(this.cfg.h * g.sc);
     this.group = new THREE.Group(); this.group.add(this.model); scene.add(this.group);
     this.mixer = new THREE.AnimationMixer(this.model); this.actions = {};
-    for (const c of g.animations) this.actions[c.name] = this.mixer.clipAction(c);
+    for (const c of g.animations) if (this.cfg.z) Object.defineProperty(this.actions, c.name, { enumerable: true, configurable: true, get: () => { const a = this.mixer.clipAction(c); Object.defineProperty(this.actions, c.name, { value: a, enumerable: true }); return a; } }); else this.actions[c.name] = this.mixer.clipAction(c);
     this.mixer.addEventListener('finished', e => this.onFinished(e.action.getClip().name));
     this.pos = this.group.position; this.pos.copy(pos); this.vel = new THREE.Vector3();
     this.home = pos.clone(); this.dir = opts.dir ?? rnd(0, 6.28); this.group.rotation.y = this.dir;
