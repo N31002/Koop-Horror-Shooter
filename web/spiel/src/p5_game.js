@@ -29,10 +29,14 @@ const MAPS = [
     { id: 'vhold', text: () => 'Halte durch, bis der Tresor offen ist' },
     { id: 'lift', text: () => 'Fahr mit dem Aufzug nach oben', target: () => W.liftB.panel.position },
   ] },
-  { id: 'hotel', name: 'Hotel Tiefenruh', sub: 'Keller · Gästezimmer', tasks: [
-    { id: 'key', text: () => 'Hol den Generalschlüssel an der Rezeption', target: () => W.masterKey.position },
-    { id: 'fuses', text: () => 'Sammle Sicherungen (' + inv.fuses + '/3)', target: () => nearestOf(W.fuses.filter(o => !o.userData.gone).map(o => o.position)) },
-    { id: 'escape', text: () => flags.liftCalled ? 'Überlebe, bis der Aufzug kommt!' : 'Setz die Sicherungen ein und flieh mit dem Aufzug', target: () => flags.exitOpen ? W.liftH2.panel.position : W.fuseBox.o.position },
+  { id: 'hotel', name: 'Hotel Tiefenruh', sub: 'Seit Jahren geschlossen', tasks: [
+    { id: 'way', text: () => 'Finde einen Weg aus dem Hotel' },
+    { id: 'key', text: () => 'Finde den Generalschlüssel', target: () => W.masterKey.position },
+    { id: 'grille', text: () => 'Öffne das Gitter in der Lobby' },
+    { id: 'ghold', text: () => 'Halte durch, bis das Gitter offen ist' },
+    { id: 'fuses', text: () => 'Finde Sicherungen (' + inv.fuses + '/3)' },
+    { id: 'power', text: () => 'Bring einen Aufzug zum Laufen', target: () => W.fuseBox.o.position },
+    { id: 'escape', text: () => flags.exitOpen ? 'Raus hier, in den Aufzug!' : 'Halte durch, bis der Aufzug da ist', target: () => W.liftH2.panel.position },
   ] },
 ];
 let mapIdx = 0;
@@ -49,7 +53,7 @@ function renderTasks() {
   const M = MAPS[mapIdx];
   let h = '<div class="mt">' + M.name + '</div>';
   // Industriegebiet: nur der nächste Schritt steht da, der Weg erklärt sich selbst
-  const T = M.id === 'yard' || M.id === 'forest' || M.id === 'bunker' ? M.tasks.filter((t, i) => i === M.tasks.findIndex(q => !done.has(q.id))) : M.tasks;
+  const T = M.id === 'yard' || M.id === 'forest' || M.id === 'bunker' || M.id === 'hotel' ? M.tasks.filter((t, i) => i === M.tasks.findIndex(q => !done.has(q.id))) : M.tasks;
   for (const t of T) h += '<div class="task' + (done.has(t.id) ? ' ok' : '') + '"><i></i><span>' + t.text() + '</span></div>';
   if ($('tasks').dataset.h !== h) { $('tasks').dataset.h = h; $('tasks').innerHTML = h; }
 }
@@ -59,7 +63,7 @@ function mapStart(i, spawn, yaw) {
   checkpoint = { pos: spawn.clone(), yaw, idx: i };
   showZone(M.name, M.sub);
   renderTasks(); if (MP.on && player.down) { mpUp(); player.hp = 50; } if (i > 1) mpSpread();
-  (!MP.on || MP.host) && SPAWN[M.id] && !flags['spawn_' + M.id] && (flags['spawn_' + M.id] = true, SPAWN[M.id]()); if (i > 2 && (!MP.on || MP.host) && !flags['z_' + M.id]) { flags['z_' + M.id] = true; const g0 = M.id; setTimeout(() => { zone = zoneAt(player.pos); if (zone === g0) strewnRandom({ bunker: 7, hotel: 4, office: 7, metro: 7, city: 14 }[g0] || 5); }, 1500); }
+  (!MP.on || MP.host) && SPAWN[M.id] && !flags['spawn_' + M.id] && (flags['spawn_' + M.id] = true, SPAWN[M.id]()); if (i > 3 && (!MP.on || MP.host) && !flags['z_' + M.id]) { flags['z_' + M.id] = true; const g0 = M.id; setTimeout(() => { zone = zoneAt(player.pos); if (zone === g0) strewnRandom({ office: 7, metro: 7, city: 14 }[g0] || 5); }, 1500); }
 }
 let zoneTimer = 0;
 function showZone(n, s) { $('zone').innerHTML = n + '<small>' + s + '</small>'; $('zone').style.opacity = 1; zoneTimer = 4; }
@@ -99,16 +103,7 @@ const SPAWN = {
     W.wrapperBunker = new Monster('wrapper', at(1, 5, 1.5, 0), { mode: 'lurk', dir: 0.3, wakeR: 7, bigScare: true });
     new Monster('weaver', at(7, 5), { mode: 'hang', dir: Math.PI }); const w = [at(6, 6), at(6, 7), at(7, 7), at(8, 7), at(7, 7)]; new Monster('contort', w[2].clone(), { mode: 'patrol', way: w });
   },
-  hotel() {
-    const free = hotel.cells.filter(c => !c.fuse && c.type !== 'lift' && c.type !== 'exit' && c.type !== 'reception' && (c.i + c.j) > 2);
-    const pickCell = (pred) => { const l = free.filter(pred); const c = l.length ? pick(l) : pick(free); free.splice(free.indexOf(c), 1); return c; };
-    for (let k = 0; k < 2; k++) { const c = pickCell(c => c.type === 'bed'); new Monster('wrapper', V(c.cx + rnd(-1, 1), c.cz + rnd(-1, 1), 0), { mode: 'lurk', wakeR: 7, bigScare: k === 0 }); }
-    const way = []; for (let k = 0; k < 5; k++) { const c = pick(hotel.cells.filter(c => !c.fuse)); way.push(V(c.cx, c.cz, 0)); }
-    new Monster('contort', way[0].clone(), { mode: 'patrol', way });
-    const lc = pickCell(c => c.type === 'lounge'); new Monster('weaver', V(lc.cx + 0.6, lc.cz + 0.6, 0), { mode: 'hang' });
-    const rc = hotel.cells.find(c => c.type === 'reception'); W.dollH = new Doll(V(rc.cx + 1.6, rc.cz + 1.6, 0), { wake: () => inv.masterKey });
-    const hc = pickCell(() => true); new Monster('hound', V(hc.cx, hc.cz, 0), { mode: 'lurk', wakeR: 8 });
-  },
+  hotel() { spawnHotel(); },
 };
 
 // ---------------------------------------------------------------- Gegenstände, Rätsel, Ereignisse
@@ -223,34 +218,7 @@ function setupGame() {
   liftPanel(W.liftH2, 'Knopf drücken: Nach unten', () => { complete('escape'); goOffice(); });
 
   // ---------- Hotel
-  const rc = hotel.cells.find(c => c.type === 'reception');
-  W.masterKey = pickup('key_mp_2', [rc.cx + 0.2, 0.975, rc.cz - 0.9], 'Generalschlüssel nehmen', () => {
-    inv.masterKey = true; complete('key', 'Der Generalschlüssel. Damit gehen die verschlossenen Zimmer auf.');
-    setTimeout(() => { for (const L of lamps) if (L.group === 'hotel' && L.p.distanceTo(player.pos) < 14) L.dead = 6; flickerT = 1.5; play('impact_glass', 0.9); play('sfx_poltergeist_mx_2', 0.9); }, 1500);
-  }, { s: 1.2, color: 0xffe08a });
-  W.fuses = [];
-  for (const [i, j] of hotel.fuseRooms) {
-    const c = hotel.cells.find(c => c.i === i && c.j === j);
-    const o = pickup('battery_mp_1', [c.cx + rnd(-0.8, 0.8), 0.03, c.cz + rnd(-0.8, 0.8)], 'Sicherung nehmen', () => { inv.fuses++; renderTasks(); message('Sicherung (' + inv.fuses + '/3)'); if (inv.fuses >= 3) complete('fuses', 'Drei Sicherungen. Jetzt zum Aufzug in der hintersten Ecke.'); else setTimeout(() => phantom('door') || phantom('lightsout'), 2000); }, { s: 1.6, color: 0x9ad0ff });
-    W.fuses.push(o);
-  }
-  for (let k = 0; k < 4; k++) { const c = pick(hotel.cells.filter(c => !c.fuse && c.type !== 'lift')); pickup(k % 2 ? 'ammo_box_mp_1' : 'bandage_mp_1', [c.cx + rnd(-1.2, 1.2), 0.02, c.cz + rnd(-1.2, 1.2)], k % 2 ? 'Munition nehmen' : 'Verband nehmen', () => { if (k % 2) giveAmmo(); else { inv.bandages++; message('Verband eingesteckt.'); } }); }
-  for (const [di, d] of hotel.doors.entries()) {
-    d.locked = hotel.locked.has(d.k);
-    if (d.locked) d.open = d.target = 0;
-    const o = new THREE.Object3D(); o.position.set(d.x, 1.2, d.z); scene.add(o);
-    const dit = addInteract(o, () => d.locked ? (inv.masterKey ? 'Aufschließen' : 'Abgeschlossen') : d.open > 0.5 ? 'Tür schließen' : 'Tür öffnen', () => {
-      if (d.locked) { if (!inv.masterKey) { play('button_2', 0.6, 0.5); playAt(o.position, 'blunt_hit_metal', 0.4, 2, 1.6); message('Abgeschlossen. Ich brauche einen Schlüssel.'); return; } d.locked = false; play('heavy_door_lock-unlock_1', 0.6, 1.4); }
-      d.target = d.open > 0.5 ? 0 : 1; d.fast = 0;
-      d.swing = (d.alongX ? Math.sign(d.z - player.pos.z) : Math.sign(d.x - player.pos.x)) || 1;
-      playAt(o.position, 'door_1_open', 0.7, 3, rnd(0.9, 1.1));
-    }, { range: 2.2, radius: 0.55 }); dit.door = di;
-  }
-  addInteract(W.fuseBox.o, () => flags.liftCalled ? 'Aufzug kommt…' : 'Sicherungen einsetzen (' + inv.fuses + '/3)', () => {
-    if (flags.liftCalled) return;
-    if (inv.fuses < 3) { message('Hier fehlen drei Sicherungen. Ich habe ' + inv.fuses + '.'); play('button_2', 0.6); return; }
-    startFinale();
-  }, { range: 2.4, radius: 0.5 });
+  setupHotel();
   setupNewMaps();
 }
 function powerBunker() {
@@ -268,16 +236,8 @@ let finale = null;
 function startFinale() {
   flags.liftCalled = true; renderTasks(); play('lever_1', 1); play('button_1', 0.8);
   message('Der Aufzug ist unterwegs. <b>Halte durch!</b>', 6);
-  finale = { t: 40 };
+  finale = { t: 60 }; hotelRun.fw = 0; complete('fuses'); complete('power');
   for (const L of lamps) if (L.group === 'hotel') { L.color.set(0xff3020); L.flick = Math.max(L.flick, 0.2); }
-  // Der Wärter bricht durch
-  const far = hotel.cells.filter(c => Math.hypot(c.cx - player.pos.x, c.cz - player.pos.z) > 14 && !c.fuse).sort(() => Math.random() - 0.5)[0] || hotel.cells[0];
-  setTimeout(() => {
-    const b = new Monster('brute', V(far.cx, far.cz, 0), { mode: 'lurk' }); b.last.copy(player.pos); b.alert(); b.startChase();
-    play('daemon_roar_1', 1.2); player.shake = 0.8; flickerT = 1;
-    message('ER kommt!', 3);
-  }, 3500);
-  setTimeout(() => { const c = pick(hotel.cells.filter(c => !c.fuse && Math.hypot(c.cx - player.pos.x, c.cz - player.pos.z) > 10)); if (!c) return; const m = new Monster('contort', V(c.cx, c.cz, 0), { mode: 'lurk' }); m.last.copy(player.pos); m.alert(); }, 15000);
 }
 // ---------------------------------------------------------------- Ablauf im Industriegebiet: Fortschritt, stille Speicherpunkte, Durchhalten am Tor
 const yardRun = { far: 0, idle: 0, hold: 0, wave: 0, extra: 0, cp: 0 };
@@ -335,7 +295,7 @@ function goHotel() {
     play('heavy_door_lock-unlock_1', 0.8);
     player.pos.copy(hotel.start); player.yaw = -Math.PI / 2; player.pitch = 0; player.vel.set(0, 0, 0);
     mapStart(3, hotel.start, -Math.PI / 2); liftArrive(W.liftH1);
-    message('Der Aufzug hält im Keller eines alten Hotels. Wo bin ich?', 5);
+    message('Der Aufzug hält im Wirtschaftstrakt eines alten Hotels.', 5);
   }, 2600, 'Der Aufzug fährt nach oben …');
 }
 function enterBunker() {
@@ -370,7 +330,7 @@ function respawn(fall, reset = !MP.on) {
     if (m.kind === 'brute') { m.pos.copy(m.home); m.startChase(); continue; }
     m.pos.copy(m.home); m.path = null; m.setState(m.mode === 'hang' ? 'hang' : m.mode === 'patrol' ? 'patrol' : 'idle'); m.cool = 1.5;
   }
-  if (finale && reset) finale.t = Math.max(finale.t, 30); if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (flags.siren && !flags.bunkerDoor && reset) { forestRun.hold = Math.max(forestRun.hold, 45); forestRun.wave = Math.min(forestRun.wave, 1); } if (bunkerRun.hold > 0 && reset) { bunkerRun.hold = Math.max(bunkerRun.hold, 35); bunkerRun.wave = Math.min(bunkerRun.wave, 1); } if (reset) { horde.q = 0; horde.next = Math.max(horde.next, 35); } if (player.down) mpUp(); mpSpread();
+  if (finale && !flags.exitOpen && reset) { finale.t = Math.max(finale.t, 40); hotelRun.fw = Math.min(hotelRun.fw, 1); } if (hotelRun.hold > 0 && reset) { hotelRun.hold = Math.max(hotelRun.hold, 35); hotelRun.wave = Math.min(hotelRun.wave, 1); } if (flags.gen && !flags.gateOpen && reset) { yardRun.hold = Math.max(yardRun.hold, 30); yardRun.wave = Math.min(yardRun.wave, 1); } if (flags.siren && !flags.bunkerDoor && reset) { forestRun.hold = Math.max(forestRun.hold, 45); forestRun.wave = Math.min(forestRun.wave, 1); } if (bunkerRun.hold > 0 && reset) { bunkerRun.hold = Math.max(bunkerRun.hold, 35); bunkerRun.wave = Math.min(bunkerRun.wave, 1); } if (reset) { horde.q = 0; horde.next = Math.max(horde.next, 35); } if (player.down) mpUp(); mpSpread();
   if (!fall) { setState('play'); lock(); }
 }
 
@@ -573,10 +533,10 @@ function updateWorld(dt, t) {
   // Finale im Hotel
   if (finale && live()) {
     finale.t -= dt;
-    if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! REIN DA und Knopf drücken!</b>', 5); }
+    if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; W.liftLampH.color.set(0x2aff5a); play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! Rein da und Knopf drücken!</b>', 5); }
     $('timer').textContent = flags.exitOpen ? '' : 'Aufzug: ' + Math.ceil(Math.max(0, finale.t)) + ' s';
-  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : bunkerRun.hold > 0 ? (bunkerRun.stage === 1 ? 'Schott' : 'Tresor') + ' offen in ' + Math.ceil(bunkerRun.hold) + ' s' : flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
-  updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHorde(dt); cleanCorpses(dt);
+  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : hotelRun.hold > 0 ? 'Gitter offen in ' + Math.ceil(hotelRun.hold) + ' s' : bunkerRun.hold > 0 ? (bunkerRun.stage === 1 ? 'Schott' : 'Tresor') + ' offen in ' + Math.ceil(bunkerRun.hold) + ' s' : flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
+  updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHotelRun(dt); updateHorde(dt); cleanCorpses(dt);
   // Kartenwechsel Hof → Wald
   if (mapIdx === 0 && flags.gateOpen && player.pos.z < -33 && mpOnce('M1')) mapStart(1, new THREE.Vector3(0, 0, -30), 0);
   // Atmosphäre
@@ -593,7 +553,7 @@ function updateWorld(dt, t) {
   sun.position.copy(sun.target.position).addScaledVector(d, 110);
   sun.castShadow = zone === 'yard' || zone === 'forest';
   updateLights(dt);
-  const far = zone === 'hotel' || zone === 'office' ? 40 : zone === 'bunker' ? 45 : zone === 'metro' ? 70 : zone === 'city' ? 120 : 125 - 35 * zoneT;
+  const far = zone === 'office' ? 40 : zone === 'hotel' ? 48 : zone === 'bunker' ? 45 : zone === 'metro' ? 70 : zone === 'city' ? 120 : 125 - 35 * zoneT;
   if (Math.abs(camera.far - far) > 1) { camera.far = far; camera.updateProjectionMatrix(); }
   if (sky) { sky.position.copy(camera.position); sky.scale.setScalar(far * 0.85 / 150); }
   if (dust) { dust.position.set(Math.round(camera.position.x / 24) * 24, groundY(camera.position.x, camera.position.z), Math.round(camera.position.z / 24) * 24); dust.visible = (zone === 'forest' && zoneT > 0.3) || zone === 'bunker'; dust.rotation.y = t * 0.01; }
@@ -670,11 +630,11 @@ function frame() {
   buildNav('yard', -68, -27, 68, 96.5, 0.5);
   buildNav('forest', -62, -166, 62, -24, 0.5);
   buildNav('bunker', BX - 34, -73, BX + 34, 4, 0.5);
-  buildNav('hotel', HX - 1, HZ - 1, HX + HN * CS + 1, HZ + HN * CS + 1, 0.5);
+  buildNav('hotel', HX - 4, HZ - 1.5, HX + 62.5, HZ + 49.5, 0.5);
   buildNav('office', OX - 1, OZ - 1, OX + ON * OC + 1, OZ + ON * OC + 1, 0.5);
   buildNav('metro', MX + 9.5, -1, MX + 19.5, 92, 0.5);
   buildNav('city', CXo - 1, CZo - 1, CXo + CG * CT + 1, CZo + CG * CT + 1, 1);
-  buildSafe(); bunkerNav(bunker.gate, false); bunkerNav(bunker.vault, false); initPhysics();
+  buildSafe(); bunkerNav(bunker.gate, false); bunkerNav(bunker.vault, false); hotelNav(false); initPhysics();
   player.pos.copy(yard.start); player.yaw = 0.35; player.pitch = -0.05;
   camera.position.set(player.pos.x, EYE, player.pos.z); camera.rotation.set(player.pitch, player.yaw, 0);
   updateWorld(0.016, 0);
@@ -687,7 +647,7 @@ function frame() {
 window.__t = {
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },
-  yardRun, forestRun, bunkerRun, bC, BWAY, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
+  yardRun, forestRun, bunkerRun, hotelRun, HX, HZ, HWAY, hotelIn, hotelTop, collider: () => collider, blood, bC, BWAY, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
   CODE: () => CODE, light: v => player.light = v, god: v => player.god = v, focus: () => focus && (typeof focus.label === 'function' ? focus.label() : focus.label), use: () => focus && focus.fn(), ia: () => interactables,
   pos: () => [player.pos.x.toFixed(2), player.pos.y.toFixed(2), player.pos.z.toFixed(2)].join(','), zone: () => zone, NAV, findPath, scene, THREE, lamps,
   useIt: it => { focus = it; useFocus(); }, netHitT: m => m.damage(1.5, true, new THREE.Vector3(0, 0.1, 1), 3), director,

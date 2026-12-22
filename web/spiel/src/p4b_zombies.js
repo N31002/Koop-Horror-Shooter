@@ -179,7 +179,7 @@ class Zombie extends Monster {
 
 // ---------- Hordenleitung (nur beim Leiter der Runde)
 const horde = { q: 0, acc: 0, next: 0, zone: '', cd: 0, n: 0 };
-const HCFG = { yard: [8, 85, 130], forest: [9, 70, 105], bunker: [7, 75, 110], hotel: [5, 110, 160], office: [6, 110, 160], metro: [7, 80, 120], city: [10, 75, 115] };
+const HCFG = { yard: [8, 85, 130], forest: [9, 70, 105], bunker: [7, 75, 110], hotel: [7, 80, 120], office: [6, 110, 160], metro: [7, 80, 120], city: [10, 75, 115] };
 const hordeAlive = () => { let n = 0; for (const m of monsters) if (m.cfg.z && m.alive() && (m.horde || m.state === 'chase')) n++; return n; };
 const squad = () => [player, ...mates()].filter(a => zoneAt(a.pos) === zone || a.pos.x < 200 && player.pos.x < 200);
 // Stelle, die niemand sieht, aber von der aus man die Spieler erreicht
@@ -206,7 +206,7 @@ function updateHorde(dt) {
     if (horde.zone !== zone) { horde.zone = zone; horde.next = rnd(45, 70); horde.q = 0; }
   const max = MP.on ? 20 : 16;
   if (horde.q > 0) { horde.acc -= dt; if (horde.acc <= 0) { horde.acc = 0.22; if (hordeAlive() < max) { const s = hordeSpot(); if (s) { horde.q--; const z = new Zombie(pick(ZKINDS), s.pos, { horde: true, enter: s.enter, dir: rnd(0, 6.28) }); z.last.copy(player.pos); } else horde.acc = 0.6; } } return; }
-  const C = HCFG[zone]; if (!C || hordeAlive() > 4 || finale || flags.gen && !flags.gateOpen || forestRun.hold > 0 || bunkerRun.hold > 0 || !armed()) return;
+  const C = HCFG[zone]; if (!C || hordeAlive() > 4 || finale || flags.gen && !flags.gateOpen || forestRun.hold > 0 || bunkerRun.hold > 0 || hotelRun.hold > 0 || !armed()) return;
   if (zone === 'yard' && (yardRun.far < 3 || flags.gateOpen)) return;
   horde.next -= dt; if (horde.next <= 0) { horde.next = rnd(C[1], C[2]); callHorde(C[0], horde.n === 0 ? 'Eine Horde! Rücken an die Wand!' : horde.n < 3 ? 'Da kommt wieder eine Horde!' : ''); }
 }

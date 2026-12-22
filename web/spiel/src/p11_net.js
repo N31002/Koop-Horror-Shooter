@@ -4,7 +4,7 @@
 const REAL_RANDOM = Math.random;
 function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 5, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 6, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -27,7 +27,7 @@ function mpApply(key, who, quiet) {
     return;
   }
   MP.applying = key; try {
-    if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker(); else if (key === 'S') W.openSchott(); else if (key === 'V') W.openVault();
+    if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker(); else if (key === 'S') W.openSchott(); else if (key === 'V') W.openVault(); else if (key === 'R') W.openGrille();
     else if (key[0] === 'M') {
       const n = +key[1]; for (const [i, t] of [[3, 'lift'], [4, 'escape'], [5, 'stairs'], [6, 'mtrain'], [7, 'cescape']]) if (n >= i) done.add(t);
       if (quiet) { const f = { 2: 'inBunker', 4: 'inOffice', 5: 'inMetro', 6: 'inCity' }[n]; if (f) flags[f] = true; }
