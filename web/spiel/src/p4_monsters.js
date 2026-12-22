@@ -1,44 +1,84 @@
 
 // ================================================================ NAVIGATION (Raster + A*)
 const NAV = {};
+// Stockwerke: jede begehbare Fläche über dem Boden ist ein Rechteck (Decke, Steg oder Treppe). Übereinander liegende Flächen werden Ebenen im Raster.
+const DECKS = [];
+// y0 → y1 steigt entlang der Achse a ('x' oder 'z') von min nach max; solid = darunter ist nichts begehbar
+function deck(x1, z1, x2, z2, y0, y1 = y0, a = 'x', solid = false) { const d = { x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2), y0, y1, a, solid }; DECKS.push(d); return d; }
+const deckH = (d, x, z) => d.y0 === d.y1 ? d.y0 : d.y0 + (d.y1 - d.y0) * Math.min(1, Math.max(0, d.a === 'x' ? (x - d.x1) / (d.x2 - d.x1) : (z - d.z1) / (d.z2 - d.z1)));
+const inDeck = (d, x, z) => x >= d.x1 && x < d.x2 && z >= d.z1 && z < d.z2;
+// Boden unter jemandem, der in Höhe y steht
+function floorNear(x, z, y) { let b = groundY(x, z); for (const d of DECKS) if (inDeck(d, x, z)) { const h = deckH(d, x, z); if (h <= y + 0.7 && h > b) b = h; } return b; }
+const LADDERS = [];
 function buildNav(name, x0, z0, x1, z1, cs) {
-  const nx = Math.ceil((x1 - x0) / cs), nz = Math.ceil((z1 - z0) / cs);
-  const g = new Uint8Array(nx * nz), h = name === 'yard' || name === 'forest' ? new Float32Array(nx * nz) : null, wood = name === 'forest';
-  const box = new THREE.Box3(), I = new THREE.Matrix4(), r = 0.3;
+  const nx = Math.ceil((x1 - x0) / cs), nz = Math.ceil((z1 - z0) / cs), n2 = nx * nz, dk = DECKS.filter(d => d.x2 > x0 && d.x1 < x1 && d.z2 > z0 && d.z1 < z1);
+  const box = new THREE.Box3(), I = new THREE.Matrix4(), r = 0.3, wood = name === 'forest';
+  // welche Höhen gibt es je Feld?
+  const lev = new Map(); let nl = 1;
+  for (const d of dk) for (let j = Math.max(0, Math.floor((d.z1 - z0) / cs)); j < nz && z0 + j * cs < d.z2; j++) for (let i = Math.max(0, Math.floor((d.x1 - x0) / cs)); i < nx && x0 + i * cs < d.x2; i++) { const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs; if (!inDeck(d, x, z)) continue; const k = j * nx + i, l = lev.get(k) || []; l.push([deckH(d, x, z), d.solid]); lev.set(k, l); }
+  for (const [k, l] of lev) { l.sort((a, b) => a[0] - b[0]); let s = -1; l.forEach((q, i) => { if (q[1]) s = i; }); const o = l.slice(Math.max(0, s)).map(q => q[0]).filter((h, i, a) => !i || h - a[i - 1] > 0.4); o.solid = s >= 0; lev.set(k, o); nl = Math.max(nl, o.length + 1); }
+  const g = new Uint8Array(n2 * nl), h = name === 'yard' || name === 'forest' || nl > 1 ? new Float32Array(n2 * nl) : null;
   const near = circles.filter(c => c[0] > x0 - 2 && c[0] < x1 + 2 && c[1] > z0 - 2 && c[1] < z1 + 2);
-  const wl = walls.filter(b => !b.dyn && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1);
+  const wl = walls.filter(b => !b.dyn && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1), WB = new Map();
+  for (const b of wl) for (let j = Math.floor((b.min.z - r) / 4); j <= Math.floor((b.max.z + r) / 4); j++) for (let i = Math.floor((b.min.x - r) / 4); i <= Math.floor((b.max.x + r) / 4); i++) { const q = i + ',' + j; WB.has(q) ? WB.get(q).push(b) : WB.set(q, [b]); }
+  const test = (x, z, y) => {
+    box.min.set(x - r, y + 0.45, z - r); box.max.set(x + r, y + 1.7, z + r); if (collider.boundsTree.intersectsBox(box, I)) return 0;
+    for (const c of near) if ((c[0] - x) ** 2 + (c[1] - z) ** 2 < (c[2] + r) ** 2) return 0;
+    for (const b of WB.get(Math.floor(x / 4) + ',' + Math.floor(z / 4)) || []) if (x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r && b.max.y > y + 0.3 && b.min.y < y + 1.7) return 0;
+    return 1;
+  };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, y = groundY(x, z); if (h) h[j * nx + i] = y;
-    box.min.set(x - r, y + 0.45, z - r); box.max.set(x + r, y + 1.7, z + r);
-    let free = !(wood && (z < -28 ? fd(x, z) > -r : Math.abs(x) > 4)) && !collider.boundsTree.intersectsBox(box, I);
-    if (free) for (const c of near) if ((c[0] - x) ** 2 + (c[1] - z) ** 2 < (c[2] + r) ** 2) { free = false; break; }
-    if (free) for (const b of wl) if (x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r) { free = false; break; }
-    g[j * nx + i] = free ? 1 : 0;
+    const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, k = j * nx + i, y = groundY(x, z), L = lev.get(k); if (h) h[k] = y;
+    if (!(L && L.solid) && !(wood && (z < -28 ? fd(x, z) > -r : Math.abs(x) > 4))) g[k] = test(x, z, y);
+    if (L) L.forEach((y, l) => { h[(l + 1) * n2 + k] = y; g[(l + 1) * n2 + k] = test(x, z, y); });
   }
   // Absprungkanten: der Streifen unten an der Mauer gilt als frei, damit Kreaturen hinterherspringen können (hoch geht nicht)
   if (wood) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs, k = j * nx + i; if (x > -27.6 && x < -19.6 && z < -74.4 && z > -77.4) { g[k] = 1; h[k] = z > -76.6 ? FDROP.h : 0; } }
-  if (h && !wood) for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
+  if (name === 'yard') for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
+  const N = NAV[name] = { x0, z0, x1, z1, nx, nz, n2, nl, cs, g, h, links: null, f: new Float32Array(n2 * nl), gs: new Float32Array(n2 * nl), from: new Int32Array(n2 * nl), mark: new Uint32Array(n2 * nl), gen: 1 };
+  for (const L of LADDERS) if (L.x > x0 && L.x < x1 && L.z > z0 && L.z < z1) {
+    const a = nearestFree(N, navIdx(N, L.x + L.nx * 0.6, L.z + L.nz * 0.6, L.y0)), b = nearestFree(N, navIdx(N, L.x + L.tx, L.z + L.tz, L.y1)); if (a < 0 || b < 0) { console.warn('Leiter ohne Anschluss', L.x, L.z); continue; }
+    N.links ||= new Map(); (N.links.get(b) || N.links.set(b, []).get(b)).push([a, L]);
+  }
   // winzige eingeschlossene Flecken zwischen Möbeln zählen nicht, sonst finden Kreaturen keinen Weg zu jemandem, der daneben steht
-  if (h) { const seen = new Uint8Array(g.length); for (let s = 0; s < g.length; s++) { if (!g[s] || seen[s]) continue; const l = [s]; seen[s] = 1; for (let q = 0; q < l.length; q++) { const k = l[q], i = k % nx; for (const [n, ok] of [[k + 1, i < nx - 1], [k - 1, i > 0], [k + nx, 1], [k - nx, 1]]) if (ok && g[n] && !seen[n]) { seen[n] = 1; l.push(n); } } if (l.length < 40) for (const k of l) g[k] = 0; } }
-  NAV[name] = { x0, z0, x1, z1, nx, nz, cs, g, h, f: new Float32Array(nx * nz), gs: new Float32Array(nx * nz), from: new Int32Array(nx * nz), mark: new Uint32Array(nx * nz), gen: 1 };
+  if (h) { const seen = new Uint8Array(g.length), keep = new Set(); if (N.links) for (const [b, l] of N.links) { keep.add(b); l.forEach(q => keep.add(q[0])); } for (let s = 0; s < g.length; s++) { if (!g[s] || seen[s]) continue; const l = [s]; let ok = false; seen[s] = 1; for (let q = 0; q < l.length; q++) { const k = l[q]; if (keep.has(k)) ok = true; for (const [a, b] of N4) { const n = navNb(N, k, a, b); if (n >= 0 && !seen[n]) { seen[n] = 1; l.push(n); } } } if (l.length < 40 && !ok) for (const k of l) g[k] = 0; } }
 }
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+// Nachbarfeld (auch auf einer anderen Ebene, wenn die Höhe passt); rev = Bewegung geht vom Nachbarn hierher
+function navNb(N, k, di, dj, rev) {
+  const n2 = N.n2, nx = N.nx, c = k % n2, a = c % nx + di, b = ((c / nx) | 0) + dj; if (a < 0 || b < 0 || a >= nx || b >= N.nz) return -1; const m = b * nx + a, g = N.g, h = N.h;
+  if (N.nl === 1) return !g[m] || h && (rev ? h[k] - h[m] : h[m] - h[k]) > 0.7 ? -1 : m;
+  for (let l = 0; l < N.nl; l++) { const q = l * n2 + m; if (!g[q]) continue; const d = rev ? h[k] - h[q] : h[q] - h[k]; if (d <= 0.7 && (d >= -0.7 || l === 0 && k < n2)) return q; }
+  return -1;
+}
+const navXZ = (N, k) => { const c = k % N.n2; return [N.x0 + (c % N.nx + 0.5) * N.cs, N.z0 + (((c / N.nx) | 0) + 0.5) * N.cs]; };
 const navOf = (x) => x > 1700 ? NAV.city : x > 1300 ? NAV.metro : x > 900 ? NAV.office : x > 500 ? NAV.hotel : x > 200 ? NAV.bunker : null;
 function navFor(p) { if (p.x > 1700) return NAV.city; if (p.x > 1300) return NAV.metro; if (p.x > 900) return NAV.office; if (p.x > 500) return NAV.hotel; if (p.x > 200) return NAV.bunker; return p.z < -24 ? NAV.forest : NAV.yard; }
-function navIdx(N, x, z) { const i = Math.floor((x - N.x0) / N.cs), j = Math.floor((z - N.z0) / N.cs); return (i < 0 || j < 0 || i >= N.nx || j >= N.nz) ? -1 : j * N.nx + i; }
-function navFreeAt(N, x, z) { const k = navIdx(N, x, z); return k >= 0 && N.g[k] === 1; }
+function navIdx(N, x, z, y) {
+  const i = Math.floor((x - N.x0) / N.cs), j = Math.floor((z - N.z0) / N.cs); if (i < 0 || j < 0 || i >= N.nx || j >= N.nz) return -1; const m = j * N.nx + i; if (N.nl === 1 || y === undefined) return m;
+  let b = m, bd = 1e9; for (let l = 0; l < N.nl; l++) { const q = l * N.n2 + m; if (l && !N.h[q]) continue; const d = y - N.h[q], e = (d > -0.9 ? Math.abs(d) : 50 - d) + (N.g[q] ? 0 : 0.8); if (e < bd) { bd = e; b = q; } } return b;
+}
+function navFreeAt(N, x, z, y) { const k = navIdx(N, x, z, y); return k >= 0 && N.g[k] === 1; }
 function nearestFree(N, k) {
   if (k >= 0 && N.g[k]) return k;
   if (k < 0) return -1;
-  const i0 = k % N.nx, j0 = (k / N.nx) | 0;
+  const o = k - k % N.n2, c = k % N.n2, i0 = c % N.nx, j0 = (c / N.nx) | 0, lay = N.nl > 1;
   for (let r = 1; r < 6; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
     if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
     const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= N.nx || j >= N.nz) continue;
-    if (N.g[j * N.nx + i]) return j * N.nx + i;
+    if (!lay) { if (N.g[j * N.nx + i]) return j * N.nx + i; continue; }
+    for (let l = 0; l < N.nl; l++) { const q = l * N.n2 + j * N.nx + i; if (N.g[q] && Math.abs(N.h[q] - N.h[k]) < 1.2) return q; }
   }
   return -1;
 }
-function navLine(N, ax, az, bx, bz) {
-  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (N.cs * 0.5)); let h0 = 0; if (N.h) { const k = navIdx(N, ax, az); h0 = k < 0 ? 0 : N.h[k]; const e = navIdx(N, bx, bz); if (e >= 0 && N.h[e] - h0 > 0.7 && d < 3) return false; }
+function navLine(N, ax, az, bx, bz, ay, by) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (N.cs * 0.5)); let h0 = 0;
+  if (N.nl > 1) {
+    let k0 = navIdx(N, ax, az, ay); if (k0 < 0) return false; h0 = ay !== undefined && !N.g[k0] ? ay : N.h[k0]; if (by !== undefined && d < 0.6 && Math.abs(by - h0) > 1.2) return false;
+    for (let s = 1; s <= n; s++) { const t = s / n, m = navIdx(N, ax + (bx - ax) * t, az + (bz - az) * t); if (m < 0) return false; let q = -1; for (let l = 0; l < N.nl; l++) { const w = l * N.n2 + m, e = N.h[w] - h0; if (N.g[w] && e <= 0.7 && (e >= -0.7 || !l)) q = w; } if (q < 0) { if (s === n && by !== undefined && Math.abs(by - h0) < 1.2) return true; return false; } h0 = N.h[q]; }
+    return by === undefined || Math.abs(by - h0) < 1.5;
+  }
+  if (N.h) { const k = navIdx(N, ax, az); h0 = k < 0 ? 0 : N.h[k]; const e = navIdx(N, bx, bz); if (e >= 0 && N.h[e] - h0 > 0.7 && d < 3) return false; }
   for (let s = 1; s < n; s++) { const t = s / n, k = navIdx(N, ax + (bx - ax) * t, az + (bz - az) * t); if (k < 0 || !N.g[k]) return false; if (N.h) { if (N.h[k] - h0 > 0.7) return false; h0 = N.h[k]; } }
   return true;
 }
@@ -50,24 +90,21 @@ function hPop(N) {
   for (;;) { let c = 2 * i + 1; if (c >= heap.n) break; if (c + 1 < heap.n && N.f[heap.a[c + 1]] < N.f[heap.a[c]]) c++; if (N.f[heap.a[c]] >= N.f[last]) break; heap.a[i] = heap.a[c]; i = c; }
   heap.a[i] = last; return top;
 }
-function findPath(N, ax, az, bx, bz, maxExp = 9000) {
-  const s = nearestFree(N, navIdx(N, ax, az)), t = nearestFree(N, navIdx(N, bx, bz));
+function findPath(N, ax, az, bx, bz, maxExp = 9000, ay, by) {
+  const s = nearestFree(N, navIdx(N, ax, az, ay)), t = nearestFree(N, navIdx(N, bx, bz, by)), n2 = N.n2;
   if (s < 0 || t < 0) return null;
-  if (s === t) return [new THREE.Vector3(bx, 0, bz)];
-  const gen = ++N.gen, nx = N.nx, ti = t % nx, tj = (t / nx) | 0;
-  const hf = k => { const di = Math.abs(k % nx - ti), dj = Math.abs(((k / nx) | 0) - tj); return (di + dj) + (1.4142 - 2) * Math.min(di, dj); };
+  if (s === t) return [new THREE.Vector3(bx, by || 0, bz)];
+  const gen = ++N.gen, nx = N.nx, ti = t % n2 % nx, tj = (t % n2 / nx) | 0;
+  const hf = k => { const c = k % n2, di = Math.abs(c % nx - ti), dj = Math.abs(((c / nx) | 0) - tj); return (di + dj) + (1.4142 - 2) * Math.min(di, dj); };
   heap.n = 0; N.mark[s] = gen; N.gs[s] = 0; N.f[s] = hf(s); N.from[s] = -1; hPush(N, s);
   const closed = gen + 0x40000000;
   let exp = 0, found = false;
   while (heap.n && exp++ < maxExp) {
     const k = hPop(N); if (k === t) { found = true; break; }
     if (N.mark[k] === closed) continue; N.mark[k] = closed;
-    const i = k % nx, j = (k / nx) | 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      if (!di && !dj) continue;
-      const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= N.nz) continue;
-      const q = b * nx + a; if (!N.g[q] || N.mark[q] === closed || N.h && N.h[q] - N.h[k] > 0.7) continue;
-      if (di && dj && (!N.g[j * nx + a] || !N.g[b * nx + i])) continue;
+      if (!di && !dj) continue; const q = navNb(N, k, di, dj); if (q < 0 || N.mark[q] === closed) continue;
+      if (di && dj && (navNb(N, k, di, 0) < 0 || navNb(N, k, 0, dj) < 0)) continue;
       const ng = N.gs[k] + (di && dj ? 1.4142 : 1);
       if (N.mark[q] === gen && ng >= N.gs[q]) continue;
       N.mark[q] = gen; N.gs[q] = ng; N.f[q] = ng + hf(q); N.from[q] = k; if (heap.n < heap.a.length - 8) hPush(N, q);
@@ -76,19 +113,21 @@ function findPath(N, ax, az, bx, bz, maxExp = 9000) {
   if (!found) return null;
   const pts = []; for (let k = t; k !== -1; k = N.from[k]) pts.push(k);
   pts.reverse();
-  const P = pts.map(k => new THREE.Vector3(N.x0 + (k % nx + 0.5) * N.cs, 0, N.z0 + (((k / nx) | 0) + 0.5) * N.cs));
+  const P = pts.map(k => { const [x, z] = navXZ(N, k); return new THREE.Vector3(x, N.nl > 1 ? N.h[k] : 0, z); }), lay = N.nl > 1;
   // glätten: Punkte überspringen, solange die Linie frei ist
-  const out = []; let a = new THREE.Vector3(ax, 0, az), i = 0;
+  const out = []; let a = new THREE.Vector3(ax, ay || 0, az), i = 0;
   while (i < P.length - 1) {
     let j = P.length - 1;
-    while (j > i + 1 && !navLine(N, a.x, a.z, P[j].x, P[j].z)) j--;
+    while (j > i + 1 && !(lay ? Math.abs(P[j].y - a.y) < 4 && navLine(N, a.x, a.z, P[j].x, P[j].z, a.y, P[j].y) : navLine(N, a.x, a.z, P[j].x, P[j].z))) j--;
     out.push(P[j]); a = P[j]; i = j;
   }
   if (!out.length) out.push(P[P.length - 1]);
-  out[out.length - 1] = new THREE.Vector3(bx, 0, bz);
+  out[out.length - 1] = new THREE.Vector3(bx, by || 0, bz);
   return out;
 }
 
+// Abstand; wer ein Stockwerk höher oder tiefer ist, gilt als weit weg
+const distY = (a, b) => { const dy = Math.max(0, Math.abs(a.y - b.y) - 1.6); return Math.hypot(a.x - b.x, a.z - b.z) + dy * 4; };
 // ================================================================ KREATUREN
 const monsters = [];
 const MCFG = {
@@ -171,7 +210,7 @@ class Monster {
     if (d < r * 0.45) this.alert();
     else { this.last.copy(p); this.goTo(p); this.setState('search'); this.play(this.cfg.walkA, 0.2, this.cfg.walkRate * 1.3); }
   }
-  goTo(p) { const N = navFor(this.pos); this.path = N ? findPath(N, this.pos.x, this.pos.z, p.x, p.z) : [p.clone()]; this.pi = 0; this.repath = 0.6; }
+  goTo(p) { const N = navFor(this.pos); this.path = N ? findPath(N, this.pos.x, this.pos.z, p.x, p.z, 9000, this.pos.y, p.y) : [p.clone()]; this.pi = 0; this.repath = 0.6; }
   alert() {
     if (!this.alive() || this.state === 'chase' || this.state === 'attack' || this.state === 'scream') return;
     const c = this.cfg;
@@ -218,7 +257,7 @@ class Monster {
     this.vel.y -= 25 * dt;
     this.pos.x += Math.sin(this.dir) * speed * dt; this.pos.z += Math.cos(this.dir) * speed * dt;
     this.pos.y += this.vel.y * dt;
-    if (this.ghost) { this.pos.y = groundY(this.pos.x, this.pos.z); this.vel.y = 0; return; }
+    if (this.ghost) { this.pos.y = floorNear(this.pos.x, this.pos.z, this.pos.y); this.vel.y = 0; return; }
     const k = this.k;
     if (k && k.lengthSq() > 0.02) { const n = Math.ceil(k.length() * dt / 0.12); for (let i = 0; i < n; i++) { this.pos.x += k.x * dt / n; this.pos.z += k.z * dt / n; collide(this.pos, this.vel, Math.min(this.cfg.radius, 0.5), Math.min(this.cfg.h, 1.6), dt / n, false); } k.multiplyScalar(Math.exp(-dt * 5)); }
     collide(this.pos, this.vel, Math.min(this.cfg.radius, 0.5), Math.min(this.cfg.h, 1.6), dt, false);
@@ -230,11 +269,11 @@ class Monster {
   follow(target, speed, dt, repathEvery = 0.5) {
     this.repath -= dt;
     const N = navFor(this.pos);
-    const direct = N ? (this.pos.distanceTo(target) < 3 || navLine(N, this.pos.x, this.pos.z, target.x, target.z)) : true;
+    const direct = N ? (this.pos.distanceTo(target) < 3 || navLine(N, this.pos.x, this.pos.z, target.x, target.z, this.pos.y, target.y)) : true;
     let wp;
     if (direct) { wp = target; this.path = null; }
     else {
-      if (!this.path || this.repath <= 0) { this.path = findPath(N, this.pos.x, this.pos.z, target.x, target.z); this.pi = 0; this.repath = repathEvery + rnd(0, 0.2); }
+      if (!this.path || this.repath <= 0) { this.path = findPath(N, this.pos.x, this.pos.z, target.x, target.z, 9000, this.pos.y, target.y); this.pi = 0; this.repath = repathEvery + rnd(0, 0.2); }
       if (this.path && this.path.length) {
         wp = this.path[Math.min(this.pi, this.path.length - 1)];
         if (Math.hypot(wp.x - this.pos.x, wp.z - this.pos.z) < 0.7 && this.pi < this.path.length - 1) { this.pi++; wp = this.path[this.pi]; }
@@ -249,7 +288,7 @@ class Monster {
   }
   update(dt) {
     const c = this.cfg, pp = player.pos;
-    const dist = Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z);
+    const dist = distY(pp, this.pos);
     if (this.state === 'gone' || this.state === 'dead') return;                    // Tote übernimmt die Ragdoll
     if (dist < 70 || this.state === 'chase') this.mixer.update(dt);
     this.t += dt; this.cool -= dt; this.stun = Math.max(0, this.stun - dt);
@@ -321,7 +360,7 @@ class Doll extends Monster {
   hear() {}
   update(dt) {
     if (this.state === 'dead' || this.state === 'gone') { if (this.state === 'dead') this.remove(); return; }
-    const dist = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
+    const dist = distY(player.pos, this.pos);
     if (dist > 26 || (this.opts.wake && !this.opts.wake())) return;
     this.stepT -= dt;
     if (this.blind) return; if (MP.on ? this.seenAny : this.isSeen()) { this.stepT = Math.max(this.stepT, 0.35); return; }
@@ -333,17 +372,17 @@ class Doll extends Monster {
         hurtPlayer(this.cfg.dmg, this.cfg.why, null);
         const b = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
         const N = navFor(player.pos); const tx = player.pos.x + b.x * 10, tz = player.pos.z + b.z * 10;
-        if (!N || navFreeAt(N, tx, tz)) this.pos.set(tx, groundY(tx, tz), tz); else this.pos.copy(this.home);
+        if (!N || navFreeAt(N, tx, tz, player.pos.y)) this.pos.set(tx, floorNear(tx, tz, player.pos.y), tz); else this.pos.copy(this.home);
       });
       return;
     }
     const N = navFor(this.pos);
-    const p = N ? findPath(N, this.pos.x, this.pos.z, player.pos.x, player.pos.z, 3000) : null;
+    const p = N ? findPath(N, this.pos.x, this.pos.z, player.pos.x, player.pos.z, 3000, this.pos.y, player.pos.y) : null;
     const wp = p && p.length ? p[0] : player.pos;
     const d = Math.hypot(wp.x - this.pos.x, wp.z - this.pos.z), step = Math.min(1.6, d, dist - 1.1);
     if (step <= 0.05) return;
     this.dir = Math.atan2(wp.x - this.pos.x, wp.z - this.pos.z); this.group.rotation.y = Math.atan2(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
-    this.pos.x += Math.sin(this.dir) * step; this.pos.z += Math.cos(this.dir) * step; this.pos.y = groundY(this.pos.x, this.pos.z);
+    this.pos.x += Math.sin(this.dir) * step; this.pos.z += Math.cos(this.dir) * step; this.pos.y = floorNear(this.pos.x, this.pos.z, this.pos.y);
     play3D(this.group, 'swing_miss_light', 0.3, 2, 0.6);
   }
   damage(n, shot, dir, power) { if (!this.alive() || netHit(this, n, shot, dir, power)) return; this.hp -= n; play3D(this.group, 'blunt_hit_body', 0.9, 3); if (this.hp <= 0) { this.state = 'dead'; message('Die Puppe zerspringt.'); } }
@@ -477,7 +516,7 @@ function updateGhosts(dt) {
     const d = to.length(); to.divideScalar(d);
     const looked = to.dot(camDir) > 0.9 && !blocked(camera.position.clone(), m.hitCenter(new THREE.Vector3()));
     if (m.how === 'cross') {
-      m.pos.x += Math.sin(m.dir) * m.cfg.run * dt; m.pos.z += Math.cos(m.dir) * m.cfg.run * dt; m.pos.y = groundY(m.pos.x, m.pos.z);
+      m.pos.x += Math.sin(m.dir) * m.cfg.run * dt; m.pos.z += Math.cos(m.dir) * m.cfg.run * dt; m.pos.y = floorNear(m.pos.x, m.pos.z, m.pos.y);
       if (m.gt > (m.opts2.dur || 2.2)) ghostGone(m, false);
     } else if (m.how === 'stand') {
       m.dir = Math.atan2(player.pos.x - m.pos.x, player.pos.z - m.pos.z); m.group.rotation.y = m.dir;
@@ -501,7 +540,7 @@ function behindPos(dist, side = 0) {
 function phantom(kind) {
   const N = navFor(player.pos);
   const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), rt2 = new THREE.Vector3(-fwd.z, 0, fwd.x);
-  const ok = (p) => N ? navFreeAt(N, p.x, p.z) : true;
+  const ok = (p) => N ? navFreeAt(N, p.x, p.z, player.pos.y) : true;
   switch (kind) {
     case 'lightsout': {
       let any = false;
@@ -518,7 +557,7 @@ function phantom(kind) {
       return true;
     }
     case 'behind': {
-      const p = behindPos(1.7); p.y = groundY(p.x, p.z);
+      const p = behindPos(1.7); p.y = floorNear(p.x, p.z, player.pos.y);
       if (!ok(p)) return false;
       spawnGhost(pick(['wrapper', 'contort', 'weaver']), p, 'behind');
       playAt(behindPos(0.8), pick(['unknown_entity_mx_2', 'unknown_entity_1']), 0.7, 1.5);
@@ -530,8 +569,8 @@ function phantom(kind) {
         const mid = new THREE.Vector3(player.pos.x + fwd.x * dist, 0, player.pos.z + fwd.z * dist);
         const a = mid.clone().addScaledVector(rt2, -side * 6), b = mid.clone().addScaledVector(rt2, side * 6);
         if (!N || !navLine(N, a.x, a.z, b.x, b.z) || !ok(a)) continue;
-        if (blocked(camera.position.clone(), new THREE.Vector3(mid.x, groundY(mid.x, mid.z) + 1, mid.z))) continue;
-        a.y = groundY(a.x, a.z);
+        if (blocked(camera.position.clone(), new THREE.Vector3(mid.x, floorNear(mid.x, mid.z, player.pos.y) + 1, mid.z))) continue;
+        a.y = floorNear(a.x, a.z, player.pos.y);
         const kind2 = zone === 'forest' ? pick(['hound', 'contort']) : pick(['contort', 'wrapper', 'hound']);
         const g = spawnGhost(kind2, a, 'cross', { dir: Math.atan2(b.x - a.x, b.z - a.z), dur: 12 / MCFG[kind2].run });
         play3D(g.group, MCFG[kind2].roar, 0.8, 6); play(pick(['sfx_stinger_mx_2', 'sfx_chills_mx_1']), 0.5);
@@ -544,7 +583,7 @@ function phantom(kind) {
         const ang = rnd(-0.6, 0.6), dist = rnd(15, 24);
         const dir = fwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
         const p = new THREE.Vector3(player.pos.x + dir.x * dist, 0, player.pos.z + dir.z * dist);
-        if (!ok(p)) continue; p.y = groundY(p.x, p.z);
+        if (!ok(p)) continue; p.y = floorNear(p.x, p.z, player.pos.y);
         if (blocked(camera.position.clone(), new THREE.Vector3(p.x, p.y + 1.2, p.z))) continue;
         spawnGhost(zone === 'forest' ? pick(['dragger', 'wrapper']) : pick(['wrapper', 'weaver', 'dragger']), p, 'stand', { look: 0.9, near: 9 });
         play('sfx_someone_is_watching_you_mx_1', 0.55);

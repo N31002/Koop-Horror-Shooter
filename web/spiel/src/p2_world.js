@@ -7,8 +7,8 @@ const groundY = (x, z) => (x > 200 ? 0 : z > -24.5 ? yardH(x, z) : H(x, z));
 const floorAt = (x, z) => groundY(x, z);
 
 function ground() {
-  const yard = new THREE.Mesh(new THREE.PlaneGeometry(172, 132).rotateX(-Math.PI / 2), texMat('asphalt_hr_1', 72, 55, 0xc8bda8));
-  yard.position.set(0, 0, 39); yard.receiveShadow = true; scene.add(yard); yard.updateMatrixWorld(); statics.push(yard);
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(172, 250).rotateX(-Math.PI / 2), texMat('asphalt_hr_1', 72, 105, 0xc8bda8));
+  yard.position.set(0, 0, 98); yard.receiveShadow = true; scene.add(yard); yard.updateMatrixWorld(); statics.push(yard);
   forestGround();
 }
 
@@ -122,7 +122,7 @@ const POOL = [];
 for (let i = 0; i < 10; i++) { const L = new THREE.PointLight(0xffffff, 0, 10, 1.6); L.userData.lamp = null; scene.add(L); POOL.push(L); }
 
 const ZONES = {
-  yard: { fog: 0x2c2619, dens: 0.02, hemiS: 0x8a7e64, hemiG: 0x2c251a, hemiI: 0.8, sun: 0xc0aa84, sunI: 0.85, sunDir: [0.5, 1, 0.35], sky: 0, dark: 0, expo: 1.6,
+  yard: { fog: 0x2a2419, dens: 0.029, hemiS: 0x8a7e64, hemiG: 0x2c251a, hemiI: 0.8, sun: 0xc0aa84, sunI: 0.85, sunDir: [0.5, 1, 0.35], sky: 0, dark: 0, expo: 1.6,
     lift: [0.016, 0.013, 0.008], gain: [1.0, 0.94, 0.8] },
   forest: { fog: 0x4a2e1c, dens: 0.034, hemiS: 0xe09a62, hemiG: 0x2a1a0c, hemiI: 0.42, sun: 0xff7a3a, sunI: 2.2, sunDir: [SUN_DIR.x, SUN_DIR.y, SUN_DIR.z], sky: 1, dark: 0, expo: 1.05,
     lift: [0.025, 0.012, 0.0], gain: [1.0, 0.88, 0.72] },
@@ -191,6 +191,12 @@ function pushOutOfBox(seg, box, radius, height) {
   const push = radius - dd; dx /= dd; dz /= dd;
   seg.start.x += dx * push; seg.start.z += dz * push; seg.end.x += dx * push; seg.end.z += dz * push;
 }
+// Sperren in 4-m-Kacheln, damit nicht jede Figur alle Wände der Welt prüft
+const WALLG = new Map(), NOWALLS = []; let wallN = -1;
+function wallsNear(x, z) {
+  if (wallN !== walls.length) { wallN = walls.length; WALLG.clear(); for (const b of walls) for (let i = Math.floor((b.min.x - 1.2) / 4); i <= Math.floor((b.max.x + 1.2) / 4); i++) for (let j = Math.floor((b.min.z - 1.2) / 4); j <= Math.floor((b.max.z + 1.2) / 4); j++) { const k = i * 100003 + j, l = WALLG.get(k); l ? l.push(b) : WALLG.set(k, [b]); } }
+  return WALLG.get(Math.floor(x / 4) * 100003 + Math.floor(z / 4)) || NOWALLS;
+}
 const seg = new THREE.Line3(), tBox = new THREE.Box3(), tp = new THREE.Vector3(), cp = new THREE.Vector3(), tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 function collide(pos, vel, radius, height, dt, isPlayer = true) {
   seg.start.set(pos.x, pos.y + radius, pos.z);
@@ -209,7 +215,7 @@ function collide(pos, vel, radius, height, dt, isPlayer = true) {
     if (dx > rr || dx < -rr || dz > rr || dz < -rr) continue;
     const d = Math.hypot(dx, dz); if (d < rr && d > 1e-4) { const k = (rr - d) / d; seg.start.x += dx * k; seg.start.z += dz * k; seg.end.x += dx * k; seg.end.z += dz * k; }
   }
-  for (const b of walls) if (!b.off) pushOutOfBox(seg, b, radius, height);
+  for (const b of wallsNear(pos.x, pos.z)) if (!b.off) pushOutOfBox(seg, b, radius, height);
   if (seg.start.z < -25.5 && seg.start.x < 200) { const x = seg.start.x, z = seg.start.z; forestClamp(seg.start, radius); seg.end.x += seg.start.x - x; seg.end.z += seg.start.z - z; }
   if (isPlayer && pos.x > 500) for (const d of hotel.doors) if (d.open < 0.35) pushOutOfBox(seg, d.box, radius, height);
   tv.set(seg.start.x, seg.start.y - radius, seg.start.z);

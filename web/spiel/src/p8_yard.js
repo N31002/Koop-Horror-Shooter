@@ -3,7 +3,7 @@
 // Start → Verladung → Westgasse → Dächer → Absprung → großer Hof → (Lager 9 oder Umgehung) → Oststraße → Pumpenhaus → Laufsteg → Absprung → Nordhof
 const YM = [], YL = [];
 {
-  const g = Array.from({ length: 30 }, () => Array(34).fill(' ')), l = Array.from({ length: 30 }, () => Array(34).fill(0));
+  const g = Array.from({ length: 60 }, () => Array(34).fill(' ')), l = Array.from({ length: 60 }, () => Array(34).fill(0));
   const box = (ch, c0, r0, c1, r1, h = 0) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { g[r][c] = ch; l[r][c] = h; } };
   box('.', 14, 24, 20, 29); box('.', 21, 27, 23, 29);                              // Zufahrt mit Nische
   box('F', 8, 24, 13, 28); box('.', 5, 22, 7, 28); box('E', 1, 24, 4, 27); box('.', 4, 19, 6, 23);   // Verladung, Westgasse, Schlosserei
@@ -13,21 +13,24 @@ const YM = [], YL = [];
   box('.', 31, 7, 32, 22); box('D', 25, 8, 30, 11); box('.', 22, 10, 24, 12);       // Oststraße, Pumpenhaus, Hinterhof
   box('.', 22, 8, 23, 9, 's'); box('.', 19, 6, 28, 7, 1);                           // Treppe, oberer Laufsteg
   box('.', 8, 1, 25, 5); box('.', 12, 0, 21, 0); box('A', 2, 0, 7, 5); box('B', 26, 0, 31, 4);              // Nordhof mit zwei Hallen
+  // Süden (X = eigenes Gebäude aus dem Baukasten)
+  box('.', 14, 30, 20, 33); box('X', 21, 30, 29, 36); box('.', 17, 37, 32, 46); box('.', 13, 40, 14, 41); box('.', 14, 42, 15, 44); box('.', 16, 43, 16, 44); box('.', 1, 37, 12, 46); box('.', 6, 47, 7, 47);
+  box('X', 2, 48, 11, 55); box('.', 12, 47, 15, 57); box('X', 16, 48, 23, 57); box('.', 24, 50, 32, 58); box('X', 30, 56, 32, 58); box('X', 25, 47, 32, 49);
   for (const a of g) YM.push(a.join('')); for (const a of l) YL.push(a);
 }
 const YD = [['v',14,25,'g'],['v',8,26,'d'],['v',5,25,'d'],['h',16,11,'d'],['v',23,14,'g'],['v',31,17,'d'],['v',31,9,'d'],['v',25,10,'d'],['v',8,1,'d'],['v',8,4,'d'],['v',26,1,'d'],['v',26,3,'d']];
 // Kanten, an denen man hinunterspringen kann (und nicht wieder hoch)
 const YDROP = new Set(['v13,14', 'v13,15', 'h19,6', 'h20,6', 'h21,6']), YUP = 3;
 
-const YX = -68, YZ = -24, YT = 4, YW = 34, YH = 30;
+const YX = -68, YZ = -24, YT = 4, YW = 34, YH = 60;
 // Bodenhöhe: Ebene 0 oder 3 m, Treppen steigen über zwei Felder nach Norden an
 function yardH(x, z) {
   const c = Math.floor((x - YX) / YT), fr = (z - YZ) / YT, r = Math.floor(fr), l = YL[r] && YL[r][c]; if (!l) return 0; if (l !== 's') return l * YUP;
   let n = r; while (YL[n - 1] && YL[n - 1][c] === 's') n--; let b = r; while (YL[b + 1] && YL[b + 1][c] === 's') b++; return YUP * (1 - (fr - n) / (b - n + 1));
 }
 // Abschnitt des Weges (für Fortschritt, Fundorte und Gegner)
-const YZONES = [[1, 8, 24, 13, 28], [2, 1, 17, 7, 28], [3, 2, 10, 12, 16], [4, 13, 7, 20, 19], [5, 18, 13, 30, 22], [6, 31, 7, 32, 22], [7, 22, 8, 30, 12], [8, 19, 6, 28, 7], [9, 0, 0, 33, 5]];
-function yardZone(x, z) { const c = Math.floor((x - YX) / YT), r = Math.floor((z - YZ) / YT); for (const [n, a, b, d, e] of YZONES) if (c >= a && c <= d && r >= b && r <= e) return n; return 0; }
+const YZONES = [[-6, 24, 50, 32, 58], [-5, 16, 48, 23, 57], [-4, 2, 47, 15, 57], [-3, 1, 37, 15, 46], [-2, 16, 37, 32, 49], [-1, 21, 30, 29, 36], [0, 14, 30, 20, 33], [1, 8, 24, 13, 28], [2, 1, 17, 7, 28], [3, 2, 10, 12, 16], [4, 13, 7, 20, 19], [5, 18, 13, 30, 22], [6, 31, 7, 32, 22], [7, 22, 8, 30, 12], [8, 19, 6, 28, 7], [9, 0, 0, 33, 5]];
+function yardZone(x, z) { const c = Math.floor((x - YX) / YT), r = Math.floor((z - YZ) / YT); for (const [n, a, b, d, e] of YZONES) if (c >= a && c <= d && r >= b && r <= e) return n; return -99; }
 const yt = (c, r) => (YM[r] || '')[c] || ' ', ypos = (c, r) => [YX + (c + 0.5) * YT, YZ + (r + 0.5) * YT];
 const yard = { t: yt, spots: [], plain: [], halls: {}, tiles: [], fires: [] };
 // ---------- Bausatz: Teile sammeln und je Material/Abschnitt zusammenfassen (wenige Zeichenaufrufe)
@@ -43,7 +46,7 @@ function bakeKit() {
   const groups = new Map(), v = new THREE.Vector3();
   for (const [m, col, cast] of bakeList) {
     v.setFromMatrixPosition(m.matrixWorld); const mt = m.material, src = mt.map ? (mt.map.source.data && mt.map.source.data.src || mt.map.source.uuid) : mt.uuid;
-    const k = [mt.polygonOffset ? mt.uuid : src, mt.name, mt.type, mt.transparent, mt.alphaTest, mt.side, mt.color && mt.color.getHexString(), mt.map ? mt.map.repeat.x + '/' + mt.map.repeat.y : '', col, cast, Math.floor(v.x / 34), Math.floor((v.z + 24) / 30)].join('|');
+    const k = [mt.polygonOffset ? mt.uuid : src, mt.name, mt.type, mt.transparent, mt.alphaTest, mt.side, mt.color && mt.color.getHexString(), mt.map ? mt.map.repeat.x + '/' + mt.map.repeat.y : '', col, cast, (bauIn(v.x, v.z, -0.3) || {}).id || '', Math.floor(v.x / 34), Math.floor((v.z + 24) / 30)].join('|');
     if (!groups.has(k)) groups.set(k, { mt, col, cast, l: [] });
     let g = m.geometry.clone(); for (const a in g.attributes) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
     if (g.index) g = g.toNonIndexed(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -51,6 +54,7 @@ function bakeKit() {
   }
   for (const { mt, col, cast, l } of groups.values()) {
     const m = new THREE.Mesh(mergeGeometries(l, false), mt); m.castShadow = cast && !mt.transparent; m.receiveShadow = true; scene.add(m); m.updateMatrixWorld(true); if (col) statics.push(m);
+    m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, cb = bb.getCenter(v), bi = bauIn(cb.x, cb.z, -0.3); m.userData.cull = bi && bb.min.x > bi.x + 0.1 && bb.max.x < bi.x + bi.w * BC - 0.1 && bb.min.z > bi.z + 0.1 && bb.max.z < bi.z + bi.h * BC - 0.1 ? bi : true; if (m.userData.cull !== true) m.castShadow = false;
   }
   yard.baked = groups.size; bakeList.length = 0;
 }
@@ -59,7 +63,7 @@ function bakeSince(old, keep) {
   const moving = new Set(keep.filter(Boolean)); for (const m of mounts) if (!m.done) moving.add(m.o); for (const L of lamps) moving.add(L.sprite);
   for (const o of scene.children.slice()) {
     if (old.has(o) || o.isSprite || o.isInstancedMesh || o.isLight || o.isPoints || o.isCamera || moving.has(o) || o.userData.dyn) continue;
-    let ok = true, n = 0; o.traverse(m => { if (moving.has(m) || m.isSprite || m.isLight || m.isInstancedMesh || m.isSkinnedMesh || m.isMesh && (Array.isArray(m.material) || m.material.vertexColors || m.userData.noCollide)) ok = false; if (m.isMesh) n++; });
+    let ok = true, n = 0; o.traverse(m => { if (moving.has(m) || m.isSprite || m.isLight || m.isInstancedMesh || m.isSkinnedMesh || m.userData.bau || m.isMesh && (Array.isArray(m.material) || m.material.vertexColors || m.userData.noCollide)) ok = false; if (m.isMesh) n++; });
     if (!ok || !n) continue; o.updateMatrixWorld(true); const i = statics.indexOf(o);
     o.traverse(m => { if (m.isMesh && m.visible) bakeList.push([m, i >= 0 && !m.userData.foliage, m.castShadow]); });
     scene.remove(o); if (i >= 0) statics.splice(i, 1);
@@ -81,9 +85,14 @@ function fireBarrel(x, z) {
   lamp([x, y0 + 1.5, z], 0xff7a24, 9, 11, { glow: 1.5, flick: 0.22 }); yard.fires.push(s);
 }
 // Hof und Wald blenden sich gegenseitig aus, solange man den anderen Teil gar nicht sehen kann (spart viel Rechenzeit)
-let cullF = null, cullY = null;
+let cullF = null, cullY = null, cullT = 0, cullL = null;
 function updateCull() {
   const inW = player.pos.x < 200, f = inW && player.pos.z < 6, y = inW && player.pos.z > -75;
+  // was im Nebel verschwindet oder im Inneren eines fernen Hauses steht, wird nicht gezeichnet
+  cullT = (cullT + 1) % 12; if (y && !cullT) {
+    if (!cullL) { cullL = []; for (const o of W.yardRoots) if (o.isMesh && o.userData.cull) cullL.push([o, o.geometry.boundingBox, o.userData.cull]); else if (!o.isLight && !o.userData.bau && !o.isSprite && o !== sky) { const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty() && b.max.x - b.min.x < 90) cullL.push([o, b, true]); } for (const B of bauten) if (B.inner) for (const m of B.inner) cullL.push([m, null, B]); }
+    const p = camera.position; for (const [o, b, B] of cullL) o.visible = B !== true ? p.x > B.x - 15 && p.x < B.x + B.w * BC + 15 && p.z > B.z - 15 && p.z < B.z + B.h * BC + 15 : b.distanceToPoint(p) < 72;
+  }
   if (f !== cullF) { cullF = f; for (const o of W.forestRoots) o.visible = f; } if (y !== cullY) { cullY = y; for (const o of W.yardRoots) o.visible = y; }
 }
 function updateFires(t) { updateCull(); if (player.pos.x > 200) return; yard.fires.forEach((s, i) => { const k = Math.floor(t * 9 + i * 1.7); s.material.map = flames()[k % 4]; s.scale.set(0.5 + 0.08 * Math.sin(t * 13 + i), 0.66 + 0.14 * Math.sin(t * 9 + i * 2), 1); }); }
@@ -120,6 +129,7 @@ function buildYard() {
         for (const y of [0.55, 1.05]) slab(x, YUP + y, z, along ? 4 : 0.05, 0.05, along ? 0.05 : 4, 'metal_floor_2', { tint: 0x5a4a3a, collide: false }); for (const u of [-1.96, 0]) slab(x + (along ? u : 0), YUP + 0.53, z + (along ? 0 : u), 0.06, 1.06, 0.06, 'metal_floor_2', { tint: 0x5a4a3a, collide: false }); slab(x, YUP + 0.06, z, along ? 4 : 0.22, 0.12, along ? 0.22 : 4, 'concrete_7', { tint: 0x8a8070, collide: false });
         return;
       } }
+    if (A === 'X' || Bt === 'X') return;
     if (A === Bt && !(north && A === ' ' && c > 1 && c < 32) || isGateRow(k, c, r)) return;
     const x = YX + (k === 'h' ? c + 0.5 : c) * YT, z = YZ + (k === 'v' ? r + 0.5 : r) * YT, along = k === 'h';
     // Vorderseite zeigt zum Hof, sonst in die Halle
@@ -158,7 +168,7 @@ function buildYard() {
     kit('pillar_' + st + '_5', x, 0, z, 0, { s: [0.62, 1.01, 0.62] }); boundary(x - 0.31, z - 0.31, x + 0.31, z + 0.31, 9);
   }
   // Außenring als letzte Sicherung
-  boundary(-82, YZ - 0.5, -8, YZ + 0.2, 9); boundary(8, YZ - 0.5, 82, YZ + 0.2, 9); boundary(-84, YZ, -YW * 2 - 0.3, 100); boundary(YW * 2 + 0.3, YZ, 84, 100); boundary(-84, YZ + YH * 4 + 0.3, 84, 102);
+  boundary(-82, YZ - 0.5, -8, YZ + 0.2, 9); boundary(8, YZ - 0.5, 82, YZ + 0.2, 9); boundary(-84, YZ, -YW * 2 - 0.3, YZ + YH * 4 + 2); boundary(YW * 2 + 0.3, YZ, 84, YZ + YH * 4 + 2); boundary(-84, YZ + YH * 4 + 0.3, 84, YZ + YH * 4 + 2);
 
   // ---------- Dachflächen, Nachbardächer und Treppen
   for (let r = 0; r < YH; r++) for (let c = 0; c < YW; c++) {
@@ -198,9 +208,9 @@ function buildYard() {
     if (S.floor !== 'kit' && X2 - X1 > 12) for (let r = r0 + 2; r <= r1; r += 2) h.put(cx, YZ + r * YT, 0.35);
     const s = h.take(3.2, 0.05); if (s) sprayDecal(S.name, s.at(0, 0.02, 3.3), s.rot, { w: 3, color: '#b9ab8a', font: 'bold 90px Impact, sans-serif' });
   }
-  furnishHalls(); dressYard(edges, doorAt); seed = 145755870; // Wald unabhängig von der Hof-Einrichtung halten
+  furnishHalls(); dressYard(edges, doorAt); buildSouth(); seed = 145755870; // Wald unabhängig von der Hof-Einrichtung halten
   bakeSince(old, [W.gate, W.generator, W.keypad, W.car, ...yard.ramps]); statics.push(...yard.ramps);
-  yard.start = new THREE.Vector3(2, 0, 91.5);
+  yard.start = new THREE.Vector3(YX + 27.4 * YT, 0, YZ + 57.2 * YT);
 }
 
 const big = (h, name, w, d, o = {}) => { const s = h.take(w, d); if (!s) return null; place(name, s.at(o.dx || 0, o.out ?? d / 2, 0), s.rot + (o.r || 0)); if (o.top) h.spots.push({ p: s.at(0, o.topOut ?? d / 2, o.top), top: true }); return s; };
@@ -355,7 +365,7 @@ function dressYard(edges, doorAt) {
   // Rohrbrücken quer über die Gassen
   for (const [c, r, rot] of [[5.4, 24.4, 0], [31.98, 15.5, 0]]) { const [x, z] = T(c, r); kit('pipe_dx_2', x, 0, z, rot, { collide: false }); boundary(x - 0.35, z - 0.35, x + 0.35, z + 0.35, 9); }
   // Kulisse hinter den Mauern (dort kommt niemand hin)
-  const used = []; for (let r = 3; r < 34; r += 1) for (let c = -4; c < 38; c += 1) {
+  const used = []; for (let r = 3; r < YH + 4; r += 1) for (let c = -4; c < 38; c += 1) {
     const inside = c > -1 && c < YW && r < YH; let ok = true; for (let a = -2; a <= 2 && ok; a++) for (let b = -2; b <= 2; b++) if (yt(c + a, r + b) !== ' ') { ok = false; break; }
     if (!ok || used.some(u => Math.hypot(u[0] - c, u[1] - r) < 6)) continue; used.push([c, r]); const [x, z] = ypos(c, r), n = used.length % 4;
     if (n === 0) place('boiler_hx_4', [x, 0, z], R(0, 360), { collide: false, s: 1.5 }); else if (n === 1) place('warehouse_mx_1', [x, 1, z], RP([0, 90, 180]), { collide: false, s: 0.95 }); else if (n === 2) place('warehouse_hl_1', [x, 1.5, z], RP([0, 90]), { collide: false }); else place('water_tower_hm_1', [x, 0, z], R(0, 90), { collide: false, s: 0.75 });
@@ -378,37 +388,39 @@ function dressYard(edges, doorAt) {
 // ---------- Verstecke: jedes Spiel andere Orte, wichtige Dinge nie im selben Gebäude
 function yardHide() {
   // Jeder Gegenstand liegt dort, wo er hingehört – aber jedes Mal an einer anderen passenden Stelle
-  const pool = bShuffle([...Object.values(yard.halls).flatMap(h => h.spots.filter(s => s.p[1] < 1.6)), ...yard.outSpots, ...yard.hollow]), used = new Set(), usedH = new Set();
+  const pool = bShuffle([...Object.values(yard.halls).flatMap(h => h.spots.filter(s => s.p[1] < 1.6)), ...yard.outSpots.filter(s => !s.bau && !/^sued/.test(s.hall) || spotOk(s.p)), ...yard.hollow]), used = new Set(), usedH = new Set();
   const get = (fresh, tag) => { const free = pool.filter(s => !used.has(s)), t = free.filter(s => (s.tags || ['loot']).includes(tag)); const s = t.find(s => !usedH.has(s.hall)) || t[0] || free.find(s => !usedH.has(s.hall)) || free[0]; if (!s) return [2, 0.02, 80]; used.add(s); usedH.add(s.hall); return s.p.slice(); };
   // Fundort in bestimmten Abschnitten des Weges
   const at = (zones, tag) => { const l = pool.filter(s => !used.has(s) && zones.includes(yardZone(s.p[0], s.p[2]))), t = l.filter(s => (s.tags || ['loot']).includes(tag)), s = t.find(s => !usedH.has(s.hall)) || t[0] || l.find(s => !(s.tags || []).includes('vorrat')) || l[0]; if (!s) { console.warn('kein Fundort', zones, tag); return get(false, tag); } used.add(s); usedH.add(s.hall); return s.p.slice(); };
   return { get, pool, at };
 }
+// Fundort nur, wenn man auf gleicher Höhe direkt davor stehen kann
+function spotOk(p) { const N = NAV.yard, S = SAFE.yard; for (let a = -1.25; a <= 1.26; a += 0.5) for (let b = -1.25; b <= 1.26; b += 0.5) for (let l = 0; l < N.nl; l++) { const m = navIdx(N, p[0] + a, p[2] + b); if (m < 0) continue; const k = m + l * N.n2; if (N.g[k] && S.keep[k] && p[1] - N.h[k] > -0.2 && p[1] - N.h[k] < 1.5) return true; } return false; }
 const SAFE = {}; let safePos = null, safeZone = '', safeBad = 0, safeStill = 0, safeX = 0, safeZ2 = 0;
 function buildSafe() {
   for (const n in NAV) {
     const N = NAV[n], lab = new Int32Array(N.g.length), size = [0]; let id = 0; const st = [];
-    for (let s = 0; s < N.g.length; s++) { if (!N.g[s] || lab[s]) continue; lab[s] = ++id; size[id] = 0; st.push(s); while (st.length) { const k = st.pop(), i = k % N.nx; size[id]++; for (const [q, ok] of [[k + 1, i < N.nx - 1], [k - 1, i > 0], [k + N.nx, 1], [k - N.nx, 1]]) if (ok && q >= 0 && q < lab.length && N.g[q] && !lab[q]) { lab[q] = id; st.push(q); } } }
+    for (let s = 0; s < N.g.length; s++) { if (!N.g[s] || lab[s]) continue; lab[s] = ++id; size[id] = 0; st.push(s); while (st.length) { const k = st.pop(), i = k % N.nx; size[id]++; if (N.nl > 1) { if (N.links && N.links.has(k)) for (const [q] of N.links.get(k)) if (!lab[q]) { lab[q] = id; st.push(q); } for (const [a, b] of N4) for (const rev of [false, true]) { const q = navNb(N, k, a, b, rev); if (q >= 0 && !lab[q]) { lab[q] = id; st.push(q); } } continue; } for (const [q, ok] of [[k + 1, i < N.nx - 1], [k - 1, i > 0], [k + N.nx, 1], [k - N.nx, 1]]) if (ok && q >= 0 && q < lab.length && N.g[q] && !lab[q]) { lab[q] = id; st.push(q); } } }
     // nur große, zusammenhängende Flächen zählen (Räume hinter noch geschlossenen Türen bleiben gültig)
     // Flächen am Kartenrand liegen hinter den Mauern und gelten nie als begehbar (außer es ist die Hauptfläche)
-    const main = size.indexOf(Math.max(...size)), rim = new Set(); for (let i = 0; i < N.nx; i++) { rim.add(lab[i]); rim.add(lab[lab.length - 1 - i]); } for (let j = 0; j < N.nz; j++) { rim.add(lab[j * N.nx]); rim.add(lab[j * N.nx + N.nx - 1]); }
+    const main = size.indexOf(Math.max(...size)), rim = new Set(); for (let i = 0; i < N.nx; i++) { rim.add(lab[i]); rim.add(lab[N.n2 - 1 - i]); } for (let j = 0; j < N.nz; j++) { rim.add(lab[j * N.nx]); rim.add(lab[j * N.nx + N.nx - 1]); }
     if (n === 'bunker') { const h = lab[navIdx(N, bunker.entry.x, bunker.entry.z)]; for (let k = 1; k < size.length; k++) if (rim.has(k) && k !== h) size[k] = 0; } else if (n !== 'metro' && n !== 'yard' && n !== 'forest') for (const k of rim) if (k !== main) size[k] = 0;
     const mx = Math.max(...size), keep = new Uint8Array(lab.length); for (let k = 0; k < lab.length; k++) if (lab[k] && size[lab[k]] > (n === 'yard' ? mx * 0.5 : Math.min(mx * 0.5, 30 / (N.cs * N.cs)))) keep[k] = 1;
     if (n === 'bunker') { const ok = new Set([lab[navIdx(N, bunker.entry.x, bunker.entry.z)], ...bunker.cells.map(c => lab[navIdx(N, c.x, c.z)]), ...Object.values(bunker.rooms).map(r => lab[nearestFree(N, navIdx(N, r.cx, r.cz))]), lab[nearestFree(N, navIdx(N, BX, -60))]]); for (let k = 0; k < keep.length; k++) keep[k] = lab[k] && ok.has(lab[k]) ? 1 : 0; }
     if (n === 'hotel') { const ok = new Set(hotel.cells.map(r => lab[nearestFree(N, navIdx(N, r.cx, r.cz))]).concat(HWAY.map(([x, z]) => lab[nearestFree(N, navIdx(N, HX + x, HZ + z))]))); for (let k = 0; k < keep.length; k++) keep[k] = lab[k] && ok.has(lab[k]) && hotelIn(N.x0 + (k % N.nx + 0.5) * N.cs, N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs, 0) ? 1 : 0; }
     const rad = Math.max(1, Math.round((n === 'metro' ? 2.5 : n === 'forest' ? 2 : 1.25) / N.cs)), out = new Uint8Array(lab.length);
-    for (let k = 0; k < keep.length; k++) if (keep[k]) { const i = k % N.nx, j = (k / N.nx) | 0; for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u < N.nx && w < N.nz) out[w * N.nx + u] = 1; } }
+    for (let k = 0; k < keep.length; k++) if (keep[k]) { const lo = k - k % N.n2, i = k % N.n2 % N.nx, j = (k % N.n2 / N.nx) | 0; for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u < N.nx && w < N.nz) out[lo + w * N.nx + u] = 1; } }
     if (n === 'office' || n === 'city' || n === 'metro') { let a = 1e9, b = -1, c = 1e9, d = -1; for (let k = 0; k < keep.length; k++) if (keep[k]) { const i = k % N.nx, j = (k / N.nx) | 0; a = Math.min(a, i); b = Math.max(b, i); c = Math.min(c, j); d = Math.max(d, j); } for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) out[j * N.nx + i] = 1; }
     // Hotel und Büro: gültig ist alles innerhalb der Außenwände
     if (n === 'hotel') for (let k = 0; k < out.length; k++) out[k] = hotelIn(N.x0 + (k % N.nx + 0.5) * N.cs, N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs) ? 1 : 0;
     if (n === 'office') { const [x0, z0, w] = [OX, OZ, ON * OC]; for (let k = 0; k < out.length; k++) { const x = N.x0 + (k % N.nx + 0.5) * N.cs, z = N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs; if (x > x0 && x < x0 + w && z > z0 && z < z0 + w) out[k] = 1; } }
     // Industriegebiet: gültig ist genau, was im Grundriss Hof oder Halle ist
-    if (n === 'yard') for (let k = 0; k < out.length; k++) { const x = N.x0 + (k % N.nx + 0.5) * N.cs, z = N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs; if (z > YZ) out[k] = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, b]) => yt(Math.floor((x + a - YX) / YT), Math.floor((z + b - YZ) / YT)) !== ' ') ? 1 : 0; }
+    if (n === 'yard') for (let k = 0; k < out.length; k++) { const [x, z] = navXZ(N, k); if (z > YZ) out[k] = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, b]) => yt(Math.floor((x + a - YX) / YT), Math.floor((z + b - YZ) / YT)) !== ' ') ? 1 : 0; }
     SAFE[n] = { keep, out };
   }
 }
 function updateSafe(dt) {
-  const p = player.pos, N = navFor(p); if (!N) return; const n = Object.keys(NAV).find(k => NAV[k] === N), k = navIdx(N, p.x, p.z), S = SAFE[n]; if (!S) return;
+  const p = player.pos, N = navFor(p); if (!N) return; const n = Object.keys(NAV).find(k => NAV[k] === N), k = navIdx(N, p.x, p.z, p.y), S = SAFE[n]; if (!S) return;
   if (safeZone !== n) { safeZone = n; safePos = null; safeBad = 0; }
   // eingeklemmt zwischen Möbeln: wer 2,5 s drückt und nicht vom Fleck kommt, landet an der letzten freien Stelle
   if (safePos && k >= 0 && !S.keep[k] && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD) && Math.hypot(p.x - safeX, p.z - safeZ2) < 0.35) { safeStill += dt; if (safeStill > 2.5) { safeStill = 0; p.copy(safePos); player.vel.set(0, 0, 0); } } else { safeStill = 0; safeX = p.x; safeZ2 = p.z; }

@@ -4,7 +4,7 @@
 const REAL_RANDOM = Math.random;
 function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 6, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 7, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -186,7 +186,7 @@ function drawTeam() {
 // Startplätze nebeneinander statt ineinander
 function mpSpread() {
   if (!MP.on) return; const L = [MP.me, ...MP.av.keys()].sort(), i = L.indexOf(MP.me); if (!i) return; const N = navFor(player.pos); if (!N) return;
-  for (let k = 0; k < 8; k++) { const a = (i * 2.1) + k * 0.785, x = player.pos.x + Math.cos(a) * 1.1, z = player.pos.z + Math.sin(a) * 1.1; if (navFreeAt(N, x, z) && navLine(N, player.pos.x, player.pos.z, x, z)) { player.pos.x = x; player.pos.z = z; return; } }
+  for (let k = 0; k < 8; k++) { const a = (i * 2.1) + k * 0.785, x = player.pos.x + Math.cos(a) * 1.1, z = player.pos.z + Math.sin(a) * 1.1; if (navFreeAt(N, x, z, player.pos.y) && navLine(N, player.pos.x, player.pos.z, x, z, player.pos.y)) { player.pos.x = x; player.pos.z = z; return; } }
 }
 
 // ---------------------------------------------------------------- Verbindung und Lobby

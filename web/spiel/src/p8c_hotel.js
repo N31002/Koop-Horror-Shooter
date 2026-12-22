@@ -40,6 +40,7 @@ const hotelIn = (x, z, m = 0.35) => { for (const id in hotel.rooms) { const r = 
 
 // ---------- Tapeten, Teppich, Fliesen: einmal gezeichnet, klein und pixelig
 function hotelTextures() {
+  if (texs.h_fliese) return;
   const make = (key, S, draw, grime = 0.5) => {
     const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); draw(g, S);
     for (let k = 0; k < S * 7; k++) { g.fillStyle = Math.random() < 0.65 ? `rgba(12,8,4,${bR(0.03, 0.2) * grime})` : `rgba(255,240,210,${bR(0.02, 0.09) * grime})`; const w = bR(1, 3); g.fillRect(bR(0, S), bR(0, S), w, bR(1, 3)); }

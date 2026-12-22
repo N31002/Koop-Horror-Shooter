@@ -306,6 +306,28 @@ function stepSound(sprint) {
     : ['footstep_concrete_a_1', 'footstep_concrete_a_2', 'footstep_concrete_a_3', 'footstep_concrete_a_4'];
   play(pick(set), (sprint ? 0.34 : 0.18) * (zone === 'forest' ? 1.4 : 1), rnd(0.9, 1.1));
 }
+// Leitern: davorstehen und vorwärts gehen = hoch, rückwärts = runter; Blickrichtung nach unten kehrt es um. Springen lässt los.
+let onLadder = null, ladderT = 0;
+function ladderStep(h) {
+  const p = player.pos; ladderT = Math.max(0, ladderT - h); let L = onLadder;
+  if (!L) {
+    if (ladderT > 0) return false;
+    for (const q of LADDERS) {
+      const dx = p.x - q.x, dz = p.z - q.z, out = dx * q.nx + dz * q.nz, side = Math.abs(dx * q.nz - dz * q.nx);
+      if (side < 0.55 && out > -0.1 && out < 0.62 && p.y < q.y1 - 0.4 && p.y > q.y0 - 0.5 && wish.x * q.nx + wish.z * q.nz < -0.4) { L = q; break; }         // unten: auf die Leiter zugehen
+      const tx = p.x - q.x - q.tx, tz = p.z - q.z - q.tz; if (Math.abs(p.y - q.y1) < 0.5 && Math.hypot(tx, tz) < 0.75 && wish.x * q.tx + wish.z * q.tz < -0.4 * Math.hypot(q.tx, q.tz)) { L = q; p.y = q.y1 - 0.45; break; }   // oben: zur Leiter hin gehen
+    }
+    if (!L) return false; onLadder = L;
+  }
+  const d = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), up = player.pitch < -0.75 && p.y > L.y0 + 0.6 ? -d : d; player.vel.set(0, 0, 0); player.onGround = true;
+  if (keys.Space) { onLadder = null; ladderT = 0.6; player.vel.set(L.nx * 2, 0, L.nz * 2); return false; }
+  p.x += (L.x + L.nx * 0.42 - p.x) * Math.min(1, h * 12); p.z += (L.z + L.nz * 0.42 - p.z) * Math.min(1, h * 12); p.y += up * 2.3 * h;
+  if (up) { ladderAcc += h * 2.3; if (ladderAcc > 0.55) { ladderAcc = 0; play(pick(['footstep_metal_a_1', 'footstep_metal_a_2']), 0.25, rnd(0.9, 1.1)); } }
+  if (p.y >= L.y1) { p.set(L.x + L.tx, L.y1 + 0.03, L.z + L.tz); onLadder = null; ladderT = 0.7; }
+  else if (p.y <= L.y0 + 0.02 && up < 0) { p.y = L.y0 + 0.03; p.x = L.x + L.nx * 0.75; p.z = L.z + L.nz * 0.75; onLadder = null; ladderT = 0.4; }
+  return true;
+}
+let ladderAcc = 0;
 function updatePlayer(dt) {
   const sprintKey = keys.ShiftLeft || keys.ShiftRight;
   fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -326,6 +348,7 @@ function updatePlayer(dt) {
     const h = dt / steps;
     player.vel.y -= 25 * h;
     groundMove(wish.x, wish.z, moving ? speed : 0, h);
+    if (ladderStep(h)) continue;
     const bx = player.pos.x, bz = player.pos.z, by = player.pos.y, v0 = Math.hypot(player.vel.x, player.vel.z), air = !player.onGround, fall = -player.vel.y;
     player.pos.x += player.vel.x * h; player.pos.z += player.vel.z * h;
     player.pos.y += player.vel.y * h;

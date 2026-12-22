@@ -16,6 +16,7 @@ const pick = arr => arr[(Math.random() * arr.length) | 0];
 
 // ---------------------------------------------------------------- Dateien
 const MODELS = [
+  'bench_mx_1_1', 'catwalk_1', 'ceiling_lamp_4_off', 'ceiling_lamp_4_on', 'cement_bags_mp_1_pallet_1', 'chair_mp_3', 'coffee_table_1', 'door_mp_1_loose', 'door_mp_6_loose', 'garage_hl_2', 'garage_hm_2', 'gear_mx_1', 'hanging_shelf_mx_1', 'mail_box_mx_1', 'pc_mp_1', 'photo_frame_mp_1', 'pickles_jar_mp_1_medium', 'pickles_jar_mp_1_small', 'pipe_valve_holder_large_2', 'platform_b_handrail_1', 'platform_mx_1', 'saw_blade_1', 'shed_ax_3', 'shed_ax_4', 'shelf_mx_1', 'shelf_mx_6', 'shelf_mx_8', 'sofa_4', 'spring_mx_1_large', 'stand_mx_1', 'stand_mx_2', 'stool_mx_1_1', 'toilet_cabin_mp_1', 'tv_mp_1', 'vending_machine_1', 'vent_mp_1', 'walkie_talkie_1', 'wall_top_part_hr_1', 'wall_top_part_hs_1', 'wall_top_part_rg_1', 'warehouse_mx_3', 'warehouse_mx_4', 'wires_hr_1', 'wires_hr_2', 'wooden_barrel_1',
   'di_bag', 'di_bags', 'di_booth', 'di_boxes', 'di_coffee', 'di_cooler', 'di_cubicles', 'di_fridge', 'di_fryer', 'di_hood', 'di_oven', 'di_plant', 'di_prep', 'di_rack', 'di_shelf', 'di_sink', 'di_soda', 'di_stool', 'di_stove', 'di_stoves', 'di_table', 'di_toilet', 'di_trash', 'di_vending', 'di_washbasin', 'ho_cart', 'ho_curtain', 'ho_pillow', 'ho_plank', 'ho_plaster', 'ho_radiator', 'ho_tile',
   'z_man', 'z_woman', 'z_cop', 'z_nurse', 'z_mech', 'z_haz', 'h_cottage', 'h_store', 'h_church', 'mine_tunnel', 'mine_barrel', 'mine_barrel2', 'mine_crate', 'mine_crate2', 'mine_generator', 'mine_tnt', 'mine_wagon', 'mine_fence',
   'car_01', 'car_02', 'car_03', 'car_04', 'car_05', 'metro_station', 'ub_busstop', 'ub_busstop_graffiti', 'ub_construction_cone', 'ub_duct', 'ub_dumpster_diagonal_closed', 'ub_dumpster_full_lid_open_red', 'ub_dumpster_lid_closed_blue', 'ub_flat_lshape', 'ub_flat_lshape_brick', 'ub_flat_lshape_large_alt', 'ub_flat_square_brick', 'ub_flat_square_brick_alt', 'ub_flat_square_concrete', 'ub_flat_square_concrete_alt', 'ub_hangar1', 'ub_jersey_barrier', 'ub_jersey_barrier_broken_center_dirty', 'ub_metaltrashcan_beaten', 'ub_metaltrashcan_beaten_overflowing', 'ub_pipe_rusted', 'ub_plackard_broken', 'ub_plackard_closed', 'ub_road_3_corner', 'ub_road_3_junction', 'ub_road_3_straight', 'ub_road_3_tjunction', 'ub_street_light', 'ub_traffic_cone_round', 'ub_traffic_light', 'ub_trash_can_overflowing', 'ub_type_3_barrier_3_planks', 'ub_valve_red_with_handle',
@@ -280,13 +281,14 @@ function updateLoops(dt) { for (const k in loops) { const a = loops[k]; const t 
 const statics = [];                 // Meshes für die Kollision
 const circles = [];                 // Baumstämme: [x, z, r]
 const walls = [];                   // unsichtbare Grenzen (Box3)
+let baseY = 0;                      // Höhe des Stockwerks, das gerade eingerichtet wird
 const lamps = [];                   // Lichtquellen
 const glowMat = {};
 
 function place(name, p, rotY = 0, opts = {}) {
   const g = gltfs[name]; if (!g) { console.warn('fehlt', name); return new THREE.Object3D(); }
   const o = g.scene.clone(true);
-  o.position.set(p[0], p[1], p[2]);
+  o.position.set(p[0], p[1] + baseY, p[2]);
   o.rotation.set((opts.rx || 0) * DEG, rotY * DEG, (opts.rz || 0) * DEG);
   if (opts.s) typeof opts.s === 'number' ? o.scale.setScalar(opts.s) : o.scale.set(...opts.s);
   if (opts.shadow === false) o.traverse(m => { if (m.isMesh) m.castShadow = false; });
@@ -332,11 +334,18 @@ function snapMounts() {
     if (m.lamp) { m.lamp.p.copy(m.o.position).add(m.d); m.lamp.sprite.position.copy(m.lamp.p); }
     if (m.after) m.after(m.o);
   }
+  const filled = [];
   for (const f of shelfFill) {
-    ray.origin.set(f.x, 3, f.z); ray.direction.set(0, -1, 0);
-    const hits = collider.boundsTree.raycast(ray, THREE.DoubleSide).filter(h => h.face && Math.abs(h.face.normal.y) > 0.7 && h.point.y < 2.6).sort((a, b) => b.point.y - a.point.y);
+    const fy = f.y || 0; ray.origin.set(f.x, fy + 2.6, f.z); ray.direction.set(0, -1, 0);
+    const hits = collider.boundsTree.raycast(ray, THREE.DoubleSide).filter(h => h.face && Math.abs(h.face.normal.y) > 0.7 && h.point.y < fy + 2.6 && h.point.y > fy + 0.02).sort((a, b) => b.point.y - a.point.y);
     const lv = []; for (const h of hits) if (!lv.some(y => Math.abs(y - h.point.y) < 0.3)) lv.push(h.point.y);
-    for (const y of lv) if (R() < f.p) deco(RP(f.names), [f.x, y + 0.005, f.z], f.r + R(-12, 12));
+    for (const y of lv) if (R() < f.p) filled.push(deco(RP(f.names), [f.x, y + 0.005, f.z], f.r + R(-12, 12)));
+  }
+  // Regalinhalt zu wenigen Netzen zusammenfassen
+  if (filled.length) {
+    for (const o of filled) { o.updateMatrixWorld(true); o.traverse(m => { if (m.isMesh && m.visible) bakeList.push([m, false, false]); }); scene.remove(o); }
+    const n0 = scene.children.length; bakeKit();
+    for (const m of scene.children.slice(n0)) { const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()); if (c.x < 200) (c.z > -24 ? W.yardRoots : W.forestRoots).push(m); }
   }
   shelfFill.length = 0;
 }
@@ -356,7 +365,7 @@ function sprayDecal(text, p, r, opts = {}) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const w = opts.w || 1.6;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4 }));
-  m.position.set(p[0], p[1], p[2]); m.rotation.y = r * DEG; scene.add(m); m.updateMatrixWorld(true);
+  m.position.set(p[0], p[1] + baseY, p[2]); m.rotation.y = r * DEG; scene.add(m); m.updateMatrixWorld(true);
   mounts.push({ o: m, r, off: 0.02, ry: 0, far: 8 });
   return m;
 }
@@ -397,7 +406,7 @@ function texMat(name, sx, sy, tint = 0xffffff, rough = 0.95) {
 function slab(cx, cy, cz, sx, sy, sz, tex, opts = {}) {
   const big = Math.max(sx, sz), tall = sy > 1 ? sy : Math.min(sx, sz);
   const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), texMat(tex, opts.rx || big, opts.ry || tall, opts.tint));
-  m.position.set(cx, cy, cz); m.castShadow = opts.cast !== false; m.receiveShadow = true;
+  m.position.set(cx, cy + baseY, cz); m.castShadow = opts.cast !== false; m.receiveShadow = true;
   scene.add(m); m.updateMatrixWorld(true);
   if (opts.collide !== false) statics.push(m);
   return m;
@@ -414,7 +423,7 @@ function glowTexture() {
 }
 let glowTex = null;
 function lamp(p, color = 0xffc77a, inten = 10, dist = 14, opts = {}) {
-  glowTex ||= glowTexture();
+  glowTex ||= glowTexture(); if (baseY) p = [p[0], p[1] + baseY, p[2]];
   const sm = new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: true });
   const sp = new THREE.Sprite(sm); sp.position.set(p[0], p[1], p[2]); sp.scale.setScalar(opts.glow ?? 1.4); scene.add(sp);
   const L = { p: new THREE.Vector3(...p), color: new THREE.Color(color), inten, dist, flick: opts.flick || 0, sprite: sp, cur: 1, t: R(0, 10), on: opts.on ?? 1, dead: 0, group: opts.group || null };

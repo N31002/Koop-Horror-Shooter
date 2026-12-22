@@ -25,20 +25,20 @@ const flows = new Map(), FB = Array.from({ length: 8 }, () => []);
 function flowTo(N, key, p) {
   let F = flows.get(key); const now = performance.now();
   if (F && F.N === N && now - F.t < 450) return F;
-  if (F && F.N === N && now - F.t < 2500 && Math.hypot(F.x - p.x, F.z - p.z) < 0.8) return F;
+  if (F && F.N === N && now - F.t < 2500 && Math.hypot(F.x - p.x, F.z - p.z) < 0.8 && Math.abs(F.y - p.y) < 0.8) return F;
   if (!F || F.N !== N) flows.set(key, F = { N, d: new Int32Array(N.g.length) });
-  F.t = now; F.x = p.x; F.z = p.z; const d = F.d, nx = N.nx, nz = N.nz, g = N.g, h = N.h; d.fill(1e9);
-  const s = nearestFree(N, navIdx(N, p.x, p.z)); if (s < 0) return F; for (const b of FB) b.length = 0; d[s] = 0; FB[0].push(s);
+  F.t = now; F.x = p.x; F.z = p.z; F.y = p.y; const d = F.d; d.fill(1e9);
+  const s = nearestFree(N, navIdx(N, p.x, p.z, p.y)); if (s < 0) return F; for (const b of FB) b.length = 0; d[s] = 0; FB[0].push(s);
   const max = 75 / N.cs * 5;
   for (let c = 0, idle = 0; idle < 8 && c < max; c++) {
     const b = FB[c & 7]; if (!b.length) { idle++; continue; } idle = 0;
-    for (let q = 0; q < b.length; q++) { const k = b[q]; if (d[k] !== c) continue; const i = k % nx, j = (k / nx) | 0;
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const a = i + di, e = j + dj; if (a < 0 || e < 0 || a >= nx || e >= nz) continue; const m = e * nx + a; if (!g[m] || h && h[k] - h[m] > 0.7) continue; if (di && dj && (!g[j * nx + a] || !g[e * nx + i])) continue; const v = c + (di && dj ? 7 : 5); if (v < d[m]) { d[m] = v; FB[v & 7].push(m); } } }
+    for (let q = 0; q < b.length; q++) { const k = b[q]; if (d[k] !== c) continue; if (N.links && N.links.has(k)) for (const [a] of N.links.get(k)) if (c + 7 < d[a]) { d[a] = c + 7; FB[(c + 7) & 7].push(a); }
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const m = navNb(N, k, di, dj, true); if (m < 0) continue; if (di && dj && (navNb(N, k, di, 0, true) < 0 || navNb(N, k, 0, dj, true) < 0)) continue; const v = c + (di && dj ? 7 : 5); if (v < d[m]) { d[m] = v; FB[v & 7].push(m); } } }
     b.length = 0;
   }
   return F;
 }
-const cellPos = (N, k) => new THREE.Vector3(N.x0 + (k % N.nx + 0.5) * N.cs, N.h ? N.h[k] : groundY(N.x0 + (k % N.nx + 0.5) * N.cs, N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs), N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs);
+const cellPos = (N, k) => { const [x, z] = navXZ(N, k); return new THREE.Vector3(x, N.h ? N.h[k] : groundY(x, z), z); };
 
 const _h1 = new THREE.Vector3(), _h2 = new THREE.Vector3(), _h3 = new THREE.Vector3();
 // höchstens fünf schlagen gleichzeitig zu, die anderen drängeln
@@ -114,7 +114,7 @@ class Zombie extends Monster {
   // manche brechen in Ruhe zusammen, die anderen übernimmt sofort die Physik
   die() {
     const h = this.hitDir, N = navFor(this.pos), fx = Math.sin(this.dir), fz = Math.cos(this.dir), back = h && h.x * fx + h.z * fz > 0.2, s = back ? 1.5 : -1.5;
-    if (this.low() || this.act || this.enter || this.headKill || (this.hitPow || 0) > 4 || Math.random() > 0.5 || !N || !navLine(N, this.pos.x, this.pos.z, this.pos.x + fx * s, this.pos.z + fz * s)) return super.die();
+    if (this.low() || this.act || this.enter || this.headKill || (this.hitPow || 0) > 4 || Math.random() > 0.5 || !N || !navLine(N, this.pos.x, this.pos.z, this.pos.x + fx * s, this.pos.z + fz * s, this.pos.y)) return super.die();
     this.state = 'dead'; this.t = 0; play3D(this.group, 'monster_1', 1.1, 4, 0.8); this.doAct(back ? 'Dying' : 'Death', 1.6, () => { this.dead = new Ragdoll(this, null, 0); }, { fade: 0.12 }); if (this.opts.onDeath) this.opts.onDeath(this);
   }
   sink(dt) { if (this.state !== 'dead' || !this.act) return; this.mixer.update(dt); this.move(0, dt); this.act.t -= dt; if (this.act.t <= 0) { const f = this.act.then; this.act = null; f(); } }
@@ -124,13 +124,21 @@ class Zombie extends Monster {
       const d = this.face(this.enter, dt, 9), e = this.enter; this.pos.x += Math.sin(this.dir) * speed * dt; this.pos.z += Math.cos(this.dir) * speed * dt; const g = groundY(this.pos.x, this.pos.z); this.pos.y += (g - this.pos.y) * Math.min(1, dt * 14); this.vel.set(0, 0, 0);
       if (Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 0.6) { this.pos.y = Math.max(this.pos.y, g); this.enter = null; } return false;
     }
+    // Leiter hoch
+    if (this.climb) { const L = this.climb; this.dir = Math.atan2(-L.nx, -L.nz); this.group.rotation.y = this.dir; this.vel.set(0, 0, 0); this.pos.x += (L.x + L.nx * 0.4 - this.pos.x) * Math.min(1, dt * 8); this.pos.z += (L.z + L.nz * 0.4 - this.pos.z) * Math.min(1, dt * 8); this.pos.y += dt * 2; if (this.pos.y >= L.y1) { this.pos.set(L.x + L.tx, L.y1 + 0.03, L.z + L.tz); this.climb = null; this.wpT = 0; } return false; }
     this.wpT -= dt;
     if (this.wpT <= 0 || !this.wp) {
-      this.wpT = rnd(0.18, 0.3); const dist = Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z);
-      if (!N || dist < 1.6 || dist < 14 && navLine(N, this.pos.x, this.pos.z, pp.x, pp.z)) { this.wp = null; this.far = 0; }
+      this.wpT = rnd(0.18, 0.3); const dist = distY(pp, this.pos);
+      if (!N || dist < 1.6 || dist < 14 && navLine(N, this.pos.x, this.pos.z, pp.x, pp.z, this.pos.y, pp.y)) { this.wp = null; this.far = 0; }
       else {
-        const F = flowTo(N, MP.tgt || player, pp); let k = nearestFree(N, navIdx(N, this.pos.x, this.pos.z)), best = null; this.far = k < 0 ? 1e9 : F.d[k];
-        if (k >= 0 && F.d[k] < 1e9) for (let s = 0; s < 12; s++) { const i = k % N.nx; let b = k, bd = F.d[k]; for (const o of [1, -1, N.nx, -N.nx, N.nx + 1, N.nx - 1, -N.nx + 1, -N.nx - 1]) { const q = k + o; if (q < 0 || q >= F.d.length || Math.abs(q % N.nx - i) > 1 || F.d[q] >= bd || N.h && N.h[q] - N.h[k] > 0.7) continue; if (Math.abs(o) !== 1 && Math.abs(o) !== N.nx && (!N.g[k - i + q % N.nx] || !N.g[q - q % N.nx + i])) continue; b = q; bd = F.d[q]; } if (b === k) break; k = b; const c = cellPos(N, k); if (s && !navLine(N, this.pos.x, this.pos.z, c.x, c.z)) break; best = c; }
+        const F = flowTo(N, MP.tgt || player, pp); let k = nearestFree(N, navIdx(N, this.pos.x, this.pos.z, this.pos.y)), best = null; this.far = k < 0 ? 1e9 : F.d[k];
+        if (k >= 0 && F.d[k] < 1e9) for (let s = 0; s < 12; s++) {
+          let b = k, bd = F.d[k];
+          if (N.links) for (const [top, l] of N.links) for (const [a, L] of l) if (a === k && F.d[top] < bd) { if (s < 2) { this.climb = L; this.wpT = 0; } best = cellPos(N, k); s = 99; b = -1; }
+          if (b < 0) break;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const q = navNb(N, k, di, dj); if (q < 0 || F.d[q] >= bd || di && dj && (navNb(N, k, di, 0) < 0 || navNb(N, k, 0, dj) < 0)) continue; b = q; bd = F.d[q]; }
+          if (b === k) break; k = b; const c = cellPos(N, k); if (s && !navLine(N, this.pos.x, this.pos.z, c.x, c.z, this.pos.y, c.y)) break; best = c;
+        }
         this.wp = best;
       }
     }
@@ -141,7 +149,7 @@ class Zombie extends Monster {
     return false;
   }
   update(dt) {
-    if (this.state === 'gone' || this.state === 'dead') return; const c = this.cfg, pp = player.pos, dist = Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z), dy = Math.abs(pp.y - this.pos.y);
+    if (this.state === 'gone' || this.state === 'dead') return; const c = this.cfg, pp = player.pos, dist = distY(pp, this.pos), dy = Math.abs(pp.y - this.pos.y);
     if (dist < 60 || this.state === 'chase') this.mixer.update(dt); this.t += dt; this.cool -= dt; this.stun = Math.max(0, this.stun - dt); this.voiceT -= dt;
     if (this.voiceT < 0) { this.voiceT = rnd(5, 14); if (dist < 30) play3D(this.group, pick(c.voices), this.state === 'chase' ? 0.8 : 0.45, 3, rnd(0.85, 1.2)); }
     if (this.pos.x > 500 && this.pos.x < 900) for (const d of hotel.doors) if (d.open < 0.5 && Math.abs(d.x - this.pos.x) + Math.abs(d.z - this.pos.z) < 1.6) { d.target = 1; d.swing = (d.alongX ? Math.sign(d.z - this.pos.z) : Math.sign(d.x - this.pos.x)) || 1; d.fast = 1; playAt(new THREE.Vector3(d.x, 1.2, d.z), 'heavy_door_open-close_1', 0.8, 3, 1.4); }
@@ -167,7 +175,7 @@ class Zombie extends Monster {
         if (this.pose) { this.move(0, dt); return; }
         this.waitT -= dt; if (this.waitT <= 0) {
           this.waitT = rnd(4, 10); const N = navFor(this.pos), a = rnd(0, 6.28), x = this.home.x + Math.cos(a) * rnd(1, 3.5), z = this.home.z + Math.sin(a) * rnd(1, 3.5), was = this.walkTo;
-          this.walkTo = !was && N && navLine(N, this.pos.x, this.pos.z, x, z) ? new THREE.Vector3(x, 0, z) : null;
+          this.walkTo = !was && N && navLine(N, this.pos.x, this.pos.z, x, z, this.pos.y) ? new THREE.Vector3(x, 0, z) : null;
           if (this.walkTo) { const go = () => { if (this.walkTo) this.play(c.walkA, 0.3, c.walkRate); }, w = Math.atan2(x - this.pos.x, z - this.pos.z) - this.dir, d = Math.atan2(Math.sin(w), Math.cos(w)); if (this.gait !== 'crawl' && Math.abs(d) > 1.3) this.doAct('Turn', 1, go, { turn: d }); else go(); }
           else this.rest(was);
           if (this.act) return;
@@ -190,7 +198,7 @@ function hordeSpot(min = 12, max = 34) {
     const a = rnd(0, 6.28), r = rnd(13, 26), x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; if (z > -30) continue; const d = fd(x, z); if (d < 2.5 || d > 9) continue; const e = fdIn(x, z, 1.1), k = navIdx(N, e.x, e.z); if (k < 0 || !N.g[k] || F.d[k] > c1 * 2 || FFLAT(e.x, e.z)) continue; return { pos: new THREE.Vector3(x, H(x, z), z), enter: new THREE.Vector3(e.x, 0, e.z) };
   }
   let alt = null;
-  for (let t = 0; t < 140; t++) { const a = rnd(0, 6.28), r = rnd(min * 0.7, max), k = navIdx(N, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r); if (k < 0 || !N.g[k] || F.d[k] < c0 || F.d[k] > c1) continue; const p = cellPos(N, k); if (P.some(q => q.distanceTo(p) < min * 0.7)) continue; if (!seen(p)) return { pos: p }; if (!alt && P.every(q => q.distanceTo(p) > 18)) alt = p; }
+  for (let t = 0; t < 140; t++) { const a = rnd(0, 6.28), r = rnd(min * 0.7, max), k0 = navIdx(N, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r), k = k0 < 0 || N.nl === 1 ? k0 : k0 + N.n2 * ((Math.random() * N.nl) | 0); if (k < 0 || !N.g[k] || F.d[k] < c0 || F.d[k] > c1) continue; const p = cellPos(N, k); if (P.some(q => q.distanceTo(p) < min * 0.7)) continue; if (!seen(p)) return { pos: p }; if (!alt && P.every(q => q.distanceTo(p) > 18)) alt = p; }
   return alt ? { pos: alt } : null;
 }
 function callHorde(n, txt) {
@@ -207,7 +215,7 @@ function updateHorde(dt) {
   const max = MP.on ? 20 : 16;
   if (horde.q > 0) { horde.acc -= dt; if (horde.acc <= 0) { horde.acc = 0.22; if (hordeAlive() < max) { const s = hordeSpot(); if (s) { horde.q--; const z = new Zombie(pick(ZKINDS), s.pos, { horde: true, enter: s.enter, dir: rnd(0, 6.28) }); z.last.copy(player.pos); } else horde.acc = 0.6; } } return; }
   const C = HCFG[zone]; if (!C || hordeAlive() > 4 || finale || flags.gen && !flags.gateOpen || forestRun.hold > 0 || bunkerRun.hold > 0 || hotelRun.hold > 0 || !armed()) return;
-  if (zone === 'yard' && (yardRun.far < 3 || flags.gateOpen)) return;
+  if (zone === 'yard' && (yardRun.far < -4 || flags.gateOpen)) return;
   horde.next -= dt; if (horde.next <= 0) { horde.next = rnd(C[1], C[2]); callHorde(C[0], horde.n === 0 ? 'Eine Horde! Rücken an die Wand!' : horde.n < 3 ? 'Da kommt wieder eine Horde!' : ''); }
 }
 // Körper räumen: höchstens 14 bleiben liegen, die ältesten zuerst weg
