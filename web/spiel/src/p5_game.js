@@ -377,10 +377,10 @@ addEventListener('keydown', e => {
   }
   if (state === 'note') { if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') hideUI(); return; }
   if (state !== 'play') return;
-  if (player.down) { if (e.code === 'KeyR') reload(); if (e.code === 'KeyT' && !e.repeat) callSmart(); if (e.code === 'Escape' && (noLock || window.__nolock)) setState('pause'); return; }
+  if (player.down) { if (e.code === 'KeyR') reload(); if (e.code === 'KeyI' && !e.repeat) ghInspect(); if (e.code === 'KeyT' && !e.repeat) callSmart(); if (e.code === 'Escape' && (noLock || window.__nolock)) setState('pause'); return; }
   keys[e.code] = true;
   if (e.code === 'KeyF') { player.light = !player.light; play('button_1', 0.35, 1.4); }
-  if (e.code === 'KeyR') reload(); if (e.code === 'KeyX' && !e.repeat) setZoom(!player.aim);
+  if (e.code === 'KeyR') reload(); if (e.code === 'KeyI' && !e.repeat) ghInspect(); if (e.code === 'KeyX' && !e.repeat) setZoom(!player.aim);
   if (e.code === 'KeyH') heal(); if (e.code === 'KeyV' && !e.repeat) shove();
   if (!e.repeat) { if (e.code === 'Digit4') throwGear('molo'); if (e.code === 'Digit5') throwGear('pipe'); if (e.code === 'KeyB') takePills(); if (e.code === 'KeyN') giveGear(); if (e.code === 'KeyT') callSmart(); }
   if (e.code === 'KeyQ') cycleWeapon(1);
@@ -420,7 +420,7 @@ function applySettings() {
   resize();
 }
 // Mehrspieler: eigene Ego-Arme ausblendbar, die Waffe bleibt sichtbar
-function showOwnArms() { const v = !MP.on || SET.mparms !== false; arms.holder?.traverse(o => { if (o.isSkinnedMesh) o.visible = v; }); }
+function showOwnArms() { const v = !MP.on || SET.mparms !== false; arms.holder?.traverse(o => { if (o.isSkinnedMesh) o.visible = v; }); if (GH.mesh) GH.mesh.visible = v; }
 function syncOpts() {
   for (const k in SET) { const el = $('o_' + k); if (!el) continue; if (el.type === 'checkbox') el.checked = !!SET[k]; else el.value = SET[k]; if (OPT[k]) $('v_' + k).textContent = OPT[k](SET[k]); }
   $('v_low').textContent = state === 'opts' && menuBack !== 'start' ? '(Schatten/Gras erst beim nächsten Spielstart)' : '';
@@ -661,7 +661,7 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
 })().catch(e => { $('loadtxt').textContent = 'Fehler: ' + e.message; console.error(e); });
 
 // Test-Hilfen
-window.__t = { flowTo, hordeSpot, blk: (a, b) => blocked(a, b), MCFG, ZK: ZKINDS, placeGearLog: () => placeGear.log, mk: (k, x, y, z, o) => mkMon(k, new THREE.Vector3(x, y, z), o), gear, ST, SPEC, bonds, threads, thrown, blazes, regie, music, SOLO, known, dif, regieSpecial, regieStep, throwGear, takePills, giveGear, callSmart, callOut, echoCall, addBond, cutThread, blaze, blast, goDown, drawStats, winChapter, updateMusic, SET, wardenWave, lampOn,
+window.__t = { fire: w => ghFire(w), renderer, fpAmb, fpKey, GH, HOLD, ghInspect, ghUpdate, flowTo, hordeSpot, blk: (a, b) => blocked(a, b), MCFG, ZK: ZKINDS, placeGearLog: () => placeGear.log, mk: (k, x, y, z, o) => mkMon(k, new THREE.Vector3(x, y, z), o), gear, ST, SPEC, bonds, threads, thrown, blazes, regie, music, SOLO, known, dif, regieSpecial, regieStep, throwGear, takePills, giveGear, callSmart, callOut, echoCall, addBond, cutThread, blaze, blast, goDown, drawStats, winChapter, updateMusic, SET, wardenWave, lampOn,
   buffers, sv, SFXN, MSND, listener, gunSound, underRoof, tails,
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },

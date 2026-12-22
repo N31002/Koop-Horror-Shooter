@@ -230,6 +230,7 @@ async function loadAll() {
     e => { progress[n] = [e.loaded, e.total || e.loaded]; showProgress(); }, () => res())), 60000));
   jobs.push(loadSfx().catch(e => console.warn('Waffenklänge fehlen', e)));
   jobs.push(fetchText('models/arms_anim.json', 'armanim').then(t => { ARMANIM = JSON.parse(t); }).catch(e => console.warn('Armanimationen fehlen', e)));
+  jobs.push(fetchText('models/pack_fps.json', 'fps').then(t => { FPSD = JSON.parse(t); }).catch(e => console.warn('Waffenbewegungen fehlen', e)));
   jobs.push(fetchText('models/char_anim.json', 'charanim').then(t => { CHANIM = JSON.parse(t); }).catch(e => console.warn('Figurenanimationen fehlen', e)));
   jobs.push(fetchText('models/zom_anim.json', 'zomanim').then(t => { ZANIM = JSON.parse(t); }));
   for (const n of TEXS) jobs.push(loadTex('tex/' + n + '.png', n));

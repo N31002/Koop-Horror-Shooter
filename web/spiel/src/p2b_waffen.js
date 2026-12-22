@@ -3,13 +3,15 @@
 // Schusswaffen: slot side/main, res = Munitionsart, cool = Abstand der Schüsse, auto = Dauerfeuer, dmg/z = Schaden (Monster/Infizierte),
 // pel = Schrotkugeln, spr = Streuung, kick = Rückstoß, rt = Nachladezeit, tip = Mündung im Modell, fl = Größe des Mündungsfeuers, q = Schalldämpfer
 const GUNT = {
-  pistol: { m: 'glock', name: 'GLOCK', nom: 'Glock', slot: 'side', res: 'reserve', mag: 15, give: 30, dmg: 1.6, z: 1, cool: 0.16, spr: 0.011, kick: 0.6, rt: 1.3, tip: [0.158, 0.048], fl: 0.8, kg: 1, txt: 'Eine Glock. <b>Kopfschuss tötet sofort.</b> <b>[R]</b> nachladen.' },
+  pistol: { m: 'glock', name: 'GLOCK', nom: 'Glock', slot: 'side', res: 'reserve', mag: 15, give: 30, dmg: 1.6, z: 1, cool: 0.16, spr: 0.011, kick: 0.6, rt: 1.35, rte: 2.2, tip: [0.146, 0.061], fl: 0.8, kg: 1, txt: 'Eine Glock. <b>Kopfschuss tötet sofort.</b> <b>[R]</b> nachladen.' },
   beretta: { m: 'beretta', name: 'BERETTA', nom: 'Beretta', slot: 'side', res: 'reserve', mag: 18, give: 30, dmg: 1.7, z: 1, cool: 0.15, spr: 0.01, kick: 0.55, rt: 1.35, tip: [0.179, 0.062], fl: 0.8, kg: 1.1, txt: 'Eine Beretta. 18 Schuss im Magazin.' },
   mk1: { m: 'mk1', name: 'DIENSTPISTOLE', nom: 'Dienstpistole', slot: 'side', res: 'reserve', mag: 12, give: 24, dmg: 2, z: 1, cool: 0.18, spr: 0.008, kick: 0.7, rt: 1.3, tip: [0.171, 0.077], fl: 0.85, kg: 1.1, s: 0.74, off: [-0.03, -0.03], txt: 'Eine alte Dienstpistole. Wenig Schuss, aber genau.' },
   usp: { m: 'usp', name: 'USP · SCHALLDÄMPFER', nom: 'USP mit Schalldämpfer', slot: 'side', res: 'reserve', mag: 12, give: 24, dmg: 2, z: 1, cool: 0.18, spr: 0.007, kick: 0.45, rt: 1.35, tip: [0.342, 0.064], fl: 0.3, q: 1, kg: 1.2, txt: 'Eine USP mit Schalldämpfer. <b>Fast lautlos.</b>' },
   tec9: { m: 'tec9', name: 'TEC-9', nom: 'Tec-9', slot: 'side', res: 'reserve', mag: 32, give: 32, dmg: 1.2, z: 0.8, cool: 0.085, auto: 1, spr: 0.026, kick: 0.42, rt: 1.6, tip: [0.259, 0.077], fl: 0.85, kg: 1.4, txt: 'Eine Tec-9. Feuert, solange du drückst.' },
+  p50: { m: 'p50', name: 'P50', nom: 'P50', slot: 'side', res: 'reserve', mag: 7, give: 21, dmg: 4, z: 1.8, cool: 0.26, spr: 0.008, kick: 1.25, rt: 1.6, rte: 2, pierce: 1, tip: [0.222, 0.068], fl: 1.15, kg: 1.9, txt: 'Eine schwere P50. Nur sieben Schuss, aber jeder haut rein.' },
   r8: { m: 'r8', name: 'REVOLVER R8', nom: 'Revolver', slot: 'side', res: 'reserve', mag: 8, give: 16, dmg: 5, z: 2, cool: 0.42, spr: 0.006, kick: 1.5, rt: 2.1, pierce: 1, tip: [0.205, 0.054], fl: 1.25, kg: 1.5, txt: 'Ein schwerer Revolver. Langsam, aber jeder Treffer sitzt.' },
-  rifle: { m: 'ak', name: 'AK-47', nom: 'AK-47', slot: 'main', res: 'rres', mag: 30, give: 60, dmg: 1.9, z: 1.1, cool: 0.105, auto: 1, spr: 0.016, kick: 0.7, rt: 2.4, tip: [0.596, 0.134], fl: 1.15, kg: 3.6, txt: 'Eine alte AK-47. Laut, aber stark.' },
+  rifle: { m: 'ak', name: 'AK-47', nom: 'AK-47', slot: 'main', res: 'rres', mag: 30, give: 60, dmg: 1.9, z: 1.1, cool: 0.105, auto: 1, spr: 0.016, kick: 0.7, rt: 2.1, rte: 3.1, tip: [0.648, 0.115], fl: 1.15, kg: 3.6, txt: 'Eine alte AK-47. Laut, aber stark.' },
+  victor: { m: 'victor', name: 'VICTOR SMG', nom: 'Victor SMG', slot: 'main', res: 'reserve', mag: 30, give: 60, dmg: 1.3, z: 0.95, cool: 0.062, auto: 1, spr: 0.017, kick: 0.32, rt: 2.1, rte: 2.6, q: 1, tip: [0.594, 0.075], fl: 0.4, kg: 2.8, txt: 'Eine Victor SMG mit Schalldämpfer. <b>Leise und rasend schnell.</b> Nimmt Pistolenmunition.' },
   m4: { m: 'm4', name: 'M4A1 · SCHALLDÄMPFER', nom: 'M4 mit Schalldämpfer', slot: 'main', res: 'rres', mag: 25, give: 50, dmg: 1.7, z: 1, cool: 0.095, auto: 1, spr: 0.009, kick: 0.42, rt: 2.2, tip: [0.664, 0.107], fl: 0.35, q: 1, kg: 3.2, txt: 'Eine M4 mit Schalldämpfer. <b>Leise und genau.</b>' },
   famas: { m: 'famas', name: 'FAMAS', nom: 'FAMAS', slot: 'main', res: 'rres', mag: 25, give: 50, dmg: 1.6, z: 1, cool: 0.075, auto: 1, spr: 0.018, kick: 0.5, rt: 2.3, tip: [0.448, 0.096], fl: 1, kg: 3.4, txt: 'Eine FAMAS. Sehr schnell, das Magazin ist rasch leer.' },
   galil: { m: 'galil', name: 'GALIL', nom: 'Galil', slot: 'main', res: 'rres', mag: 35, give: 70, dmg: 1.6, z: 1, cool: 0.095, auto: 1, spr: 0.015, kick: 0.55, rt: 2.5, tip: [0.638, 0.099], fl: 1.05, kg: 3.8, txt: 'Eine Galil. 35 Schuss im Magazin.' },
@@ -50,7 +52,7 @@ const MELT = {
   bigwrench: { n: 'wrench_mx_2', name: 'ROLLGABELSCHLÜSSEL', nom: 'Rollgabelschlüssel', dmg: 2, cool: 0.64, range: 2.3, kn: 4, st: 0.5, t: 'b', kg: 1.8, s: 0.9, grip: [0.18, 0.01, 0], out: [-1, 0, 0], fwd: [0, 0, 1], txt: 'Ein schwerer Rollgabelschlüssel.' },
 };
 // Klang: Schuss g_<Modell>, Hall t_<Art>; Nahkampf: h = Treffer, w = Wand, sw = Schwung, p = Tonhöhe, x = zweiter Trefferklang
-for (const w in GUNT) { const G = GUNT[w]; G.snd = 'g_' + G.m; G.tail = G.q ? null : G.pel ? 's' : w === 'awp' || w === 'r8' ? 'h' : G.slot === 'side' ? 'p' : 'r'; }
+for (const w in GUNT) { const G = GUNT[w]; G.snd = 'g_' + ({ p50: 'r8', victor: 'usp' }[w] || G.m); G.tail = G.q ? null : G.pel ? 's' : w === 'awp' || w === 'r8' ? 'h' : G.slot === 'side' ? 'p' : 'r'; }
 const MSND = {
   fists: ['h_fist', 'w_soft', 's_light', 1], crowbar: ['h_metal', 'w_met', 's_light', 1], knife: ['h_stab', 'w_blade', 's_blade', 1.1], axe: ['h_chop', 'w_met', 's_heavy', 1], bat: ['h_wood', 'w_wood', 's_light', 0.95], spikebat: ['h_wood', 'w_wood', 's_light', 0.92, 'h_stab'],
   cleaver: ['h_chop', 'w_blade', 's_blade', 1.12], phone: ['h_metal', 'w_met', 's_light', 1.12], sledge: ['h_hammer', 'w_met', 's_heavy', 0.95], hammer: ['h_hammer', 'w_met', 's_light', 1.1], mallet: ['h_soft', 'w_soft', 's_light', 0.92], saw: ['h_slash', 'w_blade', 's_blade', 0.95],
@@ -86,6 +88,7 @@ const isGun = w => !!AMMO[w], isLong = w => isGun(w) && WEAPONS[w].slot === 'mai
 const RESN = { reserve: 'Pistole', rres: 'Gewehr', sres: 'Schrot', nres: 'Scharfschütze' };
 // Schusswaffen-Modell mit dem Griff im Ursprung
 function buildGun(w) {
+  if (FPSD && HOLD[w]?.own) return packGun(w);
   const G = GUNT[w], g = new THREE.Group(), src = gltfs['wp_' + G.m]; if (!src) return g;
   const m = src.scene.clone(true); if (G.s) { m.scale.multiplyScalar(G.s); m.position.set(-G.off[0] * G.s, -G.off[1] * G.s, 0); }
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(m); return g;
@@ -101,13 +104,13 @@ function layWeapon(w, p, yaw, fn) {
 }
 // Verteilung: jede Waffe liegt garantiert irgendwo, neben Vorräten in Räumen und Verstecken. Welche wo liegt, wechselt mit jedem Spiel.
 const WPLACE = {
-  yard: ['bat', 'wrench', 'bigwrench', 'hammer', 'sledge', 'pipe', 'shovel', 'saw', 'driver', 'beretta', 'mk1', 'sawed', 'mag7', 'tec9'],
+  yard: ['bat', 'wrench', 'bigwrench', 'hammer', 'sledge', 'pipe', 'shovel', 'saw', 'driver', 'beretta', 'mk1', 'sawed', 'mag7', 'tec9', 'victor'],
   forest: ['machete', 'sickle', 'pickaxe', 'spikebat', 'fish', 'cross', 'usp', 'm4', 'awp'],
-  bunker: ['mallet', 'sawclub', 'r8', 'famas', 'm249'],
-  hotel: ['cleaver', 'rollpin', 'baguette', 'sword', 'beretta', 'xm', 'galil'],
+  bunker: ['mallet', 'sawclub', 'r8', 'p50', 'famas', 'm249'],
+  hotel: ['victor', 'cleaver', 'rollpin', 'baguette', 'sword', 'beretta', 'xm', 'galil'],
   office: ['phone', 'tec9', 'usp', 'aug', 'm4'],
   metro: ['r8', 'sg553', 'sawed', 'bat'],
-  city: ['m249', 'awp', 'xm', 'famas', 'tec9', 'machete'],
+  city: ['p50', 'victor', 'm249', 'awp', 'xm', 'famas', 'tec9', 'machete'],
 };
 function weaponSpot(b, len) {
   const R = new THREE.Ray(), D = new THREE.Vector3(0, -1, 0), T = collider.boundsTree, hit = (x, y, z, dx, dy, dz) => { R.origin.set(x, y, z); R.direction.set(dx, dy, dz); const h = T.raycastFirst(R, THREE.DoubleSide); return h ? h.distance : 1e9; }, a0 = Math.random() * 6.283, y1 = Math.random() * 6.283;

@@ -26,11 +26,12 @@ function fabricTex() {
   return t;
 }
 const psxSnap = { value: new THREE.Vector2(320, 240) };
-function makeJacket(mesh) {
+function makeJacket(mesh, o = { a: 'forearm.', h: 'hand.', L: 'L', R: 'R' }) {
+  const J = { ...JACKET, ...o };
   const geo = mesh.geometry, sk = mesh.skeleton, pos = geo.attributes.position, nor = geo.attributes.normal, n = pos.count;
   const bp = name => { const i = sk.bones.findIndex(b => b.name === name || b.name === name.replace(/\./g, '')); return new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()); };
   const side = {};
-  for (const sd of ['L', 'R']) { const a = bp('forearm.' + sd), h = bp('hand.' + sd); side[sd] = { a, ax: h.clone().sub(a).normalize(), x: Math.sign(h.x) }; }
+  for (const sd of ['L', 'R']) { const a = bp(o.a + o[sd]), h = bp(o.h + o[sd]); side[sd] = { a, ax: h.clone().sub(a).normalize(), x: Math.sign(h.x) }; }
   // gemittelte Normalen je Position, damit an Nähten keine Risse entstehen
   const key = i => pos.getX(i).toFixed(4) + ',' + pos.getY(i).toFixed(4) + ',' + pos.getZ(i).toFixed(4);
   const avg = new Map();
@@ -39,8 +40,8 @@ function makeJacket(mesh) {
   const off = [];
   for (let i = 0; i < n; i++) {
     p.fromBufferAttribute(pos, i).applyMatrix4(mesh.bindMatrix); const S = p.x * side.L.x > 0 ? side.L : side.R;
-    const t = p.clone().sub(S.a).dot(S.ax); dbg.min = Math.min(dbg.min, t); dbg.max = Math.max(dbg.max, t); T[i] = t - JACKET.end;
-    let d = 0; if (t < JACKET.end) d = JACKET.thick + (t > 0.05 ? JACKET.flare : 0);
+    const t = p.clone().sub(S.a).dot(S.ax); dbg.min = Math.min(dbg.min, t); dbg.max = Math.max(dbg.max, t); T[i] = t - J.end;
+    let d = 0; if (t < J.end) d = J.thick + (t > 0.05 ? J.flare : 0);
     off.push(d);
   }
   for (let i = 0; i < n; i++) if (off[i]) { const v = avg.get(key(i)).clone().normalize(); pos.setXYZ(i, pos.getX(i) + v.x * off[i], pos.getY(i) + v.y * off[i], pos.getZ(i) + v.z * off[i]); }
@@ -97,7 +98,8 @@ function setupArms() {
   // Waffen etwas aufhellen, damit man sie im Dunkeln erkennt
   for (const n of [...Object.values(GUNT).map(G => 'wp_' + G.m), ...Object.values(MELT).map(M => M.n)]) if (gltfs[n]) gltfs[n].scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.userData.hell) { m.userData.hell = 1; m.color.multiplyScalar(1.7); } });
   arms.hand = hand; arms.models = {}; for (const k in GRIP) arms.models[k] = isGun(k) ? { scene: buildGun(k) } : gltfs[MELT[k].n];
-  if (hand) for (const k in GRIP) if (arms.models[k]) attachGrip(k);
+  if (hand) for (const k in GRIP) if (arms.models[k] && !(FPSD && HOLD[k])) attachGrip(k);
+  setupHands();
   arms.mixer.addEventListener('finished', e => {
     const n = e.action.getClip().name;
     if (n === 'finger_gun_fire' || n === 'finger_gun_fix') armsPlay('finger_gun_idle', 0.1);
@@ -144,8 +146,8 @@ function selectWeapon(w, force) {
   if (!force && player.weapon === w) return;
   player.weapon = w; player.reloading = 0; player.shells = false; player.trig = false; player.pumpT = 0; setZoom(false); const W = WEAPONS[w];
   for (const k in GRIP) if (arms[k]) arms[k].visible = w === k;
-  if (isLong(w)) { armsPlay('r_idle', 0.25); play(sv(W.res === 'sres' ? 'f_pump' : 'f_rrack'), 0.55, 1.04); }
-  else if (isGun(w)) { armsPlay('p_idle', 0.2); play(w === 'r8' ? 'f_empty1' : sv('f_prack'), 0.5, 1.03); }
+  ghShow(w); if (isLong(w)) { if (!GH.w) armsPlay('r_idle', 0.25); play(sv(W.res === 'sres' ? 'f_pump' : 'f_rrack'), 0.55, 1.04); }
+  else if (isGun(w)) { if (!GH.w) armsPlay('p_idle', 0.2); play(w === 'r8' ? 'f_empty1' : sv('f_prack'), 0.5, 1.03); }
   else if (w === 'fists') armsPlay('guard_draw', 0.15);
   else { armsPlay('knife_draw', 0.1); if (W.t === 'c') play(sv('f_draw'), 0.6, W.hv ? 0.85 : rnd(0.98, 1.08)); else play(sv('s_light'), 0.35, 1.15); }
 }
@@ -161,7 +163,7 @@ function cycleWeapon(dir) {
 const camDir = new THREE.Vector3();
 const shotRay = new THREE.Ray();
 // Zielfernrohr: [X] oder Mausrad drücken
-function setZoom(on) { const W = WEAPONS[player.weapon]; player.aim = !!(on && W.zoom && !player.down && player.reloading <= 0); player.zoom = player.aim ? W.zoom : 1; $('scope').classList.toggle('on', player.aim); $('cross').style.visibility = player.aim ? 'hidden' : ''; }
+function setZoom(on) { const W = WEAPONS[player.weapon]; player.aim = !!(on && (W.zoom || GH.w) && !player.down && player.reloading <= 0); player.zoom = player.aim ? W.zoom || (isLong(player.weapon) ? 1.35 : 1.2) : 1; $('scope').classList.toggle('on', player.aim && !!W.zoom); $('cross').style.visibility = player.aim ? 'hidden' : ''; }
 // Ein Strahl: alle Gegner bis zur Wand, nach Entfernung
 function castShot(dir, wallMax = 1e9) {
   shotRay.origin.copy(camera.position); shotRay.direction.copy(dir); const wall = collider.boundsTree.raycastFirst(shotRay, THREE.DoubleSide), wallD = Math.min(wall ? wall.distance : 1e9, wallMax), l = [];
@@ -181,7 +183,7 @@ function shoot(w) {
   gunSound(w); if (W.bolt) { player.pumpT = 1; setTimeout(() => { if (player.weapon === w) play(sv(W.bolt), 0.85, rnd(0.97, 1.03)); }, W.cool * 330); }
   arms.recoil = Math.min(2.6, (arms.recoil || 0) * 0.4 + 0.45 + W.kick * 0.75); if (performance.now() - noiseT > (W.auto ? 260 : 0)) { noiseT = performance.now(); noise(player.pos, W.q ? 9 : W.slot === 'side' ? 38 : 52); }
   // Streuung: im Laufen und bei Dauerfeuer größer, geduckt oder mit Visier kleiner
-  const mv = Math.hypot(player.vel.x, player.vel.z), spr = (W.spr * (player.aim ? 0.08 : 1) + player.bloom * 0.014) * (player.crouch ? 0.65 : 1) * (1 + Math.min(1, mv / 5) * (player.aim ? 0.2 : 0.8)); player.bloom = Math.min(1.6, player.bloom + 0.14 + W.kick * 0.08);
+  const mv = Math.hypot(player.vel.x, player.vel.z), spr = (W.spr * (player.aim ? (W.zoom ? 0.08 : 0.32) : 1) + player.bloom * 0.014) * (player.crouch ? 0.65 : 1) * (1 + Math.min(1, mv / 5) * (player.aim ? 0.2 : 0.8)); player.bloom = Math.min(1.6, player.bloom + 0.14 + W.kick * 0.08);
   upv.set(0, 1, 0).applyQuaternion(camera.quaternion); rgt.set(1, 0, 0).applyQuaternion(camera.quaternion); const hurt = new Map(), ends = []; let sparks = 0;
   for (let i = 0; i < (W.pel || 1); i++) {
     const a = rnd(0, 6.283), r = spr * Math.sqrt(Math.random()); shotDir.copy(camDir).addScaledVector(rgt, Math.cos(a) * r).addScaledVector(upv, Math.sin(a) * r).normalize();
@@ -191,7 +193,7 @@ function shoot(w) {
     for (const h of hit) { const o = hurt.get(h.c) || { n: 0, head: 0, d: h.d, dir: shotDir.clone() }, far = W.pel ? THREE.MathUtils.clamp(1.25 - h.d / 15, 0.12, 1) : 1; if (h.head) o.head++; o.n += (h.c.cfg.z ? W.z : W.dmg * (h.d < 4 ? 1.3 : 1)) * far; hurt.set(h.c, o); }
   }
   kickView(W.kick * rnd(0.85, 1.15), rnd(-0.4, 0.4) * W.kick); player.pitch = Math.min(1.45, player.pitch + W.kick * (W.auto && !W.pel ? 0.0032 : 0.006)); player.yaw += rnd(-1, 1) * W.kick * 0.0022;
-  fxShot(w, ends); ST.sh++; if (hurt.size) ST.hit++;
+  fxShot(w, ends); ghFire(w); ST.sh++; if (hurt.size) ST.hit++;
   for (const [c, o] of hurt) { const z = c.cfg.z, n = z ? (o.head && (!W.pel || o.head > 1 || o.d < 7) ? 5 : Math.min(4.4, o.n)) : Math.min(8 * (W.pierce > 5 ? 2 : 1), o.n); hitDir = o.dir; const p = Math.min(9, 2.6 + W.kick * 2.2); if (z && o.head && n >= 4.5) ST.hs++; if (!armored(c, o.dir)) play3D(c.group, sv(z && o.head && n >= 4.5 ? 'i_head' : 'i_flesh'), 1, 5, rnd(0.93, 1.07)); try { c.damage(n, true, o.dir.clone().setY(Math.max(0.12, o.dir.y)), p); } finally { hitDir = null; } }
 }
 function strike(w) {
@@ -218,15 +220,15 @@ function strike(w) {
 }
 function attack() {
   if (player.down && !isGun(player.weapon) || player.cool > (WEAPONS[player.weapon].auto ? 0.0001 : 0)) return;
-  if (player.reloading > 0) { if (!player.shells || player[AMMO[player.weapon].m] <= 0) return; player.reloading = 0; player.shells = false; armsPlay('r_idle', 0.12); }   // Patronen einzeln laden lässt sich abbrechen
+  if (player.reloading > 0) { if (!player.shells || player[AMMO[player.weapon].m] <= 0) return; player.reloading = 0; player.shells = false; if (!GH.w) armsPlay('r_idle', 0.12); }   // Patronen einzeln laden lässt sich abbrechen
   if (isGun(player.weapon)) shoot(player.weapon); else strike(player.weapon);
 }
 function reload() {
   const w = player.weapon, A = AMMO[w], W = WEAPONS[w];
   if (!A || player.reloading > 0 || player[A.m] >= A.max || player[A.r] <= 0) return;
-  setZoom(false); const n = Math.min(A.max - player[A.m], player[A.r]), T = W.shell ? W.shell * n + 0.25 : W.rt; mpEv('r', WLIST.indexOf(w), Math.round(T * 10) / 10); player.shells = !!W.shell; player.reloading = player.rt = W.shell ? W.shell : T;
+  setZoom(false); const n = Math.min(A.max - player[A.m], player[A.r]), leer = player[A.m] <= 0, T = W.shell ? W.shell * n + 0.25 : leer && GH.w ? W.rte || W.rt * 1.25 : W.rt; mpEv('r', WLIST.indexOf(w), Math.round(T * 10) / 10); player.shells = !!W.shell; player.reloading = player.rt = W.shell ? W.shell : T;
   const still = fn => () => { if (player.weapon === w && player.reloading > 0) fn(); };
-  if (isLong(w)) { const a = arms.actions.r_reload; if (a) { a.timeScale = a.getClip().duration / T; armsPlay('r_reload', 0.15); } }
+  if (GH.w) ghReload(w, T, leer); else if (isLong(w)) { const a = arms.actions.r_reload; if (a) { a.timeScale = a.getClip().duration / T; armsPlay('r_reload', 0.15); } }
   if (W.shell) return;
   if (w === 'r8') { play('f_pout1', 0.9, 0.85); for (let i = 0; i < 4; i++) setTimeout(still(() => play(sv('f_shell'), 0.4, rnd(1.35, 1.5))), 550 + i * 260); setTimeout(still(() => play(sv('f_prack'), 0.8, 0.85)), T * 850); return; }
   if (isLong(w)) { const mg = w === 'm249'; play(mg ? 'f_sout' : sv('f_rout'), 0.9, mg ? 0.8 : 1); setTimeout(still(() => play(mg ? 'f_sin' : sv('f_rin'), 0.95, mg ? 0.8 : 1)), T * 600); setTimeout(still(() => play(sv(mg ? 'f_mrack' : W.bolt || 'f_rrack'), 0.85)), T * 820); }
@@ -371,12 +373,13 @@ function updatePlayer(dt) {
   if (arms.bobber) {
     const gun = isGun(player.weapon), pis = gun && !isLong(player.weapon), k = gun ? 0.35 : 1;
     const busy = arms.current && (arms.current === arms.actions.r_fire || arms.current === arms.actions.r_reload) && arms.current.isRunning();
-    if (gun && !busy && arms.actions.p_walk) { const pre = pis ? 'p_' : 'r_', nm = pre + (moving ? (sprint ? 'run' : 'walk') : 'idle'); if (arms.actions[nm] && arms.current !== arms.actions[nm]) armsPlay(nm, 0.3); }
-    arms.recoil = Math.max(0, (arms.recoil || 0) * Math.exp(-dt * 9) - dt * 1.6); player.pumpT = Math.max(0, (player.pumpT || 0) - dt / (WEAPONS[player.weapon].cool || 1)); arms.bobber.visible = !player.aim;
-    const r = arms.recoil, rl = pis && player.reloading > 0 ? Math.sin(Math.PI * Math.min(1, 1 - player.reloading / (player.rt || 1.3))) : 0, pm = player.pumpT > 0 ? Math.sin(Math.PI * THREE.MathUtils.clamp((0.8 - player.pumpT) / 0.6, 0, 1)) : 0;
+    if (gun && player.aim && sprint && moving && !WEAPONS[player.weapon].zoom) setZoom(false);
+    if (gun && !GH.w && !busy && arms.actions.p_walk) { const pre = pis ? 'p_' : 'r_', nm = pre + (moving ? (sprint ? 'run' : 'walk') : 'idle'); if (arms.actions[nm] && arms.current !== arms.actions[nm]) armsPlay(nm, 0.3); }
+    arms.recoil = Math.max(0, (arms.recoil || 0) * Math.exp(-dt * 9) - dt * 1.6); player.pumpT = Math.max(0, (player.pumpT || 0) - dt / (WEAPONS[player.weapon].cool || 1)); arms.bobber.visible = !(player.aim && WEAPONS[player.weapon].zoom);
+    const r = arms.recoil * (GH.w ? (player.aim ? 0.16 : 0.4) : 1), rl = pis && !GH.w && player.reloading > 0 ? Math.sin(Math.PI * Math.min(1, 1 - player.reloading / (player.rt || 1.3))) : 0, pm = player.pumpT > 0 ? Math.sin(Math.PI * THREE.MathUtils.clamp((0.8 - player.pumpT) / 0.6, 0, 1)) : 0;
     const shv = Math.sin(Math.PI * Math.min(1, (arms.shoveT || 0)));
     arms.bobber.position.set(Math.sin(tt / (sprint ? 190 : 300)) * (moving ? 0.008 : 0) * k, bob * 0.5 * k - (sprint && !gun ? 0.02 : 0) - rl * 0.14 + r * 0.007 - pm * 0.025, r * 0.045 - shv * 0.2 + pm * 0.035);
-    arms.bobber.rotation.set(r * 0.055 - rl * 0.35 + shv * 0.22 + pm * 0.05, shv * 0.12, rl * 0.45 + shv * 0.16 - pm * 0.16);
+    arms.bobber.rotation.set(r * 0.055 - rl * 0.35 + shv * 0.22 + pm * 0.05, shv * 0.12, rl * 0.45 + shv * 0.16 - pm * (GH.w ? 0.05 : 0.16)); ghUpdate(dt, moving, sprint, hSpeed);
   }
   // Taschenlampe
   if (player.light) player.battery = Math.max(0, player.battery - dt / 3.2);
