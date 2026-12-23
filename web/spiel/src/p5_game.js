@@ -35,8 +35,9 @@ const MAPS = [
     { id: 'key', text: () => 'Finde den Generalschlüssel', target: () => W.masterKey.position },
     { id: 'grille', text: () => 'Öffne das Gitter in der Lobby' },
     { id: 'ghold', text: () => 'Halte durch, bis das Gitter offen ist' },
-    { id: 'fuses', text: () => 'Finde Sicherungen (' + inv.fuses + '/3)' },
-    { id: 'power', text: () => 'Bring einen Aufzug zum Laufen', target: () => W.fuseBox.o.position },
+    { id: 'fuses', text: () => 'Finde Sicherungen für den Aufzug (' + inv.fuses + '/3)' },
+    { id: 'power', text: () => 'Stell den Strom für den Aufzug wieder her', target: () => W.fuseBox.o.position },
+    { id: 'hcall', text: () => 'Schalte die Aufzugsteuerung ein', target: () => W.liftCtlH.o.position },
     { id: 'escape', text: () => flags.exitOpen ? 'Raus hier, in den Aufzug!' : 'Halte durch, bis der Aufzug da ist', target: () => W.liftH2.panel.position },
   ] },
 ];
@@ -256,7 +257,7 @@ let finale = null;
 function startFinale() {
   flags.liftCalled = true; renderTasks(); play('lever_1', 1); play('button_1', 0.8);
   message('Der Aufzug ist unterwegs. <b>Halte durch!</b>', 6);
-  finale = { t: 60 }; hotelRun.fw = 0; complete('fuses'); complete('power');
+  finale = { t: 60 }; hotelRun.fw = 0; complete('fuses'); complete('power'); complete('hcall');
   for (const L of lamps) if (L.group === 'hotel') { L.color.set(0xff3020); L.flick = Math.max(L.flick, 0.2); }
 }
 // ---------------------------------------------------------------- Ablauf im Industriegebiet: Fortschritt, stille Speicherpunkte, Durchhalten am Tor
@@ -320,7 +321,7 @@ function goHotel() {
     play('heavy_door_lock-unlock_1', 0.8);
     player.pos.copy(hotel.start); player.yaw = -Math.PI / 2; player.pitch = 0; player.vel.set(0, 0, 0);
     mapStart(3, hotel.start, -Math.PI / 2); liftArrive(W.liftH1);
-    message('Der Aufzug hält im Wirtschaftstrakt eines alten Hotels.', 5);
+    message('Der Aufzug hält in einem alten Hotel. Ganz oben.', 5);
   }, 2600, 'Der Aufzug fährt nach oben …');
 }
 function enterBunker() {
@@ -501,7 +502,7 @@ function updateHUD(dt) {
   if (inv.card && !flags.vaultOpen) it.push('Schlüsselkarte Stufe 2');
   if (inv.masterKey) it.push('Generalschlüssel');
   if (inv.fuseB && !flags.liftPower) it.push('Sicherung für den Aufzug');
-  if (inv.fuses && !flags.liftCalled) it.push('Sicherung ×' + inv.fuses);
+  if (inv.fuses && !flags.hPower) it.push('Sicherung ×' + inv.fuses);
   const ws = ORDER.filter(w => player.owned[w]).map(w => '<b class="' + (w === player.weapon ? 'on' : '') + '">' + WEAPONS[w].key + '</b>').join('');
   const ih = it.join('<br>') + '<div class="ws">' + ws + '</div>';
   if ($('inv').dataset.h !== ih) { $('inv').dataset.h = ih; $('inv').innerHTML = ih; }
@@ -664,13 +665,12 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
   for (const b of [W.gateBox, bunker.outerBox, office.stairBox]) if (b) b.dyn = true;
   LT('bau'); buildCollider(); snapMounts(); buildCollider(); buildDoors(); LT('kollision');
   buildNav('yard', -68, -27, 68, YZ + YH * YT + 0.5, 0.5);
-  buildNav('forest', -88, -322, 108, -24, 0.5); buildNav('bunker', BUX - 1, BUZ - 1, BUX + BUW * 2 + 1, BUZ + BUH * 2 + 1, 0.5); buildSafe();   // schon jetzt: Fundorte werden auf Erreichbarkeit geprüft
+  buildNav('forest', -88, -322, 108, -24, 0.5); buildNav('bunker', BUX - 1, BUZ - 1, BUX + BUW * 2 + 1, BUZ + BUH * 2 + 1, 0.5); buildNav('hotel', HX - 4, HZ - 1, HX + HOW * 2 + 1, HZ + HOH * 2 + 1, 0.5); buildSafe();   // schon jetzt: Fundorte werden auf Erreichbarkeit geprüft
   setupArms();
   setupGame(); placeWeapons(); placeGear(); LT('spiel');
   zufall = Math.random; $('loadtxt').textContent = 'Wege werden berechnet …';
   await new Promise(r => setTimeout(r, 30));
   LT('nav werk');
-  buildNav('hotel', HX - 4, HZ - 1.5, HX + 62.5, HZ + 49.5, 0.5);
   buildNav('office', OX - 1, OZ - 1, OX + ON * OC + 1, OZ + ON * OC + 1, 0.5);
   buildNav('metro', MX + 9.5, -1, MX + 19.5, 92, 0.5);
   buildNav('city', CXo - 1, CZo - 1, CXo + CG * CT + 1, CZo + CG * CT + 1, 1);
@@ -688,7 +688,7 @@ window.__t = { stepGuard, doors, poseDoor, castWorld, doorOpen, doorUse, doorAng
   buffers, sv, SFXN, MSND, listener, gunSound, underRoof, tails,
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },
-  yardRun, forestRun, bunkerRun, hotelRun, HX, HZ, HWAY, hotelIn, hotelTop, collider: () => collider, blood, bunkerAt, bunkerRoom, bunkerSpot, BUX, BUY, BUZ, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, sued, bauten, DECKS, LADDERS, floorNear, YX, YZ, YT, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
+  yardRun, forestRun, bunkerRun, hotelRun, HX, HZ, HOPEN, HSTAIRS, HEXEC, HROOM, hotelAt, hotelRoom, hotelSpot, collider: () => collider, blood, bunkerAt, bunkerRoom, bunkerSpot, BUX, BUY, BUZ, horde, callHorde, hordeSpot, hordeAlive, Zombie, flowTo, fd, H, ROUTE, FS, strewnRandom, yardZone, yardH, ypos, sued, bauten, DECKS, LADDERS, floorNear, YX, YZ, YT, NAV, findPath, keys, gltfs, place, lifts, yard, SAFE, collide, navIdx, floorAt, walls, saved: () => yard.saved || 0, finT: t => { finale.t = t; }, office, metro, city, goOffice, goMetro, goCity, player, inv, flags, W, hotel, bunker, monsters, MAPS, done, complete, mapStart, phantom, startScare, attack, setState, keypadPress, openKeypad,
   CODE: () => CODE, light: v => player.light = v, god: v => player.god = v, focus: () => focus && (typeof focus.label === 'function' ? focus.label() : focus.label), use: () => focus && focus.fn(), ia: () => interactables,
   pos: () => [player.pos.x.toFixed(2), player.pos.y.toFixed(2), player.pos.z.toFixed(2)].join(','), zone: () => zone, NAV, findPath, scene, THREE, lamps,
   useIt: it => { focus = it; useFocus(); }, netHitT: m => m.damage(1.5, true, new THREE.Vector3(0, 0.1, 1), 3), director,

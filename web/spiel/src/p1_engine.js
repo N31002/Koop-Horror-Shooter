@@ -46,6 +46,7 @@ const MODELS = [
   'supply_box_1', 'computer_1', 'canned_food_3', 'trash_4', 'trash_5', 'cardboard_box_1', 'cardboard_box_2', 'keypad_1', 'wires_hr_3', 'canned_food_mp_5_rusty',
   'bars_metal_4', 'bed_2', 'bucket_mx_1', 'bucket_mx_2', 'canned_food_4', 'canned_food_5', 'canned_food_mp_1', 'canned_food_mp_2', 'canned_food_mp_3', 'chair_mp_4', 'doorway_2_plain', 'doorway_3_plain', 'doorway_4_plain', 'first_aid_kit_hr_1', 'glass_bottle_1', 'jerrycan_1', 'metal_barrel_hr_2', 'paint_can_mx_1', 'pipe_1', 'plastic_bottle_mx_1', 'shelf_mx_3', 'shelf_mx_7', 'stool_mx_1', 'toolbox_mx_1', 'tunnel_ancle', 'tunnel_junction_three_way', 'tunnel_manhole_shaft_beginning_1', 'wooden_crate_3',
   // Hotel
+  'armchair_1_2', 'armchair_2_2', 'bed_1_frame', 'bed_4_1', 'bed_4_4', 'bed_5_1', 'bed_5_4', 'bedside_table_1_2', 'bedside_table_2', 'bedside_table_2_2', 'book_mp_1', 'book_mp_6', 'ceiling_fan_mp_2', 'ceiling_lamp_mp_1_off', 'chair_mp_5', 'chair_mp_5_2', 'clock_2', 'coffee_table_1_3', 'dinner_table_1_2', 'display_cabinet_mp_2', 'display_cabinet_mp_2_2', 'door_3_loose', 'door_4_loose', 'elevator_2', 'elevator_buttons_1', 'elevator_call_button_1', 'elevator_doorway_2', 'elevator_screen_1', 'elevator_sign_1', 'fork_mp_1', 'glass_bottle_2', 'glass_bottle_mx_1', 'glass_bottle_mx_2', 'handheld_fm_radio_etx_1', 'lamp_2_2_on', 'lamp_2_off', 'lamp_5_off', 'lamp_mx_1_b_off', 'notebook_1', 'photo_frame_mp_2', 'pillow_mp_2', 'planter_pot_mp_1_empty', 'potted_cactus_mp_1', 'soap_mx_1', 'sofa_1_2', 'sofa_3_2', 'sofa_4_2', 'sofa_5', 'sofa_5_2', 'spoon_mp_1', 'table_large_2_2', 'table_large_3_3', 'toilet_mp_1_1', 'tv_mp_1_1', 'tv_table_4', 'tv_table_4_2', 'wardrobe_mp_1_2', 'wardrobe_mp_1_3',
   'bed_4', 'bed_5', 'bedside_table_1', 'wardrobe_mp_1', 'armchair_1', 'sofa_1', 'sofa_3', 'tv_table_1', 'toilet_mp_1', 'painting_1',
   'carpet_mp_1', 'ceiling_lamp_mp_1_on', 'door_1_loose', 'door_2_loose', 'elevator_1', 'elevator_doorway_1',
   'table_large_2', 'display_cabinet_mp_1', 'shelf_mp_2', 'shelf_mp_5', 'cobweb_4', 'clock_1', 'dinner_table_1', 'old_mattress_mp_1', 'cross_1', 'monitoring_screen_mp_1', 'chair_mp_1',
@@ -58,7 +59,7 @@ const MODELS = [
 ];
 const TEXS = ['concrete_wall_12', 'metal_floor_2', 'concrete_tx_3', 'dirt_3', 'misc_tx_1', 'misc_tx_2', 'misc_tx_4', 'plaster_1', 'wood_floor_1',
   'wood_wall_1', 'tiles_floor_3', 'hl_office_complex_style_drop_ceiling_1', 'blood_wall_hell_1', 'concrete_wall_13', 'concrete_wall_5', 'concrete_7', 'concrete_tx_2', 'metal_rusty_tsk_1', 'asphalt_hr_1', 'misc_tx_3', 'wood_floor_2', 'fabric_tx_1', 'rock_3', 'stone_3', 'roofing_2', 'metal_roof_tx_1', 'wood_2', 'wood_6', 'grass_4', 'dirt_5', 'water_2',
-  'concrete_wall_10', 'concrete_wall_11', 'concrete_wall_9', 'concrete_wall_8', 'concrete_wall_20', 'concrete_wall_18', 'concrete_wall_tx_5', 'metal_wall_tx_3', 'tile_floor_tx_3', 'concrete_wall_tx_4', 'hl_office_complex_style_concrete_wall_1', 'hl_office_complex_style_concrete_wall_2_3', 'hl_office_complex_style_carpet_floor_1'];
+  'concrete_wall_10', 'concrete_wall_11', 'concrete_wall_9', 'concrete_wall_8', 'concrete_wall_20', 'concrete_wall_18', 'concrete_wall_tx_5', 'metal_wall_tx_3', 'tile_floor_tx_3', 'concrete_wall_tx_4', 'hl_office_complex_style_concrete_wall_1', 'hl_office_complex_style_concrete_wall_2_3', 'hl_office_complex_style_carpet_floor_1', 'wall_6_plain', 'wall_rx_1', 'tiles_floor_4', 'tiles_floor_5'];
 const SOUNDS = ['ambience_d28_outdoors', 'ambience_the_mystery_1', 'ambience_it_sees_you_1', 'ambience_natural_mx_1_loop', 'ambience_nightmares_mx_1_loop',
   'ambience_pressure_mx_1_loop', 'ambience_whispers_mx_1_loop', 'ambience_it_is_getting_closer_mx_1_loop', 'static_loop_1', 'generator_1_loop',
   'footstep_concrete_a_1', 'footstep_concrete_a_2', 'footstep_concrete_a_3', 'footstep_concrete_a_4', 'footstep_dirt_ufx_1', 'footstep_dirt_ufx_2',
@@ -154,7 +155,7 @@ addEventListener('resize', resize);
 // ---------------------------------------------------------------- Laden
 const gltfs = {}, buffers = {}, texs = {}; let ARMANIM = null;
 const progress = {};
-const TOTAL_BYTES = 83600000; let lastProg = performance.now();
+const TOTAL_BYTES = 86800000; let lastProg = performance.now();
 function showProgress() {
   let l = 0; for (const k in progress) l += progress[k][0];
   lastProg = performance.now();

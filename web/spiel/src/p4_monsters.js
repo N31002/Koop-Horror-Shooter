@@ -3,7 +3,7 @@
 const NAV = {};
 // Stockwerke: jede begehbare Fläche über dem Boden ist ein Rechteck (Decke, Steg oder Treppe). Übereinander liegende Flächen werden Ebenen im Raster.
 const DECKS = [];
-// y0 → y1 steigt entlang der Achse a ('x' oder 'z') von min nach max; solid = darunter ist nichts begehbar
+// y0 → y1 steigt entlang der Achse a ('x' oder 'z') von min nach max; solid = darunter ist nichts begehbar (als Zahl: nur bis zu dieser Höhe hinab)
 function deck(x1, z1, x2, z2, y0, y1 = y0, a = 'x', solid = false) { const d = { x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2), y0, y1, a, solid }; DECKS.push(d); return d; }
 const deckH = (d, x, z) => d.y0 === d.y1 ? d.y0 : d.y0 + (d.y1 - d.y0) * Math.min(1, Math.max(0, d.a === 'x' ? (x - d.x1) / (d.x2 - d.x1) : (z - d.z1) / (d.z2 - d.z1)));
 const inDeck = (d, x, z) => x >= d.x1 && x < d.x2 && z >= d.z1 && z < d.z2;
@@ -16,7 +16,7 @@ function buildNav(name, x0, z0, x1, z1, cs) {
   // welche Höhen gibt es je Feld?
   const lev = new Map(); let nl = 1;
   for (const d of dk) for (let j = Math.max(0, Math.floor((d.z1 - z0) / cs)); j < nz && z0 + j * cs < d.z2; j++) for (let i = Math.max(0, Math.floor((d.x1 - x0) / cs)); i < nx && x0 + i * cs < d.x2; i++) { const x = x0 + (i + 0.5) * cs, z = z0 + (j + 0.5) * cs; if (!inDeck(d, x, z)) continue; const k = j * nx + i, l = lev.get(k) || []; l.push([deckH(d, x, z), d.solid]); lev.set(k, l); }
-  for (const [k, l] of lev) { l.sort((a, b) => a[0] - b[0]); let s = -1; l.forEach((q, i) => { if (q[1]) s = i; }); const o = l.slice(Math.max(0, s)).map(q => q[0]).filter((h, i, a) => !i || h - a[i - 1] > 0.4); o.solid = s >= 0; lev.set(k, o); nl = Math.max(nl, o.length + 1); }
+  for (const [k, l] of lev) { l.sort((a, b) => a[0] - b[0]); const S = l.filter(q => q[1] !== false), o = l.filter(q => !S.some(s => s !== q && q[0] < s[0] && (s[1] === true || q[0] > s[1] - 0.3))).map(q => q[0]).filter((h, i, a) => !i || h - a[i - 1] > 0.4); const y = groundY(x0 + (k % nx + 0.5) * cs, z0 + (Math.floor(k / nx) + 0.5) * cs); o.solid = S.some(s => s[1] === true || s[1] < y + 0.3); lev.set(k, o); nl = Math.max(nl, o.length + 1); }
   const g = new Uint8Array(n2 * nl), h = name === 'yard' || name === 'forest' || nl > 1 ? new Float32Array(n2 * nl) : null;
   const near = circles.filter(c => c[0] > x0 - 2 && c[0] < x1 + 2 && c[1] > z0 - 2 && c[1] < z1 + 2 && !(wood && c[1] < -30 && fd(c[0], c[1]) > 0.9));
   const wl = walls.filter(b => !b.dyn && b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1), WB = new Map();
@@ -34,7 +34,7 @@ function buildNav(name, x0, z0, x1, z1, cs) {
   }
   // Absprungkanten: der Streifen unten an der Mauer gilt als frei, damit Kreaturen hinterherspringen können (hoch geht nicht)
   if (name === 'yard') for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
-  const N = NAV[name] = { fest: name === 'bunker', x0, z0, x1, z1, nx, nz, n2, nl, cs, g, h, links: null, f: new Float32Array(n2 * nl), gs: new Float32Array(n2 * nl), from: new Int32Array(n2 * nl), mark: new Uint32Array(n2 * nl), gen: 1 };
+  const N = NAV[name] = { fest: name === 'bunker' || name === 'hotel', x0, z0, x1, z1, nx, nz, n2, nl, cs, g, h, links: null, f: new Float32Array(n2 * nl), gs: new Float32Array(n2 * nl), from: new Int32Array(n2 * nl), mark: new Uint32Array(n2 * nl), gen: 1 };
   for (const L of LADDERS) if (L.x > x0 && L.x < x1 && L.z > z0 && L.z < z1) {
     const a = nearestFree(N, navIdx(N, L.x + L.nx * 0.6, L.z + L.nz * 0.6, L.y0)), b = nearestFree(N, navIdx(N, L.x + L.tx, L.z + L.tz, L.y1)); if (a < 0 || b < 0) { console.warn('Leiter ohne Anschluss', L.x, L.z); continue; }
     N.links ||= new Map(); (N.links.get(b) || N.links.set(b, []).get(b)).push([a, L]);
@@ -587,11 +587,11 @@ function phantom(kind) {
     }
     case 'door': {
       if (zone !== 'hotel') return false;
-      const back = doors.filter(d => d.open > 0.6 && !d.locked && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 9 && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) > 2.2
+      const back = doors.filter(d => d.open > 0.6 && !d.locked && Math.abs(d.y - player.pos.y) < 1.5 && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 9 && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) > 2.2
         && ((d.x - player.pos.x) * fwd.x + (d.z - player.pos.z) * fwd.z) < 0);
       if (!back.length) return false;
       const d = pick(back); d.target = 0; d.fast = 1; d.slamT = 0;
-      playAt(new THREE.Vector3(d.x, 1.2, d.z), 'heavy_door_open-close_1', 1.5, 5, 0.9); player.shake = Math.max(player.shake, 0.4);
+      playAt(new THREE.Vector3(d.x, d.y + 1.2, d.z), 'heavy_door_open-close_1', 1.5, 5, 0.9); player.shake = Math.max(player.shake, 0.4);
       return true;
     }
   }

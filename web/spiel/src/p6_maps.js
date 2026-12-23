@@ -135,7 +135,7 @@ function furnishOffice(c) {
   c.lamp = lamp([cx, OH - 0.3, cz], 0xc4d2dc, dead ? 0 : 1.5, 6, { glow: 0.32, flick: R() < 0.4 ? 0.55 : 0.06, on: dead ? 0 : 1, group: 'office' });
   for (let k = 0; k < 3; k++) if (R() < 0.5) deco(RP(['of_paper_single_sheet', 'of_paper_stack']), [cx + R(-2, 2), 0.01, cz + R(-2, 2)], R(0, 360));
   const t = c.type;
-  if (t === 'start') { place('of_water_cooler_bottle_attached', offAt(c, 'n', 1.6, 0.42), 0); place('of_couch_blue', offAt(c, 's', 0.6, 0.75), 180); mount('of_wall_clock', offAt(c, 'e', 1.6, 0, 2.3), -90, { far: 2 }); return; }
+  if (t === 'start') { place('of_water_cooler_bottle_attached', offAt(c, 'n', 1.6, 0.42), 0); if (c.closed.includes('s')) place('of_couch_blue', offAt(c, 's', 0.6, 0.75), 180); mount('of_wall_clock', offAt(c, 'e', 1.6, 0, 2.3), -90, { far: 2 }); return; }
   if (t === 'exit') { place('of_file_cabinet_small', offAt(c, 'n', -1.8, 0.3), 0); blood([cx + 1.2, 0, cz + 0.6], 1.4); return; }
   if (t === 'director') {
     const d = cl[0] || 'n';

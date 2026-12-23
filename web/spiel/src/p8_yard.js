@@ -46,7 +46,7 @@ function bakeKit() {
   const groups = new Map(), v = new THREE.Vector3();
   for (const [m, col, cast] of bakeList) {
     v.setFromMatrixPosition(m.matrixWorld); const mt = m.material, src = mt.map ? (mt.map.source.data && mt.map.source.data.src || mt.map.source.uuid) : mt.uuid;
-    const k = [mt.polygonOffset ? mt.uuid : src, mt.name, mt.type, mt.transparent, mt.alphaTest, mt.side, mt.color && mt.color.getHexString(), mt.map ? mt.map.repeat.x + '/' + mt.map.repeat.y : '', col, cast, (bauIn(v.x, v.z, -0.3) || {}).id || '', ...(v.x > 200 && v.x < 500 ? [Math.floor((v.y - BUY + 0.1) / 3), Math.floor(v.x / 14), Math.floor(v.z / 14)] : [Math.floor(v.x / 34), Math.floor((v.z + 24) / 30)])].join('|');
+    const k = [mt.polygonOffset ? mt.uuid : src, mt.name, mt.type, mt.transparent, mt.alphaTest, mt.side, mt.color && mt.color.getHexString(), mt.map ? mt.map.repeat.x + '/' + mt.map.repeat.y : '', col, cast, (bauIn(v.x, v.z, -0.3) || {}).id || '', ...(v.x > 200 && v.x < 900 ? [Math.floor((v.y - (v.x < 500 ? BUY : 0) + 0.1) / 3), Math.floor(v.x / 14), Math.floor(v.z / 14)] : [Math.floor(v.x / 34), Math.floor((v.z + 24) / 30)])].join('|');
     if (!groups.has(k)) groups.set(k, { mt, col, cast, l: [] });
     let g = m.geometry.clone(); for (const a in g.attributes) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
     if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -408,15 +408,15 @@ function buildSafe() {
     // nur große, zusammenhängende Flächen zählen (Räume hinter noch geschlossenen Türen bleiben gültig)
     // Flächen am Kartenrand liegen hinter den Mauern und gelten nie als begehbar (außer es ist die Hauptfläche)
     const main = size.indexOf(Math.max(...size)), rim = new Set(); for (let i = 0; i < N.nx; i++) { rim.add(lab[i]); rim.add(lab[N.n2 - 1 - i]); } for (let j = 0; j < N.nz; j++) { rim.add(lab[j * N.nx]); rim.add(lab[j * N.nx + N.nx - 1]); }
-    if (n !== 'bunker' && n !== 'metro' && n !== 'yard' && n !== 'forest') for (const k of rim) if (k !== main) size[k] = 0;
+    if (n !== 'bunker' && n !== 'hotel' && n !== 'metro' && n !== 'yard' && n !== 'forest') for (const k of rim) if (k !== main) size[k] = 0;
     const mx = Math.max(...size), keep = new Uint8Array(lab.length); for (let k = 0; k < lab.length; k++) if (lab[k] && size[lab[k]] > (n === 'yard' ? mx * 0.5 : Math.min(mx * 0.5, 30 / (N.cs * N.cs)))) keep[k] = 1;
     if (n === 'bunker') { const h = lab[nearestFree(N, navIdx(N, bunker.entry.x, bunker.entry.z, bunker.entry.y))]; for (let k = 0; k < keep.length; k++) keep[k] = lab[k] === h ? 1 : 0; }
-    if (n === 'hotel') { const ok = new Set(hotel.cells.map(r => lab[nearestFree(N, navIdx(N, r.cx, r.cz))]).concat(HWAY.map(([x, z]) => lab[nearestFree(N, navIdx(N, HX + x, HZ + z))]))); for (let k = 0; k < keep.length; k++) keep[k] = lab[k] && ok.has(lab[k]) && hotelIn(N.x0 + (k % N.nx + 0.5) * N.cs, N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs, 0) ? 1 : 0; }
+    if (n === 'hotel') { const f = W.liftH1.front, h = lab[nearestFree(N, navIdx(N, f.x + 1.5, f.z, f.y - 1.3))]; for (let k = 0; k < keep.length; k++) keep[k] = lab[k] === h ? 1 : 0; }
     const rad = Math.max(1, Math.round((n === 'metro' ? 2.5 : n === 'forest' ? 2 : 1.25) / N.cs)), out = new Uint8Array(lab.length);
     for (let k = 0; k < keep.length; k++) if (keep[k]) { const lo = k - k % N.n2, i = k % N.n2 % N.nx, j = (k % N.n2 / N.nx) | 0; for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u < N.nx && w < N.nz) out[lo + w * N.nx + u] = 1; } }
     if (n === 'office' || n === 'city' || n === 'metro') { let a = 1e9, b = -1, c = 1e9, d = -1; for (let k = 0; k < keep.length; k++) if (keep[k]) { const i = k % N.nx, j = (k / N.nx) | 0; a = Math.min(a, i); b = Math.max(b, i); c = Math.min(c, j); d = Math.max(d, j); } for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) out[j * N.nx + i] = 1; }
-    // Hotel und Büro: gültig ist alles innerhalb der Außenwände
-    if (n === 'hotel') for (let k = 0; k < out.length; k++) out[k] = hotelIn(N.x0 + (k % N.nx + 0.5) * N.cs, N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs) ? 1 : 0;
+    // Büro: gültig ist alles innerhalb der Außenwände
+    if (n === 'hotel') for (let k = 0; k < out.length; k++) { if (k >= N.n2 && !N.h[k]) continue; const [x, z] = navXZ(N, k), q = hotel.B.at(Math.max(0, Math.min(2, Math.floor((N.h[k] + 0.1) / 3))), Math.floor((x - HX) / BC), Math.floor((z - HZ) / BC)); if (q && q !== ' ') out[k] = 1; }
     if (n === 'office') { const [x0, z0, w] = [OX, OZ, ON * OC]; for (let k = 0; k < out.length; k++) { const x = N.x0 + (k % N.nx + 0.5) * N.cs, z = N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs; if (x > x0 && x < x0 + w && z > z0 && z < z0 + w) out[k] = 1; } }
     // Bunker: gültig ist, was im Grundriss der jeweiligen Ebene ein Raum ist (auch oben auf Kisten und Schränken)
     if (n === 'bunker') for (let k = 0; k < out.length; k++) { if (k >= N.n2 && !N.h[k]) continue; const [x, z] = navXZ(N, k), c = Math.floor((x - BUX) / BC), r = Math.floor((z - BUZ) / BC), q = bunker.B.at(Math.max(0, Math.min(2, Math.floor((N.h[k] - BUY + 0.1) / 3))), c, r); if (q && q !== ' ') out[k] = 1; }

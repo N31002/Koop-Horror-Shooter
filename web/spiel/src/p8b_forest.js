@@ -193,6 +193,8 @@ function buildForest() {
   { const g = slab(9, 2.41, -157.6, 40, 0.06, 9.6, 'asphalt_hr_1', { tint: 0x8a857a }); g.castShadow = false; for (let i = 0; i < 8; i++) slab(-8 + i * 4.6, 2.445, -159.6, 0.12, 0.012, 4.6, 'plaster_1', { tint: 0x9a947c, collide: false, cast: false }); }
   car('car_04', -5.8, -159.2, 176); car('car_01', 12.6, -159.4, 4); car('car_03', 26.4, -160.2, -8); place('ub_dumpster_full_lid_open_red', onG(24.6, -176), 90); place('ub_dumpster_lid_closed_blue', onG(24.6, -179.6), 90); deco('di_bags', onG(24, -173.4), 0);
   for (const [x, z] of [[-8.5, -167.5], [-9, -172.5], [27, -167]]) { place('di_table', onG(x, z), R(-20, 20)); for (const s of [-1, 1]) place('bench_mx_1_1', onG(x + s * 1.25, z), 90); }
+  // Tankstelle: die offene Scheibe neben der Haustür ist vernagelt, sonst käme man an der Tür vorbei
+  wallBox(7.55, -168.95, 7.75, -168.1, 1, 6); for (let k = 0; k < 5; k++) { const m = slab(7.56, 2.72 + k * 0.4, -168.54, 0.05, 0.24, 0.84, 'wood_wall_1', { tint: k % 2 ? 0x8a6c4c : 0x74583c, collide: false }); m.rotation.x = [0.05, -0.07, 0.03, -0.04, 0.06][k]; m.updateMatrixWorld(true); }
   lamp([4.5, 6, -164.6], 0xff3a2a, 9, 18, { flick: 0.35, glow: 1.2 }); for (const [x, z, i] of [[2, -170.5, 6], [12, -168, 5], [8, -174, 4], [6, -183, 3], [17, -181, 3]]) lamp([x, 5, z], i === 6 ? 0xffd8a0 : 0xffc890, i, 10, { flick: i < 5 ? 0.6 : 0.15, glow: 0.4 }); { const g = place('ub_street_light', [0, 0, 0], 0, { collide: false }); g.position.set(-14.5 - 10.3, 2.4, -153.5 + 12.6); g.updateMatrixWorld(true); lamp([-13.6, 8.6, -153.6], 0xffd8a0, 9, 18, { flick: 0.5, glow: 1.2 }); }
   fenceLine(-14.6, -192, 20, -192.4, { broke: 0.4 });
   // ---------- Lagerplatz am Bach

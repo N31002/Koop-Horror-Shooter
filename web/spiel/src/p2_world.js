@@ -77,13 +77,13 @@ function makeLift(p, rot, opts = {}) {
   const a = rot * DEG, c = Math.cos(a), s = Math.sin(a);
   const at = (lx, ly, lz) => new THREE.Vector3(p[0] + lx * c + lz * s, p[1] + ly, p[2] - lx * s + lz * c);
   const w = at(0, 0, -0.1);
-  place('elevator_doorway_1', p, rot);
-  const cab = place('elevator_1', [w.x, w.y, w.z], rot);
+  place('elevator_doorway_' + (opts.kind || 1), p, rot);
+  const cab = place('elevator_' + (opts.kind || 1), [w.x, w.y, w.z], rot);
   const L = { cab, doors: [], k: opts.open ? 1 : 0, target: opts.open ? 1 : 0, wait: 0, then: null, at, yaw: a + Math.PI, start: at(0, 0, -1.7), front: at(0, 1.3, 0.3) };
   cab.traverse(m => { const t = /^elevator_door_\d_([ab])$/.exec(m.name); if (t) { L.doors.push({ m, d: t[1] === 'a' ? 1 : -1 }); m.userData.noCollide = true; } });
   const b0 = at(-0.95, 0, -0.42), b1 = at(0.95, 0, 0.02);
-  L.box = boundary(b0.x, b0.z, b1.x, b1.z, 3); L.box.dyn = true;
-  L.inside = q => { const dx = q.x - p[0], dz = q.z - p[2], lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 1.1 && lz < -0.75 && lz > -3.1; };
+  L.box = boundary(b0.x, b0.z, b1.x, b1.z, 3); if (p[1] > 1) { L.box.min.y = p[1] - 0.5; L.box.max.y = p[1] + 2.9; } L.box.dyn = true;
+  L.inside = q => { const dx = q.x - p[0], dz = q.z - p[2], lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(q.y - p[1]) < 1.5 && Math.abs(lx) < 1.1 && lz < -0.75 && lz > -3.1; };
   const spot = v => { const o = new THREE.Object3D(); o.position.copy(v); scene.add(o); o.updateMatrixWorld(true); return o; };
   L.panel = spot(at(0, 1.5, -2.9)); L.call = spot(at(-1, 1.3, 0.1));
   const l = at(0, 2.75, -1.6); L.lamp = lamp([l.x, l.y, l.z], 0xfff0d0, 3.5, 6, { glow: 0.4, on: opts.lit ? 1 : 0 });

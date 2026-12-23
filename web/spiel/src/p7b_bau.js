@@ -53,7 +53,7 @@ function stairs(Q, x1, z1, x2, z2, y0, y1, d, tex = 'concrete_7', tint = 0x8a827
   }
   const P = (u, w, y) => { const v = up ? u * L : (1 - u) * L; return ax ? [x1 + v, y, w ? z2 : z1] : [w ? x2 : x1, y, z1 + v]; }, A = P(0, 0, y0), B = P(0, 1, y0), C = P(1, 1, y1), D = P(1, 0, y1), C0 = P(1, 1, y0), D0 = P(1, 0, y0);
   hiddenTris(open ? [[A, B, C], [A, C, D]] : [[A, B, C], [A, C, D], [A, D, D0], [B, C0, C], [D0, D, C], [D0, C, C0]]);
-  deck(x1, z1, x2, z2, up ? y0 : y1, up ? y1 : y0, ax ? 'x' : 'z', true);
+  deck(x1, z1, x2, z2, up ? y0 : y1, up ? y1 : y0, ax ? 'x' : 'z', y0);
 }
 // Geländer von Punkt zu Punkt (achsparallel)
 function railing(Q, x1, z1, x2, z2, y, tint = 0x6a5a40, hard = true) {
@@ -87,7 +87,7 @@ function bau(D) {
   const op = new Map(); for (const [f, k, c, r, t] of D.open) { if (t === 'D') { op.set(f + k + c + ',' + r, ['D', 1.14, 2, 0, 2.3]); op.set(f + k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), ['D', 0, 0.86, 0, 2.3]); } else op.set(f + k + c + ',' + r, [t, ...(BOP[t] || [])]); if (t === 'G') op.set(f + k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), ['G', 0, 1.5, 0, 2.45]); }
   for (const [f, k, c, r, t] of D.open) if (t === 'd' || t === 'D') {
     const v = k === 'v', ro = (v ? at(f, c - 1, r) : at(f, c, r - 1)) === ' ' || at(f, c, r) === ' ', ch = at(f, c, r) !== ' ' ? at(f, c, r) : v ? at(f, c - 1, r) : at(f, c, r - 1), st = (room(f, ch) || {}).st, m = t === 'D' ? 2 : 1;
-    tuer(x + c * BC + (v ? 0 : m), base0 + Y(f) + (f || tief ? 0 : 0.03), z + r * BC + (v ? m : 0), !v, t === 'D' ? (ro && !tief && !skin ? 1.6 : 1.72) : 1.2, t === 'D' ? 2.3 : 2.15, tief ? (t === 'D' ? 'schwer' : 'metall') : skin ? 'holz' : ro ? 'halle' : ['buero', 'holz', 'schlaf'].includes(st) ? 'holz' : 'metall', { t: ro && !tief ? 0.24 : 0.13 });
+    tuer(x + c * BC + (v ? 0 : m), base0 + Y(f) + (f || tief ? 0 : 0.03), z + r * BC + (v ? m : 0), !v, t === 'D' ? (ro && !tief && !skin ? 1.6 : 1.72) : 1.2, t === 'D' ? 2.3 : 2.15, D.tuer ? D.tuer(t, (room(f, v ? at(f, c - 1, r) : at(f, c, r - 1)) || {}).st, (room(f, at(f, c, r)) || {}).st) : tief ? (t === 'D' ? 'schwer' : 'metall') : skin ? 'holz' : ro ? 'halle' : ['buero', 'holz', 'schlaf'].includes(st) ? 'holz' : 'metall', { t: ro && !tief ? 0.24 : 0.13 });
   }
   const B = { id, x, z, w, h, nf, D, y: base0, rooms: {}, at, edges: [], ext: [] }; bauten.push(B); const T = D.x * 0 + base0;
   // Treppen: Austrittskante oben bleibt ohne Geländer
@@ -107,7 +107,7 @@ function bau(D) {
     pan(0, a, y0, y1); pan(b, BC, y0, y1); pan(a, b, top, y1); if (s) pan(a, b, y0, y0 + s);
   };
   const reveal = (e, o, st, t0, t1, y0) => {                                         // Laibung der Öffnung
-    const [t, a, b, s, top] = o; if (t === 'O' || t === 'G') return; const ax = e.k === 'h', tex = t === 'B' ? 'bricks' : tief ? 'metal_floor_2' : 'wood_wall_1', T1 = t === 'B' ? 'concrete_wall_5' : tex, ti = t === 'B' ? 0x7a5a48 : tief ? 0x8a8478 : t === 'D' ? 0x4a4438 : 0x7a6048, k = t === 'B' ? 0 : 0.05, bx = (u0, u1, v0, v1) => ax ? Q.box(T1, ti, e.x + u0, y0 + v0, e.z - t0 - 0.02, e.x + u1, y0 + v1, e.z + t1 + 0.02) : Q.box(T1, ti, e.x - t0 - 0.02, y0 + v0, e.z + u0, e.x + t1 + 0.02, y0 + v1, e.z + u1);
+    const [t, a, b, s, top] = o; if (t === 'O' || t === 'G') return; const ax = e.k === 'h', tex = t === 'B' ? 'bricks' : D.rahmen ? D.rahmen[0] : tief ? 'metal_floor_2' : 'wood_wall_1', T1 = t === 'B' ? 'concrete_wall_5' : tex, ti = t === 'B' ? 0x7a5a48 : D.rahmen ? D.rahmen[1] : tief ? 0x8a8478 : t === 'D' ? 0x4a4438 : 0x7a6048, k = t === 'B' ? 0 : 0.05, bx = (u0, u1, v0, v1) => ax ? Q.box(T1, ti, e.x + u0, y0 + v0, e.z - t0 - 0.02, e.x + u1, y0 + v1, e.z + t1 + 0.02) : Q.box(T1, ti, e.x - t0 - 0.02, y0 + v0, e.z + u0, e.x + t1 + 0.02, y0 + v1, e.z + u1);
     if (t === 'B') { let v = 0; while (v < top) { const j = Math.min(top - v, R(0.18, 0.32)); bx(a - 0.02, a + R(0.02, 0.24), v, v + j); bx(b - R(0.02, 0.24), b + 0.02, v, v + j); v += j; } bx(a, b, top - 0.08, top + 0.02); return; }
     if (a > 0) bx(a - k, a, s, top); if (b < BC) bx(b, b + k, s, top); bx(Math.max(0, a - k), Math.min(BC, b + k), top, top + k); if (s) bx(a - k, b + k, s - k, s);
   };
@@ -123,12 +123,15 @@ function bau(D) {
       if (!topEdge.has(ek)) k === 'h' ? railing(Q, e.x, e.z, e.x + BC, e.z, y0) : railing(Q, e.x, e.z, e.x, e.z + BC, y0); e.rail = true; continue;
     }
     const sa = styleAt(f, ...ca), sb = styleAt(f, ...cb), ia = b === ' ' && !tief ? BTO : BT, ib = a === ' ' && !tief ? BTO : BT;
-    if (a !== ' ') side(e, -1, sa, ia, y0, y1, o); if (b !== ' ') side(e, 1, sb, ib, y0, y1, o);
+    // Wand hinter dem oberen Treppenende: etwas niedriger, sonst hält sie einen auf der letzten Stufe fest
+    const ende = (D.stairs || []).some(q => { if (q.f !== f) return false; const n = q.w || 1; return q.d === 'e' || q.d === 'w' ? k === 'v' && c === (q.d === 'e' ? q.c + 3 : q.c) && r >= q.r && r < q.r + n : k === 'h' && r === (q.d === 's' ? q.r + 3 : q.r) && c >= q.c && c < q.c + n; });
+    const yo = ende ? y1 - 0.16 : y1; if (ende) k === 'h' ? slab(e.x + 1, y1 - 0.09, e.z, 1.96, 0.16, 0.15, 'wood_wall_1', { tint: 0x5e4636, collide: false, cast: false }) : slab(e.x, y1 - 0.09, e.z + 1, 0.15, 0.16, 1.96, 'wood_wall_1', { tint: 0x5e4636, collide: false, cast: false });
+    if (a !== ' ') side(e, -1, sa, ia, y0, yo, o); if (b !== ' ') side(e, 1, sb, ib, y0, yo, o);
     if (skin && outer) { const d = a === ' ' ? -1 : 1; side(e, d, skin, 0.03, y0, y1, o && o[0] === 'x' ? null : o, QX); if (o && o[0] === 'W') hausFenster(QX, e, d, y0); if (o && o[0] === 'd') hausTuer(e, d, y0); }
     if (o && o[0] !== 'x' && o[0] !== 'O') reveal(e, o, sa, outer ? (a === ' ' ? 0 : BTO) : BT, outer ? (b === ' ' ? 0 : BTO) : BT, y0);
     // Kollision
     const t0 = outer ? 0.2 : 0.1, wb = (u0, u1, lo, hi) => { if (u1 - u0 > 0.01) k === 'h' ? wallBox(e.x + u0, e.z - t0, e.x + u1, e.z + t0, lo, hi) : wallBox(e.x - t0, e.z + u0, e.x + t0, e.z + u1, lo, hi); }, yb = f === 0 && base0 <= 0 ? -20 : y0 - 0.05;
-    if (!o || o[0] === 'x' || o[0] === 'W') wb(0, BC, yb, y1 - 0.02); else { wb(0, o[1], yb, y1 - 0.02); wb(o[2], BC, yb, y1 - 0.02); if (o[4] < 3) wb(o[1], o[2], y0 + o[4], y1 - 0.02); }
+    if (!o || o[0] === 'x' || o[0] === 'W') wb(0, BC, yb, y1 - (ende ? 0.4 : 0.02)); else { wb(0, o[1], yb, y1 - 0.02); wb(o[2], BC, yb, y1 - 0.02); if (o[4] < 3) wb(o[1], o[2], y0 + o[4], y1 - 0.02); }
     if (o && o[0] === 'x') { const n = Math.sign(1), F = a !== ' ' && !void_(a) ? -1 : 1; for (const s of outer ? [F] : [-1, 1]) { const off = (outer ? BTO : BT) + 0.02, X = e.x + (k === 'h' ? 0.5 : s * off), Zz = e.z + (k === 'h' ? s * off : 1.5); baseY = y0; place('door_mp_6_loose', k === 'h' ? [e.x + (s > 0 ? 1.5 : 0.5), 0, Zz] : [X, 0, e.z + (s > 0 ? 0.5 : 1.5)], k === 'h' ? (s > 0 ? 0 : 180) : (s > 0 ? 90 : -90), { collide: false }); for (const [yy, rz] of [[0.75, 6], [1.45, -8]]) { const m = k === 'h' ? [e.x + 1, yy, e.z + s * (off + 0.09)] : [e.x + s * (off + 0.09), yy, e.z + 1]; const pl = slab(m[0], m[1], m[2], k === 'h' ? 1.7 : 0.04, 0.16, k === 'h' ? 0.04 : 1.7, 'wood_wall_1', { tint: 0x7a5c40, collide: false, cast: false }); k === 'h' ? pl.rotation.z = rz * DEG : pl.rotation.x = rz * DEG; pl.updateMatrixWorld(true); } baseY = 0; } }
     if (outer) B.ext.push({ e, dir: a === ' ' ? -1 : 1 });
   }
