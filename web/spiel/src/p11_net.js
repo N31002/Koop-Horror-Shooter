@@ -4,7 +4,7 @@
 // Der Kartenbau würfelt aus einem eigenen Topf: three.js zieht für seine Kennungen selbst Math.random, je nach Ladereihenfolge verschieden oft
 function seedRandom(s) { let a = s >>> 0; zufall = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 14, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 15, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -69,7 +69,7 @@ function unpackMonsters(L) {
     if (m.state === 'dead' || m.state === 'gone') continue;
     if (s === 'dead') { m.hitDir = new THREE.Vector3(Math.sin(dir / 50), 0.3, Math.cos(dir / 50)); m.hitPow = an / 10; m.hp = 0; if (kind === 'doll') { m.state = 'dead'; m.remove(); } else m.die(); continue; }
     const np = m.np || (m.np = m.pos.clone()), dt = Math.max(0.05, (now - (m.nt || now)) / 1000); m.nv = m.nt && np.distanceTo(tv.set(x / 20, y / 20, z / 20)) < 3 ? new THREE.Vector3(x / 20 - np.x, 0, z / 20 - np.z).divideScalar(dt) : new THREE.Vector3(); np.set(x / 20, y / 20, z / 20); m.nd = dir / 50; m.nt = now; m.hp = hp / 10; m.off = false;
-    if (s !== m.state) { if (['chase', 'scream', 'drop'].includes(s) && !['chase', 'attack', 'scream', 'drop'].includes(m.state)) play3D(m.group, m.cfg.roar || 'monster_1', 1.4, 6); if (s === 'attack') m.t = 0; m.state = s; }
+    if (s !== m.state) { if (['chase', 'scream', 'drop'].includes(s) && !['chase', 'attack', 'scream', 'drop'].includes(m.state) && !m.cfg.z) play3D(m.group, m.cfg.roar || 'monster_1', 1.4, 6); if (s === 'attack') m.t = 0; m.state = s; }
     const nm = actNames(m)[an]; if (nm && m.npc !== pc) { m.npc = pc; if (m.kind === 'doll') m.play(nm, 0.1, 0); else m.play(nm, 0.15, ts / 10, !!(pc & 1)); }
   }
 }

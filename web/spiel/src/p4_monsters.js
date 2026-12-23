@@ -247,7 +247,7 @@ class Monster {
   }
   die() {
     this.state = 'dead'; this.t = 0;
-    play3D(this.group, 'monster_1', 1.1, 4, 0.8); play3D(this.group, 'bones_breaking_1', 0.7, 3);
+    if (!this.cfg.z) play3D(this.group, 'monster_1', 1.1, 4, 0.8); play3D(this.group, 'bones_breaking_1', 0.7, 3);
     (this.dead = new Ragdoll(this, this.hitDir, Math.min(9, (this.hitPow || 1) * ({ brute: 0.5, dragger: 0.8 }[this.kind] ?? 1.2))));
     if (this.opts.onDeath) this.opts.onDeath(this);
   }

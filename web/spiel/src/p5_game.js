@@ -576,7 +576,7 @@ function updateWorld(dt, t) {
     if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; W.liftLampH.color.set(0x2aff5a); play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! Rein da und Knopf drücken!</b>', 5); }
     $('timer').textContent = flags.exitOpen ? '' : 'Aufzug: ' + Math.ceil(Math.max(0, finale.t)) + ' s';
   } else $('timer').textContent = mapIdx === 0 && flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : mapIdx === 3 && hotelRun.hold > 0 ? 'Gitter offen in ' + Math.ceil(hotelRun.hold) + ' s' : mapIdx === 2 && bunkerRun.hold > 0 ? (bunkerRun.stage === 1 ? 'Schott offen in ' : 'Aufzug: ') + Math.ceil(bunkerRun.hold) + ' s' : mapIdx === 1 && flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
-  updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHotelRun(dt); updateHorde(dt); cleanCorpses(dt);
+  updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHotelRun(dt); updateHorde(dt); zombieSounds(dt); cleanCorpses(dt);
   // Kartenwechsel Hof → Wald
   if (mapIdx === 0 && flags.gateOpen && player.pos.z < -33 && mpOnce('M1')) mapStart(1, new THREE.Vector3(0, 0, -30), 0);
   // Atmosphäre
@@ -684,7 +684,7 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
 })().catch(e => { $('loadtxt').textContent = 'Fehler: ' + e.message; console.error(e); });
 
 // Test-Hilfen
-window.__t = { stepGuard, doors, poseDoor, castWorld, doorOpen, doorUse, doorAngle, doorPush, doorRay, updateDoors, doorsPack, fire: w => ghFire(w), renderer, fpAmb, fpKey, GH, HOLD, ghInspect, ghUpdate, flowTo, hordeSpot, blk: (a, b) => blocked(a, b), MCFG, ZK: ZKINDS, placeGearLog: () => placeGear.log, mk: (k, x, y, z, o) => mkMon(k, new THREE.Vector3(x, y, z), o), gear, ST, SPEC, bonds, threads, thrown, blazes, regie, music, SOLO, known, dif, regieSpecial, regieStep, throwGear, takePills, giveGear, callSmart, callOut, echoCall, addBond, cutThread, blaze, blast, goDown, drawStats, winChapter, updateMusic, SET, wardenWave, lampOn,
+window.__t = { ZMIX, zVoices, zCount: () => zCount, zombieSounds, sv, SFXN, stepGuard, doors, poseDoor, castWorld, doorOpen, doorUse, doorAngle, doorPush, doorRay, updateDoors, doorsPack, fire: w => ghFire(w), renderer, fpAmb, fpKey, GH, HOLD, ghInspect, ghUpdate, flowTo, hordeSpot, blk: (a, b) => blocked(a, b), MCFG, ZK: ZKINDS, placeGearLog: () => placeGear.log, mk: (k, x, y, z, o) => mkMon(k, new THREE.Vector3(x, y, z), o), gear, ST, SPEC, bonds, threads, thrown, blazes, regie, music, SOLO, known, dif, regieSpecial, regieStep, throwGear, takePills, giveGear, callSmart, callOut, echoCall, addBond, cutThread, blaze, blast, goDown, drawStats, winChapter, updateMusic, SET, wardenWave, lampOn,
   buffers, sv, SFXN, MSND, listener, gunSound, underRoof, tails,
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },

@@ -3,7 +3,7 @@
 // Treffer: 2 Schüsse in den Körper oder 1 in den Kopf (hp 2, Körper = 1 Schaden, Kopf = alles)
 const ZKINDS = ['z_man', 'z_woman', 'z_cop', 'z_nurse', 'z_mech', 'z_haz'];
 { const base = { z: true, radius: 0.32, hitR: 0.5, hp: 2, walk: 0.55, run: 4.7, idle: 'Idle', walkA: 'Walk2', runA: 'Run', atk: ['Attack2'], hit: 'Hit', walkRate: 1.1, runRate: 1.75, range: 1.45, hitT: 0.36, endT: 0.85, dmg: 4, cool: 0.35, sight: 17,
-    voices: ['zombie_roar_2', 'monster_1', 'unknown_entity_1'], roar: 'zombie_roar_1', why: 'Die Infizierten haben dich überrannt.' };
+    why: 'Die Infizierten haben dich überrannt.' };
   for (const [k, h] of [['z_man', 1.76], ['z_woman', 1.68], ['z_cop', 1.84], ['z_nurse', 1.69], ['z_mech', 1.8], ['z_haz', 1.85]]) { MCFG[k] = { ...base, h }; SCARE[k] = { anim: 'Attack2', rate: 1, height: h, dist: 0.7, at: 0.2 }; } }
 const mkMon = (kind, pos, opts) => MCFG[kind].z ? new Zombie(kind, pos, opts) : new Monster(kind, pos, opts);
 // Bewegungen gelten für alle Figuren gemeinsam (gleiches Skelett)
@@ -13,9 +13,62 @@ const ZCUT = { Attack: ['Attack', 0.35, 1.75], Attack3: ['Attack3', 0.5, 2.3], P
 // Angriffe: [Tempo, Treffer nach s, Ende nach s, Schaden]
 const ZATK = { Attack: [1.6, 0.45, 0.87, 4], Attack2: [1.2, 0.36, 0.85, 4], Attack3: [2, 0.48, 0.9, 5], Punch2: [1.5, 0.45, 1.05, 4], Kick: [1.3, 0.44, 1.05, 4], Kick2: [1.4, 0.46, 1.03, 5], Headbutt: [1.5, 0.47, 1.05, 4], NeckBite: [2, 0.55, 1.33, 6], Bite2: [1.9, 0.42, 1.05, 4] };
 // Natürliches Tempo der Gangarten in m/s: danach richtet sich die Abspielgeschwindigkeit, damit die Füße nicht rutschen
-const ZGAIT = { Run: 2.65, Run2: 2.65, RunCrawl: 1.97, Walk: 0.29, Walk2: 0.48, Walk3: 0.29, Crawl: 0.37 }, ZIDLE = ['Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6'], ZUP = /^Idle[56]$/, ZLOW = /^(Crawl|RunCrawl|Bite|Bite2|BiteUp|StandUp|Stumble$)/;
+const ZGAIT = { Run: 2.65, Run2: 2.65, RunCrawl: 1.97, Walk: 0.29, Walk2: 0.48, Walk3: 0.29, Crawl: 0.37 }, ZIDLE = ['Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6', 'IdleA', 'IdleB', 'IdleC', 'IdleD'], ZUP = /^Idle[56]$/, ZLOW = /^(Crawl|RunCrawl|Bite|Bite2|BiteUp|StandUp|Stumble$)/;
+// Gangarten: aus den Bewegungen beider Zombie-Pakete gemischt, damit kaum zwei gleich laufen.
+// b = Beine von, k = Schrittpaare je Durchlauf, m = gespiegelt, hink = ungleicher Takt, bein = [links, rechts] Schrittweite, u = Oberkörper von [Bewegung, von, bis, Anteil], um = Oberkörper gespiegelt,
+// beug/neig/dreh = Rumpf vor/zur Seite/verdreht, kopf = [nicken, drehen, kippen], wack = Kopfwackeln (alles Grad), takt = langsamer, arm = Armschwung, tief = Hüfte tiefer; v = Tempo in m/s
+const ZMIX = {
+  // rennen
+  RunA: { b: 'Run', k: 5, kopf: [6, 0, 10], wack: 6, arm: 1.25, v: [4.3, 5.1] },
+  RunB: { b: 'Run', k: 5, m: 1, u: ['Attack', 0.5, 1.35, 0.85], beug: 8, v: [4.3, 5.2] },                                                   // greift nach vorn
+  RunC: { b: 'Run', k: 5, hink: 0.5, bein: [0.45, 1], u: ['Idle3', 0, 3, 0.9], neig: 13, kopf: [0, 0, 16], takt: 1.12, v: [2.9, 3.6] },     // hinkt links, Arme hängen
+  RunD: { b: 'Run', k: 4, m: 1, hink: 0.5, bein: [1, 0.4], u: ['Agony', 2, 5.5, 0.85], neig: -10, takt: 1.1, v: [2.9, 3.6] },              // hinkt rechts, windet sich
+  RunE: { b: 'Run', k: 5, u: ['Walk2', 0, 1.5, 0.8], beug: 30, kopf: [-26, 0, 0], tief: 0.05, v: [4.2, 5] },                               // tief gebückt
+  RunF: { b: 'Run', k: 4, m: 1, u: ['Scream', 0.7, 1.9, 0.9], beug: -8, kopf: [-10, 0, 0], wack: 9, v: [4.2, 5] },                          // schreit, Kopf im Nacken
+  RunG: { b: 'Run', k: 5, u: ['NeckBite', 0.4, 1.5, 0.85], dreh: 14, v: [4.2, 5] },                                                         // will packen
+  RunH: { b: 'Run', k: 5, m: 1, hink: 0.22, arm: 1.9, neig: 6, wack: 14, v: [4.6, 5.4] },                                                   // schlägt wild um sich
+  RunI: { b: 'Run', k: 4, u: ['Idle5', 0, 3.6, 0.9], bein: [0.62, 0.62], beug: 6, takt: 1.05, kopf: [0, 18, 0], v: [2.7, 3.3] },            // kurze, steife Schritte
+  RunJ: { b: 'Run', k: 5, m: 1, bein: [0.72, 0.72], u: ['Walk3', 0, 2, 0.9], neig: -7, kopf: [10, -14, -12], v: [3, 3.7] },                 // trabt, eine Schulter tief
+  RunK: { b: 'Run', k: 5, u: ['Attack3', 0.9, 1.9, 0.8], um: 1, dreh: -12, v: [4.3, 5.1] },                                                 // holt schon aus
+  RunL: { b: 'Run', k: 4, hink: 0.3, u: ['IdleS', 0, 3, 0.85], dreh: -20, neig: 9, kopf: [0, 24, 14], v: [3.7, 4.4] },                      // schräg verdreht
+  // gehen und schlurfen
+  WalkA: { b: 'Walk', k: 1, m: 1, neig: 8, kopf: [0, 0, 18] }, WalkB: { b: 'Walk3', k: 1, m: 1, beug: 16, kopf: [-14, 16, 0] }, WalkC: { b: 'Walk2', k: 3, m: 1, u: ['Attack', 0.6, 1.25, 0.8] },
+  WalkD: { b: 'Walk2', k: 3, hink: 0.5, bein: [0.4, 1], u: ['Idle2', 0, 3, 0.9], neig: 14, kopf: [6, 0, 14], takt: 1.15 }, WalkE: { b: 'Walk2', k: 2, u: ['Agony', 6, 9, 0.9], beug: 10, wack: 10 },
+  WalkF: { b: 'Walk', k: 1, u: ['Idle5', 0, 3.8, 0.9], beug: 24, kopf: [-20, 0, 0] }, WalkG: { b: 'Walk2', k: 3, m: 1, hink: 0.45, bein: [1, 0.45], u: ['Idle4', 0, 3.5, 0.9], neig: -12, kopf: [0, -20, -12] }, WalkH: { b: 'Walk3', k: 1, u: ['NeckBite', 0.4, 1.4, 0.75], dreh: 12 },
+  // am Boden
+  CrawlB: { b: 'Crawl', k: 1, m: 1, kopf: [0, 14, 12] }, RunCrawlB: { b: 'RunCrawl', k: 5, m: 1, hink: 0.3, wack: 10, dreh: 8 }, RunCrawlC: { b: 'RunCrawl', k: 5, bein: [0.55, 1], neig: 9, kopf: [-8, 0, 16], takt: 1.08 },
+  // stehen
+  IdleA: { b: 'Idle', k: 1, m: 1, kopf: [0, 0, 20] }, IdleB: { b: 'Idle2', k: 1, m: 1, neig: 9, wack: 8 }, IdleC: { b: 'Idle3', k: 1, m: 1, beug: 22, kopf: [16, 0, 0] }, IdleD: { b: 'Idle4', k: 1, m: 1, dreh: 16, kopf: [-12, 22, 0] },
+};
+const ZRUNS = Object.keys(ZMIX).filter(n => ZMIX[n].v), ZWALKS = ['Walk', 'Walk2', 'Walk3', ...Object.keys(ZMIX).filter(n => /^Walk/.test(n))];
+// reihum ziehen statt würfeln: erst wenn alle dran waren, kommt eine Gangart wieder
+const zBags = {}; function zBag(k, l) { let b = zBags[k]; if (!b || !b.length) { b = zBags[k] = l.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } } return b.pop(); }
+function zombieMix(A) {
+  const S = Math.sin, W = Math.PI, Q = () => new THREE.Quaternion(), X = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], other = b => b.endsWith('_l') ? b.slice(0, -1) + 'r' : b.endsWith('_r') ? b.slice(0, -1) + 'l' : b;
+  A.IdleS = A.Idle6;
+  const at = (a, b, t, m, out) => { const l = a.q[m ? other(b) : b], f = Math.max(0, Math.min(1, t)) * (a.n - 1), i = Math.min(a.n - 2, Math.floor(f)); out.fromArray(l, i * 4).normalize().slerp(_zq.fromArray(l, i * 4 + 4).normalize(), f - i); if (m) out.set(out.x, -out.y, -out.z, out.w); return out; };
+  const _zq = Q(), q = Q(), u = Q(), o = Q(), M = Q(), LEG = /^(thigh|calf|foot)/, ARM = /^(clavicle|upperarm|lowerarm|hand)/, add = (k, g) => g && q.multiply(o.setFromAxisAngle(X[k], g * DEG));
+  for (const [name, c] of Object.entries(ZMIX)) {
+    const a = A[c.b], K = c.k, n = K * (a.n - 1) + 1, d = a.d * K * (c.takt || 1), Z = { d, n, p: [], q: {} }, up = c.u && A[c.u[0]], ph = i => { const x = i === n - 1 ? 1 : (i / (n - 1) * K) % 1; return x + (c.hink || 0) * S(2 * W * x) / (2 * W); };
+    for (let i = 0; i < n; i++) { const f = ph(i) * (a.n - 1), j = Math.min(a.n - 2, Math.floor(f)), v = k => a.p[j * 3 + k] + (a.p[j * 3 + 3 + k] - a.p[j * 3 + k]) * (f - j); Z.p.push(v(0) * (c.m ? -1 : 1), v(1), v(2) - (c.tief || 0) * 1e4); }
+    for (const b in a.q) {
+      const leg = LEG.test(b), arm = ARM.test(b), amp = leg ? (c.bein ? c.bein[b.endsWith('_l') ? 0 : 1] : 1) : arm ? c.arm || 1 : 1, l = Z.q[b] = [];
+      if (amp !== 1) { at(a, b, 0, c.m, q); const s = [0, 0, 0, 0]; for (let i = 0; i < a.n; i++) { at(a, b, i / (a.n - 1), c.m, u); const g = u.dot(q) < 0 ? -1 : 1; s[0] += u.x * g; s[1] += u.y * g; s[2] += u.z * g; s[3] += u.w * g; } M.set(...s).normalize(); }
+      for (let i = 0; i < n; i++) {
+        const w = i / (n - 1); at(a, b, ph(i), c.m, q); if (amp !== 1) { u.copy(q); if (u.dot(M) < 0) u.set(-u.x, -u.y, -u.z, -u.w); if (amp < 1) q.copy(M).slerp(u, amp); else { o.copy(M).invert().multiply(u); const g = 2 * Math.acos(Math.min(1, Math.abs(o.w))), k = Math.min(1.1, g * amp); if (g > 1e-3) { const h = Math.sign(o.w || 1) / Math.sin(g / 2); q.copy(M).multiply(_zq.setFromAxisAngle(new THREE.Vector3(o.x * h, o.y * h, o.z * h).normalize(), k)); } } }
+        if (up && (arm || /^(spine_0[23]|neck|head)/.test(b)) && up.q[b]) { const t = (c.u[1] + (c.u[2] - c.u[1]) * (0.5 - 0.5 * Math.cos(2 * W * w))) / up.d; at(up, b, t, c.um, u); q.slerp(u, arm ? c.u[3] : c.u[3] * 0.4); }
+        if (b === 'spine_01' || b === 'spine_02' || b === 'spine_03') { add(0, (c.beug || 0) / 3); add(1, (c.dreh || 0) / 3); add(2, (c.neig || 0) / 3); }
+        if (b === 'neck_01' || b === 'head') { const k = (c.wack || 0) / 2; add(0, (c.kopf ? c.kopf[0] / 2 : 0) + k * S(2 * W * w * 3)); add(1, (c.kopf ? c.kopf[1] / 2 : 0) + k * S(2 * W * w * 2 + 1)); add(2, (c.kopf ? c.kopf[2] / 2 : 0) + k * S(2 * W * w + 2)); }
+        l.push(q.x * 1e4, q.y * 1e4, q.z * 1e4, q.w * 1e4);
+      }
+    }
+    A[name] = Z; const g = ZGAIT[c.b]; if (g) ZGAIT[name] = g * (c.bein ? (c.bein[0] + c.bein[1]) / 2 : 1) / (c.takt || 1);
+  }
+  delete A.IdleS;
+}
 function zombieClips(A) {
   for (const [n, [q, a, b]] of Object.entries({ ...ZCUT })) { const s = A[q].src || A[q], st = s.d / (s.n - 1), i = Math.round(a / st), j = Math.min(s.n - 1, Math.round(b / st)), o = { d: (j - i) * st, n: j - i + 1, p: s.p.slice(i * 3, j * 3 + 3), q: {}, src: s }; for (const k in s.q) o.q[k] = s.q[k].slice(i * 4, j * 4 + 4); A[n] = o; }
+  zombieMix(A);
   const clips = Object.entries(A).map(([name, a]) => { const t = Array.from({ length: a.n }, (_, i) => a.d * i / (a.n - 1)), tr = [new THREE.VectorKeyframeTrack('pelvis.position', t, a.p.map(v => v / 1e4))]; for (const b in a.q) tr.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', t, a.q[b].map(v => v / 1e4))); return new THREE.AnimationClip(name, a.d, tr); });
   for (const k of ZKINDS) if (gltfs[k]) { gltfs[k].animations = clips; gltfs[k].scene.traverse(o => { if (o.isMesh) o.material.side = THREE.FrontSide; }); }
 }
@@ -48,12 +101,12 @@ class Zombie extends Monster {
     super(kind, pos, opts); const c = this.cfg, r = zufall(), h = !!opts.horde;
     // Gangart: rennen, auf allen vieren hetzen, schlurfen oder kriechen
     this.gait = r < (h ? 0.76 : 0.6) ? 'run' : r < (h ? 0.89 : 0.73) ? 'four' : r < (h ? 0.96 : 0.92) ? 'slow' : 'crawl';
-    c.walkA = pick(['Walk', 'Walk2', 'Walk3']); c.idle = pick(ZIDLE);
-    if (this.gait === 'run') { c.runA = pick(['Run', 'Run2']); c.run = opts.net ? c.run : c.run * rnd(h ? 0.85 : 0.72, 1.12); }
-    if (this.gait === 'four') { c.runA = 'RunCrawl'; c.run = rnd(3.9, 4.6); }
-    if (this.gait === 'slow') { c.runA = c.walkA; c.run = c.walkA === 'Walk2' ? rnd(1.15, 1.4) : rnd(0.8, 0.95); }
-    if (this.gait === 'crawl') { c.runA = c.walkA = c.idle = 'Crawl'; c.run = rnd(0.85, 1.05); }
-    c.walkRate = c.walkA === 'Walk2' ? 1.15 : c.walkA === 'Crawl' ? 1 : 1.6; c.walk = ZGAIT[c.walkA] * c.walkRate; this.act = null; this.pose = '';
+    c.walkA = zBag('walk', ZWALKS); c.idle = zBag('idle', ZIDLE);
+    if (this.gait === 'run') { c.runA = zBag('run', ZRUNS); if (!opts.net) c.run = rnd(...ZMIX[c.runA].v) * (h ? 1 : 0.94); }
+    if (this.gait === 'four') { c.runA = zBag('four', ['RunCrawl', 'RunCrawlB', 'RunCrawlC']); c.run = c.runA === 'RunCrawlC' ? rnd(3.2, 3.8) : rnd(3.9, 4.6); }
+    if (this.gait === 'slow') { c.runA = c.walkA; c.run = ZGAIT[c.walkA] * rnd(2.3, 2.9); }
+    if (this.gait === 'crawl') { c.runA = c.walkA = c.idle = zBag('crawl', ['Crawl', 'CrawlB']); c.run = rnd(0.85, 1.05); }
+    c.walkRate = this.gait === 'crawl' ? 1 : (ZGAIT[c.walkA] > 0.35 ? 1.15 : 1.6) * rnd(0.9, 1.15); c.walk = ZGAIT[c.walkA] * c.walkRate; this.act = null; this.pose = '';
     this.horde = !!opts.horde; this.enter = opts.enter || null; this.wpT = 0; this.off0 = rnd(-0.5, 0.5);
     this.model.traverse(o => { if (o.name === 'head') this.headB = o; else if (o.name === 'pelvis') this.pelB = o; else if (o.name === 'neck_01') this.neckB = o; else if (o.name === 'calf_l') this.legL = o; else if (o.name === 'calf_r') this.legR = o; });
     if (this.state !== 'gone') { if (this.horde) this.startChase(); else if (!opts.net) this.settle(); }
@@ -61,18 +114,20 @@ class Zombie extends Monster {
   // Ausgangslage: liegt am Boden, frisst, krümmt sich oder steht einfach da
   settle() {
     const r = zufall(), c = this.cfg; this.cur = null;
-    if (this.gait === 'crawl') this.play('Crawl', 0, 0.2);
+    if (this.gait === 'crawl') this.play(c.idle, 0, 0.2);
     else if (r < 0.12) { this.pose = 'lie'; this.riseA = pick(['StandUp', 'StandUp2', 'StandUp3']); this.play(this.riseA, 0, 0, true); }
     else if (r < 0.24) { this.pose = 'feed'; this.play('Bite2', 0, rnd(0.8, 1.1)); }
     else if (r < 0.32) { this.pose = 'pain'; this.play('Agony', 0, rnd(0.85, 1.1)); }
     else this.play(c.idle, 0, rnd(0.7, 1));
     if (this.pose !== 'lie') this.cur.time = rnd(0, 2);
   }
+  // jede Schleife an einer anderen Stelle beginnen, sonst laufen alle im Gleichschritt
+  play(name, fade, scale, once) { const v = this.cur; super.play(name, fade, scale, once); if (!once && this.cur && this.cur !== v) this.cur.time = zufall() * this.cur.getClip().duration; }
   low() { return ZLOW.test(this.an ? this.an[0] : ''); }
   hitCenter(out) { return this.low() ? out.set(this.pos.x, this.pos.y + 0.4, this.pos.z) : super.hitCenter(out); }
   // stehen bleiben: anders dastehen, sich aufrichten oder am Boden etwas fressen
   rest(walked) {
-    const c = this.cfg; if (this.gait === 'crawl') return this.play('Crawl', 0.4, 0.2); const up = this.an && ZUP.test(this.an[0]), idle = () => this.play(c.idle, 0.4, 0.9); c.idle = pick(ZIDLE);
+    const c = this.cfg; if (this.gait === 'crawl') return this.play(c.idle, 0.4, 0.2); const up = this.an && ZUP.test(this.an[0]), idle = () => this.play(c.idle, 0.4, 0.9); c.idle = pick(ZIDLE);
     if (!walked && zufall() < 0.15) { this.waitT = 9; return this.doAct('Bite', 1, idle, { fade: 0.35 }); }
     if (ZUP.test(c.idle) && !up) { this.waitT = 9; return this.doAct('Trans2', 1.2, idle, { fade: 0.4 }); }
     if (up && !ZUP.test(c.idle)) return this.doAct('Trans', 0.9, idle, { fade: 0.3 }); idle();
@@ -93,7 +148,7 @@ class Zombie extends Monster {
   hear(p, r) { if (this.state === 'chase' || this.state === 'attack' || !this.alive()) return; if (this.pos.distanceTo(p) < r * 0.75) this.alert(); }
   // wer einen Spieler sieht, reißt die Nachbarn mit
   alert() {
-    if (!this.alive() || this.state === 'chase' || this.state === 'attack') return; play3D(this.group, this.cfg.roar, 1.1, 5, rnd(0.9, 1.15)); this.wake(true); let n = 0;
+    if (!this.alive() || this.state === 'chase' || this.state === 'attack') return; this.wake(true); let n = 0;
     for (const m of monsters) if (m !== this && m.cfg.z && m.alive() && m.state !== 'chase' && m.state !== 'attack' && n < 4 && m.pos.distanceTo(this.pos) < 6) { n++; m.wake(); }
   }
   // Kopf vor Körper: { d, head }
@@ -115,7 +170,7 @@ class Zombie extends Monster {
   die() {
     const h = this.hitDir, N = navFor(this.pos), fx = Math.sin(this.dir), fz = Math.cos(this.dir), back = h && h.x * fx + h.z * fz > 0.2, s = back ? 1.5 : -1.5;
     if (this.low() || this.act || this.enter || this.headKill || (this.hitPow || 0) > 4 || zufall() > 0.5 || !N || !navLine(N, this.pos.x, this.pos.z, this.pos.x + fx * s, this.pos.z + fz * s, this.pos.y)) return super.die();
-    this.state = 'dead'; this.t = 0; play3D(this.group, 'monster_1', 1.1, 4, 0.8); this.doAct(back ? 'Dying' : 'Death', 1.6, () => { this.dead = new Ragdoll(this, null, 0); }, { fade: 0.12 }); if (this.opts.onDeath) this.opts.onDeath(this);
+    this.state = 'dead'; this.t = 0; this.doAct(back ? 'Dying' : 'Death', 1.6, () => { this.dead = new Ragdoll(this, null, 0); }, { fade: 0.12 }); if (this.opts.onDeath) this.opts.onDeath(this);
   }
   sink(dt) { if (this.state !== 'dead' || !this.act) return; this.mixer.update(dt); this.move(0, dt); this.act.t -= dt; if (this.act.t <= 0) { const f = this.act.then; this.act = null; f(); } }
   follow(target, speed, dt) {
@@ -150,8 +205,7 @@ class Zombie extends Monster {
   }
   update(dt) {
     if (this.state === 'gone' || this.state === 'dead') return; const c = this.cfg, pp = player.pos, dist = distY(pp, this.pos), dy = Math.abs(pp.y - this.pos.y);
-    if (dist < 60 || this.state === 'chase') this.mixer.update(dt); this.t += dt; this.cool -= dt; this.stun = Math.max(0, this.stun - dt); this.voiceT -= dt;
-    if (this.voiceT < 0) { this.voiceT = rnd(5, 14); if (dist < 30) play3D(this.group, pick(c.voices), this.state === 'chase' ? 0.8 : 0.45, 3, rnd(0.85, 1.2)); }
+    if (dist < 60 || this.state === 'chase') this.mixer.update(dt); this.t += dt; this.cool -= dt; this.stun = Math.max(0, this.stun - dt);
     doorPush(this, dt);
     if (this.act) { const a = this.act; a.t -= dt; a.v *= Math.exp(-dt * 2.5); if (a.turn) { this.dir += a.turn * dt; this.group.rotation.y = this.dir; } this.move(a.v, dt); if (a.t <= 0) { this.act = null; a.then(); } return; }
     if (this.stun > 0) { this.move(0, dt); this.wasStun = true; return; }
@@ -186,6 +240,45 @@ class Zombie extends Monster {
   }
 }
 
+// ---------- Stimmen und Schritte
+// Läuft bei jedem Spieler für sich: hört nur auf Zustand und Bewegung, die ohnehin übertragen werden.
+// Jeder hat seine eigene Stimmlage; es klingen höchstens ZVMAX Stimmen zugleich, die nächsten und wichtigsten zuerst.
+const ZVMAX = 7, zVoices = [], ZPITCH = { z_man: [0.86, 1.06], z_woman: [1.16, 1.36], z_cop: [0.78, 0.94], z_nurse: [1.2, 1.42], z_mech: [0.82, 1.02], z_haz: [0.84, 1] };
+let zCry = 0, zCount = {};
+// was: Klang, rang: Wichtigkeit (3 = Tod, 0 = Ruhe)
+function zSay(m, was, vol, rang, ref = 3.5) {
+  const d = m.pos.distanceTo(player.pos); if (d > (rang ? 45 : 22)) return null; const own = m.vo; if (own && own.isPlaying) { if (own.rang >= rang && rang < 3) return null; own.stop(); }
+  for (let i = zVoices.length - 1; i >= 0; i--) if (!zVoices[i].isPlaying) zVoices.splice(i, 1);
+  const w = rang * 9 - d; if (zVoices.length >= ZVMAX) { let k = 0; for (let i = 1; i < zVoices.length; i++) if (zVoices[i].wert < zVoices[k].wert) k = i; if (zVoices[k].wert >= w) return null; zVoices[k].stop(); zVoices.splice(k, 1); }
+  const a = play3D(m.group, sv(was), vol, ref, m.vp * rnd(0.95, 1.05)); if (!a) return null; a.position.y = m.low() ? 0.4 : 1.5; a.rang = rang; a.wert = w; m.vo = a; zVoices.push(a);
+  // hinter Wänden und unter der Schutzhaube dumpf
+  const wall = d > 2.5 && blocked(camera.position, _h1.set(m.pos.x, m.pos.y + (m.low() ? 0.5 : 1.5), m.pos.z)), hz = Math.min(wall ? 750 : 2e4, m.kind === 'z_haz' ? 1300 : 2e4);
+  if (hz < 2e4) { const f = listener.context.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = hz; a.setFilter(f); if (!wall) a.setVolume(vol * 1.3); }
+  zCount[was] = (zCount[was] || 0) + 1; return a;
+}
+const ZSTEP = { forest: ['footstep_dirt_ufx_', 4], hotel: ['footstep_wood_a_', 4] };
+function zombieSounds(dt) {
+  zCry -= dt; let steps = 0;
+  for (const m of monsters) {
+    if (!m.cfg.z || m.state === 'gone' || m.off) continue; const c = m.cfg, d = m.pos.distanceTo(player.pos), was = m.vs, st = m.state, act = st === 'chase' || st === 'attack';
+    if (!m.vp) { m.vp = rnd(...ZPITCH[m.kind]); m.vT = m.horde || act ? rnd(0.2, 2.5) : rnd(0.5, 8); m.vhp = m.hp; m.vpc = m.pc; } m.vs = st;
+    if (st === 'dead') { if (was !== 'dead') { if (m.headKill) { if (m.vo && m.vo.isPlaying) m.vo.stop(); } else zSay(m, 'zs_tod', 1.15, 3, 4); } continue; }
+    const an = m.an ? m.an[0] : '', neu = m.pc !== m.vpc; m.vpc = m.pc;
+    if (m.hp < m.vhp) { zSay(m, 'zs_weh', 1.2, 2, 4); m.vT = rnd(0.8, 2.5); } m.vhp = m.hp;
+    // entdeckt: nur einer aus der Gruppe schreit laut, die anderen fauchen
+    if (act && was && was !== 'chase' && was !== 'attack') { if (zCry <= 0) { zCry = 0.7; zSay(m, 'zs_ruf', 1.35, 2, 6); } else m.vT = rnd(0.2, 1); }
+    else if (neu && an === 'Scream') zSay(m, 'zs_ruf', 1.4, 2, 6);
+    else if (neu && st === 'attack' && ZATK[an]) { zSay(m, an === 'Bite2' || an === 'NeckBite' ? 'zs_biss' : 'zs_hieb', 1.25, 2, 4); m.vT = rnd(1, 2.5); }
+    m.vT -= dt;
+    if (m.vT < 0) { const jagd = act || m.enter; m.vT = jagd ? rnd(1.6, 4.5) : m.pose === 'feed' ? rnd(1.8, 4) : rnd(4, 11); if (jagd) zSay(m, 'zs_jagd', 1.25, 1, 4.5); else zSay(m, m.pose === 'feed' ? 'zs_biss' : 'zs_ruhe', m.pose === 'feed' ? 1.1 : 1, 0, 2.8); }
+    // Schritte im Takt der Beine
+    if (d > 16 || !m.cur) continue; const run = /^Run/.test(an), walk = /^(Walk|Crawl)/.test(an); if (!run && !walk) { m.vst = -1; continue; }
+    const k = (ZMIX[an] ? ZMIX[an].k : 1) * 2, s = Math.floor(m.cur.time / m.cur.getClip().duration * k); if (s === m.vst) continue; const first = m.vst === -1 || m.vst === undefined; m.vst = s; if (first || ++steps > 3) continue;
+    const P = ZSTEP[zone] || ['footstep_concrete_a_', 4], low = /Crawl/.test(an), hink = ZMIX[an] && ZMIX[an].bein && ZMIX[an].bein[s % 2] < 0.6;
+    if (!run || low || hink) play3D(m.group, sv('zs_schlurf'), run ? 0.75 : 0.5, 1.8, rnd(0.85, 1.15)); if (!low && (run || !hink)) play3D(m.group, P[0] + (1 + (zufall() * P[1] | 0)), run ? 0.5 : 0.22, 2.2, rnd(0.75, 0.95));
+  }
+}
+
 // ---------- Hordenleitung (nur beim Leiter der Runde)
 const horde = { q: 0, acc: 0, next: 0, zone: '', cd: 0, n: 0 };
 const HCFG = { yard: [8, 85, 130], forest: [9, 70, 105], bunker: [7, 75, 110], hotel: [7, 80, 120], office: [6, 110, 160], metro: [7, 80, 120], city: [10, 75, 115] };
@@ -206,7 +299,7 @@ function callHorde(n, txt) {
   if (MP.on && !MP.host) return; horde.q += Math.round(n * dif().horde * (1 + 0.45 * mates().length)); horde.n++; hordeCry(txt); mpEv('H', txt || '');
 }
 function hordeCry(txt) {
-  const a = rnd(0, 6.28); playAt(new THREE.Vector3(player.pos.x + Math.cos(a) * 14, player.pos.y + 2, player.pos.z + Math.sin(a) * 14), 'zombie_roar_2', 2.2, 9, 0.75); play('monster_approaching_distant_1', 0.8); setTimeout(() => play('sfx_stinger_mx_2', 0.45), 700); if (txt) message(esc(txt), 3.5);
+  const a = rnd(0, 6.28); playAt(new THREE.Vector3(player.pos.x + Math.cos(a) * 14, player.pos.y + 2, player.pos.z + Math.sin(a) * 14), sv('zs_fern'), 2.6, 11, rnd(0.92, 1.05)); play('monster_approaching_distant_1', 0.6); setTimeout(() => play('sfx_stinger_mx_2', 0.45), 700); if (txt) message(esc(txt), 3.5);
 }
 const armed = () => squad().some(a => a === player ? !!(inSlot('main') || inSlot('side')) : a.weapon && a.weapon !== 'fists');
 function updateHorde(dt) {
