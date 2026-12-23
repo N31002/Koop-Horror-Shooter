@@ -20,9 +20,9 @@ const HOLD = {
   sg553: { set: 'k', tr: [6.5, 4.2], sy: 0.12, lg: [0.02, -0.01, 0], mag: [11, -16, 21, 4] },
   famas: { set: 'k', tr: [7, 4.6], sy: 0.152, ez: 0.16, lg: [-0.04, -0.02, 0], magb: [-15.5, -1.5, 3.4, 11, 2, 0.15] },
   aug: { set: 'v', tr: [4.4, 5.6], sy: 0.13, lg: [0.058, 0.03, 0.004], mag: [-22, -24, -5, 4] },
-  m249: { set: 'k', tr: [6.5, 4], sy: 0.13, lg: [0.03, -0.03, 0], mh: [0, -0.02, -0.075], mag: [10.5, -8.5, 19.6, 10.8] },
+  m249: { set: 'k', tr: [6.5, 4], sy: 0.13, ez: 0.2, lg: [0.03, -0.03, 0], mh: [0, -0.02, -0.075], mag: [10.5, -8.5, 19.6, 10.8] },
   awp: { set: 'k', tr: [6.2, 2.2], sy: 0.12, lg: [0.04, -0.012, 0], mag: [12, -3.5, 21, 6], bolt: 1 },
-  mag7: { set: 'k', tr: [7.8, 2.6], sy: 0.106, ez: 0.12, lg: [-0.02, -0.02, 0], pump: [18.4, 1, 33, 9.5], magb: [-0.6, -1.6, 3, 9, 1.8, -0.1] },
+  mag7: { set: 'k', tr: [7.8, 2.6], sy: 0.106, ez: 0.3, lg: [-0.02, -0.02, 0], pump: [18.4, 1, 33, 9.5], magb: [-0.6, -1.6, 3, 9, 1.8, -0.1] },
   sawed: { set: 'k', tr: [8.3, -0.6], sy: 0.084, lg: [0.13, -0.02, 0], pump: [34.8, -1, 54, 5.2], shell: [20, -0.5] },
   xm: { set: 'k', tr: [6.4, 4.8], sy: 0.087, lg: [0.03, -0.016, 0], shell: [14, 5.4] },
 };
@@ -64,6 +64,18 @@ function splitGun(src, H) {
   const B = H.box || H.magb; if (B) { const m = new THREE.Mesh(new THREE.BoxGeometry(B[2] / 100, B[3] / 100, B[4] / 100), new THREE.MeshStandardMaterial({ color: 0x34343a, roughness: 0.7, metalness: 0.3 })); m.position.set(B[0] / 100 - tr[0], B[1] / 100 - tr[1], 0); m.rotation.z = B[5]; part('mag').add(m); }
   return out;
 }
+// Ärmel nach hinten verlängern: offene Kante suchen und entlang des Unterarms weiterziehen
+function longSleeves(mesh, len) {
+  const g = mesh.geometry, P = g.attributes.position, ix = g.index.array, key = i => P.getX(i).toFixed(3) + ',' + P.getY(i).toFixed(3) + ',' + P.getZ(i).toFixed(3), E = new Map(), sk = mesh.skeleton;
+  for (let i = 0; i < ix.length; i += 3) for (let k = 0; k < 3; k++) { const a = ix[i + k], b = ix[i + (k + 1) % 3], ka = key(a), kb = key(b); if (ka === kb) continue; const r = kb + '|' + ka; if (E.has(r)) E.delete(r); else E.set(ka + '|' + kb, [a, b]); }
+  const bp = n => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[sk.bones.findIndex(b => b.name === n)].clone().invert()), S = ['l', 'r'].map(s => { const a = bp('H_lowerarm_' + s), h = bp('H_hand_' + s); return { a, ax: h.sub(a).normalize(), b: sk.bones.findIndex(b => b.name === 'H_lowerarm_' + s) }; }), v = new THREE.Vector3(), src = [], shift = [], nix = Array.from(ix); let n = P.count;
+  for (const [a, b] of E.values()) {
+    v.fromBufferAttribute(P, a); const s = S[0].a.distanceTo(v) < S[1].a.distanceTo(v) ? S[0] : S[1]; if (v.sub(s.a).dot(s.ax) > 0.06 || v.fromBufferAttribute(P, b).sub(s.a).dot(s.ax) > 0.06) continue;
+    src.push(a, b, a, b); shift.push(null, null, s, s); nix.push(n + 1, n, n + 2, n + 1, n + 2, n + 3); n += 4;
+  }
+  for (const k in g.attributes) { const A = g.attributes[k], w = A.itemSize, o = new A.array.constructor(n * w); o.set(A.array); src.forEach((q, i) => { for (let c = 0; c < w; c++) o[(P.count + i) * w + c] = A.array[q * w + c]; }); if (k === 'position') shift.forEach((d, i) => { if (d) { const j = (P.count + i) * 3; o[j] -= d.ax.x * len; o[j + 1] -= d.ax.y * len; o[j + 2] -= d.ax.z * len; } }); if (k === 'skinIndex' || k === 'skinWeight') shift.forEach((d, i) => { if (d) for (let c = 0; c < 4; c++) o[(P.count + i) * 4 + c] = c ? 0 : k === 'skinIndex' ? d.b : (A.normalized && o instanceof Uint8Array ? 255 : 1); }); g.setAttribute(k, new THREE.BufferAttribute(o, w, A.normalized)); }
+  g.setIndex(n > 65535 ? new THREE.BufferAttribute(Uint32Array.from(nix), 1) : new THREE.BufferAttribute(Uint16Array.from(nix), 1)); mesh.userData.seam = src.length / 4;
+}
 const PARTS = ['mag', 'mag2', 'slide'];
 function setupHands() {
   if (!FPSD || GH.root) return; const A = FPSD.arms, root = GH.root = new THREE.Group(); arms.bobber.add(root); const gun = GH.node.gun = new THREE.Bone(); gun.name = 'H_gun'; root.add(gun);
@@ -71,7 +83,7 @@ function setupHands() {
   const g = new THREE.BufferGeometry(), at = (n, a, k, nz) => g.setAttribute(n, new THREE.BufferAttribute(a, k, nz)); at('position', f32(A.p, Int16Array, 20000), 3); at('normal', f32(A.no, Int8Array, 127), 3); at('uv', f32(A.uv, Uint16Array, 65535), 2); at('skinIndex', _b64(A.si, Uint8Array), 4); at('skinWeight', f32(A.sw, Uint8Array, 255), 4); g.setIndex(new THREE.BufferAttribute(_b64(A.ix, Uint16Array), 1));
   const i = new Image(), t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; i.onload = () => { t.needsUpdate = true; }; i.src = 'data:image/jpeg;base64,' + A.tex;
   const mesh = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })); mesh.frustumCulled = false; mesh.normalizeSkinWeights(); root.add(mesh);
-  mesh.bind(new THREE.Skeleton(A.bones.map(n => B[n]), A.rest.map(m => new THREE.Matrix4().fromArray(m).invert())), new THREE.Matrix4()); makeJacket(mesh, { a: 'H_lowerarm_', h: 'H_hand_', L: 'l', R: 'r', end: 0.198, thick: 0.016, flare: 0.007 }); GH.mesh = mesh;
+  mesh.bind(new THREE.Skeleton(A.bones.map(n => B[n]), A.rest.map(m => new THREE.Matrix4().fromArray(m).invert())), new THREE.Matrix4()); makeJacket(mesh, { a: 'H_lowerarm_', h: 'H_hand_', L: 'l', R: 'r', end: 0.198, thick: 0.016, flare: 0.007 }); longSleeves(mesh, 0.45); GH.mesh = mesh;
   // Bewegungen auspacken
   const mixer = GH.mixer = new THREE.AnimationMixer(root);
   for (const s in FPSD.sets) { const D = GH.data[s] = {}; for (const c in FPSD.sets[s].clips) { const C = FPSD.sets[s].clips[c], T = {}; for (const k in C.t) T[k] = f32(C.t[k], Int16Array, k.endsWith('.p') ? 20000 : 32000); D[c] = { fps: C.fps, n: C.n, len: (C.n - 1) / C.fps, T }; } }
@@ -120,14 +132,25 @@ function ghInspect() { const s = ghSet(); if (!s || GH.one || player.aim || play
 const _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _o = new THREE.Vector3(), _lh = new THREE.Vector3();
 function sampleT(a, w, t, fps, out) { const n = a.length / w; if (n === 1) { for (let i = 0; i < w; i++) out[i] = a[i]; return out; } const f = Math.min(n - 1.001, Math.max(0, t * fps)), i = f | 0, k = f - i; for (let j = 0; j < w; j++) out[j] = a[i * w + j] + (a[(i + 1) * w + j] - a[i * w + j]) * k; return out; }
 const _t4 = [0, 0, 0, 1];
+// Sichtfeld der Waffenkamera: aus der Hüfte und beim Zielen. Größer = Waffe kleiner im Bild
+const HFOV = { k: [52, 44], p: [54, 38], v: [60, 54], g: [56, 44] };
+const HWUCHT = { famas: 9, m249: 9, mag7: 9, aug: 6, sg553: 4, galil: 4 };   // sperrige Waffen noch etwas kleiner
+// Drehung, mit der die Verlängerung des Laufs in der Ruhehaltung genau durch die Bildmitte geht
+function ghZero(w) {
+  const G = GH.guns[w]; if (G.zero) return G.zero; const H = HOLD[w], T = GH.data[H.set].idle.T, tip = GUNT[w].tip, P = T['gun.p'], Q = T['gun.q'], n = P.length / 3, p = new THREE.Vector3(), q0 = new THREE.Quaternion(Q[0], Q[1], Q[2], Q[3]).normalize(), q = new THREE.Quaternion();
+  for (let i = 0; i < n; i++) p.x += P[i * 3] / n, p.y += P[i * 3 + 1] / n, p.z += P[i * 3 + 2] / n;
+  const d = new THREE.Vector3(1, 0, 0).applyQuaternion(q0), m = new THREE.Vector3(tip[0] - H.tr[0] / 100, tip[1] - H.tr[1] / 100, 0).applyQuaternion(q0), a = new THREE.Vector3();
+  for (let i = 0; i < 4; i++) { a.copy(m).applyQuaternion(q).add(p); q.setFromUnitVectors(d, a.negate().add(_o.set(0, 0, -14)).normalize()); }
+  return G.zero = { p, q };
+}
 function ghUpdate(dt, moving, sprint, speed) {
-  const w = GH.w, s = ghSet(); if (!s || !GH.root) return; const H = HOLD[w], G = GH.guns[w], W = WEAPONS[w], D = GH.data[s], A = AMMO[w], F = FPSD.sets[s].fov;
+  const w = GH.w, s = ghSet(); if (!s || !GH.root) return; const H = HOLD[w], G = GH.guns[w], W = WEAPONS[w], D = GH.data[s], A = AMMO[w];
   if (GH.cur && GH.one && GH.one !== 'shell' && (GH.cur.time >= GH.cur.userTo - 0.01 || !GH.cur.isRunning())) { GH.one = null; GH.base = ''; }
   if (GH.one === 'fire' && GH.cycle && GH.cur.time - D.fire.t0 > GH.cycle) { GH.cycle = 0; ghPlay(s + '.charge', 0.1, 0.1, (D.charge.len - 0.1) / (W.cool * 0.74)); GH.one = 'charge'; }
   if (GH.one === 'shell' && player.reloading <= 0) { GH.one = null; GH.base = ''; }
   if (GH.one === 'equip' && player.aim || GH.one === 'inspect' && (player.aim || sprint)) { GH.one = null; GH.base = ''; }
   if (GH.one === 'fire' && (moving && sprint) && player.cool <= 0) { GH.one = null; GH.base = ''; }
-  if (!GH.one) { const b = player.aim && !W.zoom ? 'aim' : !moving ? 'idle' : sprint ? 'run' : 'walk', n = D[b] ? b : 'walk'; if (GH.base !== b) { GH.base = b; ghPlay(s + '.' + n, b === 'aim' ? 0.16 : 0.2); } if (b === 'walk') GH.cur.timeScale = THREE.MathUtils.clamp(speed / 2.9, 0.5, 1.3) * (D.walk.len > 2 ? 1 : 0.95); else if (b === 'run') GH.cur.timeScale = n === 'run' ? 1 : 1.6; }
+  if (!GH.one) { const b = player.aim && !W.zoom ? 'aim' : !moving ? 'idle' : sprint ? 'run' : 'walk', n = D[b] ? b : D.walk ? 'walk' : 'idle'; if (GH.base !== b) { GH.base = b; ghPlay(s + '.' + n, b === 'aim' ? 0.16 : 0.2); } if (b === 'walk') GH.cur.timeScale = THREE.MathUtils.clamp(speed / 2.9, 0.5, 1.3) * (!D.walk ? 1.6 : D.walk.len > 2 ? 1 : 0.95); else if (b === 'run') GH.cur.timeScale = n === 'run' ? 1 : 1.6; }
   let ph = 0; if (GH.one === 'shell') { GH.shell += dt; ph = THREE.MathUtils.clamp(1 - player.reloading / W.shell, 0, 1); GH.cur.time = ph < 0.6 ? 0.95 + 0.44 * (ph / 0.6) : 1.39 - 0.44 * ((ph - 0.6) / 0.4); GH.cur.timeScale = 0; }
   GH.mixer.update(dt); GH.up = Math.min(1, GH.up + dt * 4.5); GH.aimT += ((player.aim && !W.zoom && GH.one !== 'reload' ? 1 : 0) - GH.aimT) * Math.min(1, dt * 14); GH.runT += (((sprint && moving && !GH.one) ? 1 : 0) - GH.runT) * Math.min(1, dt * 9);
   // bewegliche Teile hängen immer genau an der laufenden Bewegung
@@ -145,5 +168,7 @@ function ghUpdate(dt, moving, sprint, speed) {
   _o.set(0, 0, 0); if (H.lg) _o.set(H.lg[0], H.lg[1], H.lg[2]).multiplyScalar(kg); if (seat) { _o.addScaledVector(G.mo, 1 - kg); if (H.mh) _o.addScaledVector(_lh.set(H.mh[0], H.mh[1], H.mh[2]), 1 - kg); } _o.x -= 0.075 * pm; if (pm > 0) GH.off.copy(_o); else GH.off.lerp(_o, 1 - Math.exp(-dt * 22)); GH.node.left.position.copy(GH.off);
   // Visier genau in die Bildmitte, Heben beim Ziehen, Senken beim Rennen
   const ah = { k: 0.106, p: 0.069, v: 0.069, g: 0.052 }[s], k = GH.aimT, dy = H.sy ? ah - H.sy : 0, u = 1 - GH.up, run = D.run ? 0 : GH.runT; GH.root.position.set(-0.01 * run, dy * k - (D.equip ? 0.05 : 0.22) * u * u + run * (s === 'k' ? 0.012 : 0.005), -(H.ez || 0) * k); GH.root.rotation.set(-u * u * (D.equip ? 0.1 : 0.7) - run * (s === 'k' ? 0.1 : 0.07), run * (s === 'k' ? 0.3 : 0.12), run * (s === 'k' ? 0.14 : 0.05));
-  const f = F[0] + (F[1] - F[0]) * k; if (Math.abs(fpCam.fov - f) > 0.01) { fpCam.fov = f; fpCam.updateProjectionMatrix(); }
+  { // aus der Hüfte: Lauf zeigt auf das Fadenkreuz, gedreht wird um den Griff
+    const Z = ghZero(w), q = _q0.identity().slerp(Z.q, 1 - k), E = GH.root.quaternion; _o.copy(Z.p).applyQuaternion(q); _lh.copy(Z.p).sub(_o).applyQuaternion(E); GH.root.position.add(_lh); E.multiply(q); }
+  const V = HFOV[s], h = V[0] + (HWUCHT[w] || 0), f = h + (V[1] - h) * k; if (Math.abs(fpCam.fov - f) > 0.01) { fpCam.fov = f; fpCam.updateProjectionMatrix(); }
 }
