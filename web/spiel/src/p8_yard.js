@@ -46,10 +46,10 @@ function bakeKit() {
   const groups = new Map(), v = new THREE.Vector3();
   for (const [m, col, cast] of bakeList) {
     v.setFromMatrixPosition(m.matrixWorld); const mt = m.material, src = mt.map ? (mt.map.source.data && mt.map.source.data.src || mt.map.source.uuid) : mt.uuid;
-    const k = [mt.polygonOffset ? mt.uuid : src, mt.name, mt.type, mt.transparent, mt.alphaTest, mt.side, mt.color && mt.color.getHexString(), mt.map ? mt.map.repeat.x + '/' + mt.map.repeat.y : '', col, cast, (bauIn(v.x, v.z, -0.3) || {}).id || '', Math.floor(v.x / 34), Math.floor((v.z + 24) / 30)].join('|');
+    const k = [mt.polygonOffset ? mt.uuid : src, mt.name, mt.type, mt.transparent, mt.alphaTest, mt.side, mt.color && mt.color.getHexString(), mt.map ? mt.map.repeat.x + '/' + mt.map.repeat.y : '', col, cast, (bauIn(v.x, v.z, -0.3) || {}).id || '', ...(v.x > 200 && v.x < 500 ? [Math.floor((v.y - BUY + 0.1) / 3), Math.floor(v.x / 14), Math.floor(v.z / 14)] : [Math.floor(v.x / 34), Math.floor((v.z + 24) / 30)])].join('|');
     if (!groups.has(k)) groups.set(k, { mt, col, cast, l: [] });
     let g = m.geometry.clone(); for (const a in g.attributes) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
-    if (g.index) g = g.toNonIndexed(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (!g.attributes.normal) g.computeVertexNormals(); g.morphAttributes = {}; g.applyMatrix4(m.matrixWorld); groups.get(k).l.push(g);
   }
   for (const { mt, col, cast, l } of groups.values()) {
@@ -75,7 +75,7 @@ let flameTex = null;
 function flames() {
   return flameTex ||= [0, 1, 2, 3].map(() => {
     const c = document.createElement('canvas'); c.width = 24; c.height = 32; const x = c.getContext('2d');
-    for (const [col, k] of [['#c23a08', 1], ['#ff8a18', 0.72], ['#ffe07a', 0.4]]) { x.fillStyle = col; for (let i = 0; i < 24; i++) { const e = 1 - Math.abs(i - 11.5) / 12, h = Math.max(0, (e * 30 * k) * (0.55 + 0.45 * Math.random())); x.fillRect(i, 32 - h, 1, h); } }
+    for (const [col, k] of [['#c23a08', 1], ['#ff8a18', 0.72], ['#ffe07a', 0.4]]) { x.fillStyle = col; for (let i = 0; i < 24; i++) { const e = 1 - Math.abs(i - 11.5) / 12, h = Math.max(0, (e * 30 * k) * (0.55 + 0.45 * zufall())); x.fillRect(i, 32 - h, 1, h); } }
     const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
   });
 }
@@ -113,7 +113,7 @@ const pickW = l => { let k = R(0, l.reduce((s, a) => s + a[1], 0)); for (const a
 function buildYard() {
   const old = new Set(scene.children);
   // Jedes Spiel etwas anders: beide Wege nach Osten offen oder einer davon versperrt
-  yard.way = window.__way ?? [0, 1, 2][(Math.random() * 3) | 0]; const YDx = YD.filter(d => !(yard.way === 1 && d[1] === 23 && d[2] === 14));
+  yard.way = window.__way ?? [0, 1, 2][(zufall() * 3) | 0]; const YDx = YD.filter(d => !(yard.way === 1 && d[1] === 23 && d[2] === 14));
   const doorAt = new Map(); for (const [k, c, r, g] of YDx) { doorAt.set(k + c + ',' + r, [g, 0]); if (g === 'g') doorAt.set(k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), [g, 1]); }
   for (let r = 0; r < YH; r++) for (let c = 0; c < YW; c++) if (yt(c, r) === '.') yard.tiles.push([c, r]);
   const isGateRow = (k, c, r) => k === 'h' && r === 0 && c >= 15 && c <= 18;
@@ -408,9 +408,9 @@ function buildSafe() {
     // nur große, zusammenhängende Flächen zählen (Räume hinter noch geschlossenen Türen bleiben gültig)
     // Flächen am Kartenrand liegen hinter den Mauern und gelten nie als begehbar (außer es ist die Hauptfläche)
     const main = size.indexOf(Math.max(...size)), rim = new Set(); for (let i = 0; i < N.nx; i++) { rim.add(lab[i]); rim.add(lab[N.n2 - 1 - i]); } for (let j = 0; j < N.nz; j++) { rim.add(lab[j * N.nx]); rim.add(lab[j * N.nx + N.nx - 1]); }
-    if (n === 'bunker') { const h = lab[navIdx(N, bunker.entry.x, bunker.entry.z)]; for (let k = 1; k < size.length; k++) if (rim.has(k) && k !== h) size[k] = 0; } else if (n !== 'metro' && n !== 'yard' && n !== 'forest') for (const k of rim) if (k !== main) size[k] = 0;
+    if (n !== 'bunker' && n !== 'metro' && n !== 'yard' && n !== 'forest') for (const k of rim) if (k !== main) size[k] = 0;
     const mx = Math.max(...size), keep = new Uint8Array(lab.length); for (let k = 0; k < lab.length; k++) if (lab[k] && size[lab[k]] > (n === 'yard' ? mx * 0.5 : Math.min(mx * 0.5, 30 / (N.cs * N.cs)))) keep[k] = 1;
-    if (n === 'bunker') { const ok = new Set([lab[navIdx(N, bunker.entry.x, bunker.entry.z)], ...bunker.cells.map(c => lab[navIdx(N, c.x, c.z)]), ...Object.values(bunker.rooms).map(r => lab[nearestFree(N, navIdx(N, r.cx, r.cz))]), lab[nearestFree(N, navIdx(N, BX, -60))]]); for (let k = 0; k < keep.length; k++) keep[k] = lab[k] && ok.has(lab[k]) ? 1 : 0; }
+    if (n === 'bunker') { const h = lab[nearestFree(N, navIdx(N, bunker.entry.x, bunker.entry.z, bunker.entry.y))]; for (let k = 0; k < keep.length; k++) keep[k] = lab[k] === h ? 1 : 0; }
     if (n === 'hotel') { const ok = new Set(hotel.cells.map(r => lab[nearestFree(N, navIdx(N, r.cx, r.cz))]).concat(HWAY.map(([x, z]) => lab[nearestFree(N, navIdx(N, HX + x, HZ + z))]))); for (let k = 0; k < keep.length; k++) keep[k] = lab[k] && ok.has(lab[k]) && hotelIn(N.x0 + (k % N.nx + 0.5) * N.cs, N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs, 0) ? 1 : 0; }
     const rad = Math.max(1, Math.round((n === 'metro' ? 2.5 : n === 'forest' ? 2 : 1.25) / N.cs)), out = new Uint8Array(lab.length);
     for (let k = 0; k < keep.length; k++) if (keep[k]) { const lo = k - k % N.n2, i = k % N.n2 % N.nx, j = (k % N.n2 / N.nx) | 0; for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u < N.nx && w < N.nz) out[lo + w * N.nx + u] = 1; } }
@@ -418,6 +418,8 @@ function buildSafe() {
     // Hotel und Büro: gültig ist alles innerhalb der Außenwände
     if (n === 'hotel') for (let k = 0; k < out.length; k++) out[k] = hotelIn(N.x0 + (k % N.nx + 0.5) * N.cs, N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs) ? 1 : 0;
     if (n === 'office') { const [x0, z0, w] = [OX, OZ, ON * OC]; for (let k = 0; k < out.length; k++) { const x = N.x0 + (k % N.nx + 0.5) * N.cs, z = N.z0 + (((k / N.nx) | 0) + 0.5) * N.cs; if (x > x0 && x < x0 + w && z > z0 && z < z0 + w) out[k] = 1; } }
+    // Bunker: gültig ist, was im Grundriss der jeweiligen Ebene ein Raum ist (auch oben auf Kisten und Schränken)
+    if (n === 'bunker') for (let k = 0; k < out.length; k++) { if (k >= N.n2 && !N.h[k]) continue; const [x, z] = navXZ(N, k), c = Math.floor((x - BUX) / BC), r = Math.floor((z - BUZ) / BC), q = bunker.B.at(Math.max(0, Math.min(2, Math.floor((N.h[k] - BUY + 0.1) / 3))), c, r); if (q && q !== ' ') out[k] = 1; }
     // Industriegebiet: gültig ist genau, was im Grundriss Hof oder Halle ist
     if (n === 'yard') for (let k = 0; k < out.length; k++) { const [x, z] = navXZ(N, k); if (z > YZ) out[k] = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, b]) => yt(Math.floor((x + a - YX) / YT), Math.floor((z + b - YZ) / YT)) !== ' ') ? 1 : 0; }
     SAFE[n] = { keep, out };

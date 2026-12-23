@@ -77,18 +77,19 @@ function walkway(Q, x1, z1, x2, z2, y, o = {}) {
 
 // Öffnungen: [Stockwerk, 'v'|'h', c, r, Art]. 'v' = Kante links von Feld c, 'h' = Kante über Feld r.
 // d = Tür 1,2 m · D = Außentür (Kante r und r+1 bzw. c und c+1) · O = ganz offen · B = Mauerdurchbruch · W = Fenster in der Halle · x = verrammelte Tür
-const BOP = { d: [0.4, 1.6, 0, 2.15], O: [0, 2, 0, 9], B: [0.25, 1.75, 0, 2.1], W: [0.15, 1.85, 1.0, 2.2] };
+const BOP = { d: [0.4, 1.6, 0, 2.15], O: [0, 2, 0, 9], B: [0.25, 1.75, 0, 2.1], W: [0.15, 1.85, 1.0, 2.2], G: [0.5, 2, 0, 2.45] };
 function bau(D) {
-  const { x, z, plans: P, rooms: RM, id } = D, nf = P.length, h = P[0].length, w = P[0][0].length, Y = f => f * 3, base0 = D.y || 0, Q = quadSink(), QF = quadSink(), QR = quadSink(), QX = quadSink(), skin = D.holz && BST[D.holz], ext = D.ext || 'hr';
+  const { x, z, plans: P, rooms: RM, id } = D, nf = P.length, h = P[0].length, w = P[0][0].length, Y = f => f * 3, base0 = D.y || 0, tief = !!D.tief, sinks = new Map(), QR = quadSink(), QX = quadSink(), skin = D.holz && BST[D.holz], ext = D.ext || 'hr';
   const at = (f, c, r) => (P[f] && P[f][r] || '')[c] || ' ', room = (f, ch) => RM[f + ch] || RM[ch], void_ = ch => ch === ' ' || ch === '~' || ch === '^';
   // Stil: Luftraum erbt vom Raum darunter
   const styleAt = (f, c, r) => { let ch = at(f, c, r), g = f; while ((ch === '~' || ch === '^') && g > 0) ch = at(--g, c, r); const R0 = room(g, ch); return BST[(R0 && R0.st) || 'fabrik']; };
-  const op = new Map(); for (const [f, k, c, r, t] of D.open) { if (t === 'D') { op.set(f + k + c + ',' + r, ['D', 1.14, 2, 0, 2.3]); op.set(f + k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), ['D', 0, 0.86, 0, 2.3]); } else op.set(f + k + c + ',' + r, [t, ...(BOP[t] || [])]); }
+  let Q = quadSink(), QF = quadSink(); const pickSink = (f, c, r) => { if (!tief) return; const k = f + ',' + Math.floor(c / 9) + ',' + Math.floor(r / 8); let s = sinks.get(k); if (!s) sinks.set(k, s = [quadSink(), quadSink()]); [Q, QF] = s; };
+  const op = new Map(); for (const [f, k, c, r, t] of D.open) { if (t === 'D') { op.set(f + k + c + ',' + r, ['D', 1.14, 2, 0, 2.3]); op.set(f + k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), ['D', 0, 0.86, 0, 2.3]); } else op.set(f + k + c + ',' + r, [t, ...(BOP[t] || [])]); if (t === 'G') op.set(f + k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), ['G', 0, 1.5, 0, 2.45]); }
   const B = { id, x, z, w, h, nf, D, y: base0, rooms: {}, at, edges: [], ext: [] }; bauten.push(B); const T = D.x * 0 + base0;
   // Treppen: Austrittskante oben bleibt ohne Geländer
   const topEdge = new Set(), stCell = new Set();
   for (const s of D.stairs || []) {
-    const n = s.len || 3, W0 = s.w || 1, ax = s.d === 'e' || s.d === 'w', c1 = s.c + (ax ? n : W0), r1 = s.r + (ax ? W0 : n);
+    pickSink(s.f, s.c, s.r); const n = s.len || 3, W0 = s.w || 1, ax = s.d === 'e' || s.d === 'w', c1 = s.c + (ax ? n : W0), r1 = s.r + (ax ? W0 : n);
     for (let r = s.r; r < r1; r++) for (let c = s.c; c < c1; c++) stCell.add(s.f + ',' + c + ',' + r);
     for (let i = 0; i < W0; i++) topEdge.add(s.f + 1 + (ax ? 'v' : 'h') + (s.d === 'e' ? c1 + ',' + (s.r + i) : s.d === 'w' ? s.c + ',' + (s.r + i) : s.d === 's' ? s.c + i + ',' + r1 : s.c + i + ',' + s.r));
     stairs(Q, x + s.c * BC + 0.02, z + s.r * BC + 0.02, x + c1 * BC - 0.02, z + r1 * BC - 0.02, T + Y(s.f), T + Y(s.f + 1), s.d, s.tex, s.tint, s.open);
@@ -102,7 +103,7 @@ function bau(D) {
     pan(0, a, y0, y1); pan(b, BC, y0, y1); pan(a, b, top, y1); if (s) pan(a, b, y0, y0 + s);
   };
   const reveal = (e, o, st, t0, t1, y0) => {                                         // Laibung der Öffnung
-    const [t, a, b, s, top] = o; if (t === 'O') return; const ax = e.k === 'h', tex = t === 'B' ? 'bricks' : 'wood_wall_1', T1 = t === 'B' ? 'concrete_wall_5' : tex, ti = t === 'B' ? 0x7a5a48 : t === 'D' ? 0x4a4438 : 0x7a6048, k = t === 'B' ? 0 : 0.05, bx = (u0, u1, v0, v1) => ax ? Q.box(T1, ti, e.x + u0, y0 + v0, e.z - t0 - 0.02, e.x + u1, y0 + v1, e.z + t1 + 0.02) : Q.box(T1, ti, e.x - t0 - 0.02, y0 + v0, e.z + u0, e.x + t1 + 0.02, y0 + v1, e.z + u1);
+    const [t, a, b, s, top] = o; if (t === 'O' || t === 'G') return; const ax = e.k === 'h', tex = t === 'B' ? 'bricks' : tief ? 'metal_floor_2' : 'wood_wall_1', T1 = t === 'B' ? 'concrete_wall_5' : tex, ti = t === 'B' ? 0x7a5a48 : tief ? 0x8a8478 : t === 'D' ? 0x4a4438 : 0x7a6048, k = t === 'B' ? 0 : 0.05, bx = (u0, u1, v0, v1) => ax ? Q.box(T1, ti, e.x + u0, y0 + v0, e.z - t0 - 0.02, e.x + u1, y0 + v1, e.z + t1 + 0.02) : Q.box(T1, ti, e.x - t0 - 0.02, y0 + v0, e.z + u0, e.x + t1 + 0.02, y0 + v1, e.z + u1);
     if (t === 'B') { let v = 0; while (v < top) { const j = Math.min(top - v, R(0.18, 0.32)); bx(a - 0.02, a + R(0.02, 0.24), v, v + j); bx(b - R(0.02, 0.24), b + 0.02, v, v + j); v += j; } bx(a, b, top - 0.08, top + 0.02); return; }
     if (a > 0) bx(a - k, a, s, top); if (b < BC) bx(b, b + k, s, top); bx(Math.max(0, a - k), Math.min(BC, b + k), top, top + k); if (s) bx(a - k, b + k, s - k, s);
   };
@@ -110,14 +111,14 @@ function bau(D) {
     if (k === 'v' && r === h || k === 'h' && c === w) continue;
     const a = k === 'v' ? at(f, c - 1, r) : at(f, c, r - 1), b = at(f, c, r); if (a === b) continue; const ca = k === 'v' ? [c - 1, r] : [c, r - 1], cb = [c, r];
     if (void_(a) && void_(b) && a !== ' ' && b !== ' ') { continue; }
-    const e = { k, c, r, f, x: x + c * BC, z: z + r * BC, a, b }, y0 = T + Y(f), y1 = y0 + 3, ek = f + k + c + ',' + r, outer = a === ' ' || b === ' '; let o = op.get(ek); if (skin && outer && !o && !(D.stairs || []).some(s => s.f === f && Math.abs(s.c - c) < 2 && Math.abs(s.r - r) < 4) && Math.abs(Math.sin(c * 12.9 + r * 78.2 + f * 3.7 + x) * 4375.5) % 1 < (D.win ?? 0.45)) o = ['W', 0.4, 1.6, 0.95, 2.05]; e.outer = outer; e.o = o; B.edges.push(e);
+    const e = { k, c, r, f, x: x + c * BC, z: z + r * BC, a, b }, y0 = T + Y(f), y1 = y0 + 3, ek = f + k + c + ',' + r, outer = !tief && (a === ' ' || b === ' '); pickSink(f, Math.min(c, w - 1), Math.min(r, h - 1)); let o = op.get(ek); if (skin && outer && !o && !(D.stairs || []).some(s => s.f === f && Math.abs(s.c - c) < 2 && Math.abs(s.r - r) < 4) && Math.abs(Math.sin(c * 12.9 + r * 78.2 + f * 3.7 + x) * 4375.5) % 1 < (D.win ?? 0.45)) o = ['W', 0.4, 1.6, 0.95, 2.05]; e.outer = outer; e.o = o; B.edges.push(e);
     const ra = room(f, a), rb = room(f, b), v = void_(a) ? a : void_(b) ? b : null, q = void_(a) ? rb : ra;
     // Kante zum Luftraum oder Treppenloch
-    if (!outer && v && (v === '^' && (!op.has(ek) || o[0] !== 'x') && (D.shaft || '').indexOf(a === '^' ? b : a) < 0 || q && q.gal)) {
+    if (!outer && v && a !== ' ' && b !== ' ' && (v === '^' && (!op.has(ek) || o[0] !== 'x') && (D.shaft || '').indexOf(a === '^' ? b : a) < 0 || q && q.gal)) {
       QF.box('concrete_7', 0x6a645a, e.x - (k === 'v' ? 0.03 : 0), y0 - 0.3, e.z - (k === 'h' ? 0.03 : 0), e.x + (k === 'h' ? BC : 0.03), y0, e.z + (k === 'v' ? BC : 0.03));
       if (!topEdge.has(ek)) k === 'h' ? railing(Q, e.x, e.z, e.x + BC, e.z, y0) : railing(Q, e.x, e.z, e.x, e.z + BC, y0); e.rail = true; continue;
     }
-    const sa = styleAt(f, ...ca), sb = styleAt(f, ...cb), ia = b === ' ' ? BTO : BT, ib = a === ' ' ? BTO : BT;
+    const sa = styleAt(f, ...ca), sb = styleAt(f, ...cb), ia = b === ' ' && !tief ? BTO : BT, ib = a === ' ' && !tief ? BTO : BT;
     if (a !== ' ') side(e, -1, sa, ia, y0, y1, o); if (b !== ' ') side(e, 1, sb, ib, y0, y1, o);
     if (skin && outer) { const d = a === ' ' ? -1 : 1; side(e, d, skin, 0.03, y0, y1, o && o[0] === 'x' ? null : o, QX); if (o && o[0] === 'W') hausFenster(QX, e, d, y0); if (o && o[0] === 'd') hausTuer(e, d, y0); }
     if (o && o[0] !== 'x' && o[0] !== 'O') reveal(e, o, sa, outer ? (a === ' ' ? 0 : BTO) : BT, outer ? (b === ' ' ? 0 : BTO) : BT, y0);
@@ -129,15 +130,15 @@ function bau(D) {
   }
   // Pfosten an Ecken und Wandenden, damit nirgends eine Fuge bleibt
   for (let f = 0; f < nf; f++) { const N = new Map(); for (const e of B.edges) if (e.f === f && !e.rail && !(e.o && e.o[0] === 'O')) for (const [c, r, d] of e.k === 'h' ? [[e.c, e.r, 'e'], [e.c + 1, e.r, 'w']] : [[e.c, e.r, 's'], [e.c, e.r + 1, 'n']]) { const q = c + ',' + r; N.has(q) || N.set(q, { s: new Set(), e, out: 0 }); const m = N.get(q); m.s.add(d); if (e.outer) m.out++; }
-    for (const [q, m] of N) { const s = m.s; if (s.size === 2 && (s.has('n') && s.has('s') || s.has('e') && s.has('w'))) continue; if (m.out) continue; const [c, r] = q.split(',').map(Number), y0 = T + Y(f), st = styleAt(f, Math.min(w - 1, c), Math.min(h - 1, r)), X = x + c * BC, Zz = z + r * BC, t = BT + 0.004; if (st.low) { Q.box(st.low, st.lt, X - t, y0, Zz - t, X + t, y0 + 1.1, Zz + t); Q.box(st.wall, st.wt, X - t, y0 + 1.1, Zz - t, X + t, y0 + 3, Zz + t); } else Q.box(st.wall, st.wt, X - t, y0, Zz - t, X + t, y0 + 3, Zz + t); wallBox(X - 0.1, Zz - 0.1, X + 0.1, Zz + 0.1, f ? y0 - 0.05 : -20, y0 + 2.98); } }
+    for (const [q, m] of N) { const s = m.s; if (s.size === 2 && (s.has('n') && s.has('s') || s.has('e') && s.has('w'))) continue; if (m.out) continue; const [c, r] = q.split(',').map(Number); pickSink(f, Math.min(c, w - 1), Math.min(r, h - 1)); const y0 = T + Y(f), st = (tief && [[c, r], [c - 1, r], [c, r - 1], [c - 1, r - 1]].filter(([i, j]) => at(f, i, j) !== ' ').map(([i, j]) => styleAt(f, i, j))[0]) || styleAt(f, Math.min(w - 1, c), Math.min(h - 1, r)), X = x + c * BC, Zz = z + r * BC, t = BT + 0.004; if (st.low) { Q.box(st.low, st.lt, X - t, y0, Zz - t, X + t, y0 + 1.1, Zz + t); Q.box(st.wall, st.wt, X - t, y0 + 1.1, Zz - t, X + t, y0 + 3, Zz + t); } else Q.box(st.wall, st.wt, X - t, y0, Zz - t, X + t, y0 + 3, Zz + t); wallBox(X - 0.1, Zz - 0.1, X + 0.1, Zz + 0.1, f ? y0 - 0.05 : -20, y0 + 2.98); } }
   // Böden und Decken
   for (let f = 0; f < nf; f++) for (let r = 0; r < h; r++) { let run = -1; for (let c = 0; c <= w; c++) {
-    const ch = at(f, c, r), real = c < w && !void_(ch); if (f && real && run < 0) run = c; if (f && !real && run >= 0) { deck(x + run * BC, z + r * BC, x + c * BC, z + (r + 1) * BC, T + Y(f)); run = -1; } if (c === w || ch === ' ') continue;
+    const ch = at(f, c, r), real = c < w && !void_(ch); if (f && real && run < 0) run = c; if (f && !real && run >= 0) { deck(x + run * BC, z + r * BC, x + c * BC, z + (r + 1) * BC, T + Y(f)); run = -1; } if (c === w || ch === ' ') continue; pickSink(f, c, r);
     const X = x + c * BC, Zz = z + r * BC, X2 = X + BC, Z2 = Zz + BC, y = T + Y(f), st = styleAt(f, c, r);
     if (real && !(stCell.has(f + ',' + c + ',' + r) && !f)) QF.put(st.floor, st.ft, [X, y + (f ? 0 : 0.03), Z2], [X2, y + (f ? 0 : 0.03), Z2], [X2, y + (f ? 0 : 0.03), Zz], [X, y + (f ? 0 : 0.03), Zz], BC, BC, X, -Z2);
-    const up = f + 1 < nf ? at(f + 1, c, r) : ' ', top = up === ' ', H0 = y + (top && f + 1 === nf || top ? 3 : 2.7); if (up === '~' || up === '^') continue;
+    const up = f + 1 < nf ? at(f + 1, c, r) : ' ', top = up === ' ', H0 = y + (tief ? (real && (room(f, ch) || {}).dh) || 2.7 : top ? 3 : 2.7); if (up === '~' || up === '^') continue;
     QF.put(st.ceil, st.ct, [X, H0, Zz], [X2, H0, Zz], [X2, H0, Z2], [X, H0, Z2], BC, BC, X, Zz);
-    if (top) { const g = y + 3.12; QR.put('concrete_7', 0x5f5a50, [X, g, Z2], [X2, g, Z2], [X2, g, Zz], [X, g, Zz], BC, BC, X, -Z2); }
+    if (top && !tief) { const g = y + 3.12; QR.put('concrete_7', 0x5f5a50, [X, g, Z2], [X2, g, Z2], [X2, g, Zz], [X, g, Zz], BC, BC, X, -Z2); }
   } }
   // Räume vermessen
   for (let f = 0; f < nf; f++) { const seen = {}; for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { const ch = at(f, c, r); if (void_(ch)) continue; const s = seen[ch] ||= { f, ch, c0: 99, c1: -1, r0: 99, r1: -1, cnt: 0, ...(room(f, ch) || {}) }; s.c0 = Math.min(s.c0, c); s.c1 = Math.max(s.c1, c); s.r0 = Math.min(s.r0, r); s.r1 = Math.max(s.r1, r); s.cnt++; }
@@ -153,7 +154,7 @@ function bau(D) {
     if (at(e.f + 1, ...(dir < 0 ? [e.c, e.r] : e.k === 'h' ? [e.c, e.r - 1] : [e.c - 1, e.r])) === ' ') kit('wall_top_part_' + ext + '_1', HX0, y0 + 3, HZ0, rot, { collide: false, s: [half ? 0.5 : 1, 0.7, 1] });
   }
   const corner = new Set(); for (const { e } of B.ext) for (const [c, r] of e.k === 'h' ? [[e.c, e.r], [e.c + 1, e.r]] : [[e.c, e.r], [e.c, e.r + 1]]) { const k = e.f + ',' + c + ',' + r; if (corner.has(k)) continue; const l = B.ext.filter(q => q.e.f === e.f && (q.e.k === 'h' ? q.e.r === r && (q.e.c === c || q.e.c + 1 === c) : q.e.c === c && (q.e.r === r || q.e.r + 1 === r))); if (new Set(l.map(q => q.e.k)).size < 2) continue; corner.add(k); if (skin) { const X = x + c * BC, Zz = z + r * BC, y = T + Y(e.f); QX.box('wood_wall_1', 0x5a4a38, X - 0.13, y, Zz - 0.13, X + 0.13, y + 3, Zz + 0.13); QF.box('wood_wall_1', 0x6a5844, X - 0.24, y, Zz - 0.24, X + 0.24, y + 2.7, Zz + 0.24); } else kit('pillar_' + ext + '_5', x + c * BC, T + Y(e.f), z + r * BC, 0, { s: [0.62, 1.01, 0.62], collide: false }); wallBox(x + c * BC - 0.31, z + r * BC - 0.31, x + c * BC + 0.31, z + r * BC + 0.31, e.f ? T + Y(e.f) - 0.05 : -20, T + Y(e.f) + 2.98); }
-  B.inner = [...Q.done(true, false), ...QF.done(true, false)]; QR.done(false); if (skin) QX.done(false); return B;
+  B.inner = tief ? [...sinks.values()].flatMap(s => s.flatMap(q => q.done(true, false))) : [...Q.done(true, false), ...QF.done(true, false)]; if (tief) { const mc = new Map(); for (const m of B.inner) { let c = mc.get(m.material); if (!c) { mc.set(m.material, c = m.material.clone()); c.color.multiplyScalar(1.45); } m.material = c; } return B; } QR.done(false); if (skin) QX.done(false); return B;
 }
 // Fensterkreuz, manchmal mit Brettern vernagelt
 function hausFenster(S, e, d, y0) {

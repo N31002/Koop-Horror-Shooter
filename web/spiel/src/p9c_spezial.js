@@ -141,7 +141,7 @@ function specHit(kind, mon) {
   if (kind === 'contort') { player.twist = 2.4; play('z_twist', 0.9); }
 }
 // Das Echo ruft: Name und Ort sind gelogen. Verräterisch sind das Flackern und die falsche Stimme.
-function echoCall(m) { const L = mates().filter(a => a.pos.distanceTo(m.pos) > 12), a = pick(L.length ? L : [null]); showCall(a ? a.name : pick(['Jemand', 'Eine Stimme', 'Überlebender']), a ? a.c : (Math.random() * 4) | 0, pick(['Hierher!', 'Hier liegt Munition!', 'Hilf mir!', 'Ich hab was gefunden!', 'Komm schnell her!', 'Hier ist es sicher.']), m.pos.clone().setY(m.pos.y + 1.6), true); }
+function echoCall(m) { const L = mates().filter(a => a.pos.distanceTo(m.pos) > 12), a = pick(L.length ? L : [null]); showCall(a ? a.name : pick(['Jemand', 'Eine Stimme', 'Überlebender']), a ? a.c : (zufall() * 4) | 0, pick(['Hierher!', 'Hier liegt Munition!', 'Hilf mir!', 'Ich hab was gefunden!', 'Komm schnell her!', 'Hier ist es sicher.']), m.pos.clone().setY(m.pos.y + 1.6), true); }
 function announce(n, h) { zoneTimer = 0; $('zone').style.opacity = 0; $('spec').textContent = ''; $('spec').append(el('b', '', n), el('span', '', h)); $('spec').style.opacity = 1; sayT = 8; }
 
 // ---------------------------------------------------------------- Regie: Ruhe, Aufbau, Höhepunkt, Verschnaufen
@@ -152,7 +152,7 @@ function updateTension(dt) { let n = 0; for (const m of monsters) if (m.alive() 
 const teamTension = () => Math.max(player.ten || 0, ...mates().map(a => a.down ? 1 : a.ten || 0));
 const specAlive = () => monsters.filter(m => SPEC[m.kind] && m.alive() && !m.ghost && (m.state === 'chase' || m.state === 'attack' || m.state === 'scream' || m.state === 'search')).length;
 function regieSpecial(kind) {
-  const T = SPW[zone]; if (!T) return null; if (!kind) { kind = !regie.big.has(zone) && horde.n > 1 && Math.random() < 0.14 && zone !== 'office' && zone !== 'metro' ? 'brute' : pick(T.filter(k => k !== regie.last)); if (kind === 'brute') regie.big.add(zone); }
+  const T = SPW[zone]; if (!T) return null; if (!kind) { kind = !regie.big.has(zone) && horde.n > 1 && zufall() < 0.14 && zone !== 'office' && zone !== 'metro' ? 'brute' : pick(T.filter(k => k !== regie.last)); if (kind === 'brute') regie.big.add(zone); }
   const s = hordeSpot(15, 38); if (!s) return null; regie.last = kind; const m = new Monster(kind, s.enter ? new THREE.Vector3(s.enter.x, floorNear(s.enter.x, s.enter.z, s.pos.y), s.enter.z) : s.pos, { mode: 'lurk' }); m.last.copy(pick(squad().map(a => a.pos)) || player.pos); m.alert(); return m;
 }
 // true = jetzt eine Horde rufen
@@ -161,7 +161,7 @@ function regieStep(dt, C) {
   if (regie.ph === 'ruhe') { if (regie.t <= 0 && T < 0.4) { regie.ph = 'aufbau'; regie.t = rnd(C[1], C[2]) * 0.5 * G; regie.grp = rnd(8, 14); } return 0; }
   if (regie.ph === 'aufbau') {
     regie.sp -= dt; if (regie.sp <= 0) { regie.sp = T < 0.65 && specAlive() < (dif().gap < 0.8 ? 2 : 1) && regieSpecial() ? rnd(50, 85) * G : 8; }
-    regie.grp -= dt; if (regie.grp <= 0) { regie.grp = rnd(16, 26) * G; if (T < 0.55 && hordeAlive() < 4) horde.q += 1 + ((Math.random() * 3) | 0); }
+    regie.grp -= dt; if (regie.grp <= 0) { regie.grp = rnd(16, 26) * G; if (T < 0.55 && hordeAlive() < 4) horde.q += 1 + ((zufall() * 3) | 0); }
     if (regie.t <= 0 && hordeAlive() <= 4) { regie.ph = 'spitze'; regie.t = 45; return Math.max(3, Math.round(C[0] * (T < 0.2 ? 1.2 : T > 0.5 ? 0.75 : 1))); }
     return 0;
   }

@@ -72,7 +72,7 @@ function blaze(p) {
   playAt(p.clone(), 'b_glass', 1, 6); playAt(p.clone(), 'b_whoosh', 1.4, 8); const B = { p: p.clone(), t: 0, T: 9, r: 2.7, tick: 0, S: [] }, R = new THREE.Ray(); B.p.y += 0.25;
   for (let i = 0; i < 34; i++) {
     const a = i * 2.4, r = B.r * Math.sqrt((i + 0.5) / 34), q = new THREE.Vector3(B.p.x + Math.cos(a) * r, B.p.y, B.p.z + Math.sin(a) * r); if (i && blocked(B.p.clone(), q.clone())) continue; R.origin.copy(q); R.direction.set(0, -1, 0); const h = collider.boundsTree.raycastFirst(R, THREE.DoubleSide), y = h ? h.point.y : groundY(q.x, q.z); if (B.p.y - y > 2.6) continue; if (!i) B.y = y;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireFrames()[0], transparent: true, depthWrite: false, opacity: 0.95, fog: false })); s.center.set(0.5, 0.04); s.position.set(q.x, y, q.z); s.userData = { d: r * 0.09, h: rnd(0.6, 1.5) * (1.3 - 0.55 * r / B.r), w: rnd(0.6, 1.15) * (Math.random() < 0.5 ? -1 : 1), o: rnd(0, 9) }; s.scale.setScalar(0.01); scene.add(s); B.S.push(s);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireFrames()[0], transparent: true, depthWrite: false, opacity: 0.95, fog: false })); s.center.set(0.5, 0.04); s.position.set(q.x, y, q.z); s.userData = { d: r * 0.09, h: rnd(0.6, 1.5) * (1.3 - 0.55 * r / B.r), w: rnd(0.6, 1.15) * (zufall() < 0.5 ? -1 : 1), o: rnd(0, 9) }; s.scale.setScalar(0.01); scene.add(s); B.S.push(s);
   }
   B.y ??= p.y; const o = new THREE.Object3D(); o.position.copy(B.p); sndRoot.add(o); if (buffers.b_fire) { const a = B.a = new THREE.PositionalAudio(listener); a.setBuffer(buffers.b_fire); loopSeam(a, 'b_fire'); a.setRefDistance(5); a.setRolloffFactor(1.6); a.setVolume(1); o.add(a); a.play(); } B.o = o; blazes.push(B);
   for (const t of threads) if (!t.cut && t.m.distanceTo(B.p) < B.r + 1) cutThread(t); if (hosting()) noise(B.p, 22);
@@ -93,7 +93,7 @@ function updateBlazes(dt, t) {
     if (B.t >= B.T) { for (const s of B.S) { scene.remove(s); s.material.dispose(); } if (B.a) B.a.stop(); sndRoot.remove(B.o); blazes.splice(i, 1); }
   }
   // Brennende laufen weiter und brennen nach
-  for (const m of monsters) if (m.fire > 0) { if (!m.alive()) { m.fire = 0; continue; } m.fire -= dt; m.fireT = (m.fireT || 0) - dt; if (FX.ready && Math.random() < dt * 14) fxPoint(FX.spark, m.pos.x + rnd(-0.25, 0.25), m.pos.y + rnd(0.3, m.cfg.h * 0.8), m.pos.z + rnd(-0.25, 0.25), 0, rnd(0.8, 2), 0, 2.2, 0.9, 0.2, 1, rnd(0.02, 0.05), 0.4, -1); if (m.fireT <= 0) { m.fireT = 0.5; if (hosting()) burn(m, m.cfg.z ? 1.5 : 0.9, _bd, 0.1); } }
+  for (const m of monsters) if (m.fire > 0) { if (!m.alive()) { m.fire = 0; continue; } m.fire -= dt; m.fireT = (m.fireT || 0) - dt; if (FX.ready && zufall() < dt * 14) fxPoint(FX.spark, m.pos.x + rnd(-0.25, 0.25), m.pos.y + rnd(0.3, m.cfg.h * 0.8), m.pos.z + rnd(-0.25, 0.25), 0, rnd(0.8, 2), 0, 2.2, 0.9, 0.2, 1, rnd(0.02, 0.05), 0.4, -1); if (m.fireT <= 0) { m.fireT = 0.5; if (hosting()) burn(m, m.cfg.z ? 1.5 : 0.9, _bd, 0.1); } }
   const P = !blazes.length && thrown.find(T => T.k === 'molo'); if (near) { blazeLight.position.set(near.p.x, near.y + 1.3, near.p.z); blazeLight.intensity = 42 * near.k * (0.85 + 0.15 * Math.sin(t * 17)); } else if (P) { blazeLight.position.copy(P.p); blazeLight.intensity = 5; } else blazeLight.intensity = 0;
 }
 
@@ -123,12 +123,12 @@ function updateSolo(dt) {
 // ---------------------------------------------------------------- Zurufe
 const VOICE = ['a', 'b', 'c', 'a'], VRATE = [1, 1, 1, 0.86]; let callCd = 0; const callL = [];
 function showCall(name, c, txt, pos, fake) {
-  c = num(c, 0, 3) | 0; const n = 2 + (Math.random() * 2 | 0); for (let i = 0; i < n; i++) setTimeout(() => playAt(pos.clone(), sv('v_' + VOICE[c]), 1.6, 9, VRATE[c] * (fake ? 0.78 - i * 0.07 : rnd(0.96, 1.08))), i * 210);
+  c = num(c, 0, 3) | 0; const n = 2 + (zufall() * 2 | 0); for (let i = 0; i < n; i++) setTimeout(() => playAt(pos.clone(), sv('v_' + VOICE[c]), 1.6, 9, VRATE[c] * (fake ? 0.78 - i * 0.07 : rnd(0.96, 1.08))), i * 210);
   const e = el('p', fake ? 'fake' : ''), b = el('b', '', name + ':'); e.append(b, ' ' + txt); $('calls').append(e); while ($('calls').children.length > 4) $('calls').firstChild.remove(); setTimeout(() => e.remove(), 5200);
   const cv = document.createElement('canvas'); cv.width = 384; cv.height = 48; const x = cv.getContext('2d'); x.font = '500 27px Oswald, sans-serif'; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(txt, 192, 33, 376); x.fillStyle = '#ffe7b0'; x.fillText(txt, 192, 33, 376); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.position.copy(pos); scene.add(s); callL.push({ s, t: 4, fake });
 }
-function updateCalls(dt) { callCd = Math.max(0, callCd - dt); for (let i = callL.length - 1; i >= 0; i--) { const q = callL[i]; q.t -= dt; const d = Math.max(3, q.s.position.distanceTo(camera.position)), k = d * 0.05; q.s.scale.set(k * 8, k, 1); q.s.material.opacity = Math.min(1, q.t) * (q.fake && Math.random() < 0.25 ? 0.2 : 1); if (q.t <= 0) { scene.remove(q.s); q.s.material.map.dispose(); q.s.material.dispose(); callL.splice(i, 1); } } if (sayT > 0) { sayT -= dt; if (sayT <= 0) $('spec').style.opacity = 0; } }
+function updateCalls(dt) { callCd = Math.max(0, callCd - dt); for (let i = callL.length - 1; i >= 0; i--) { const q = callL[i]; q.t -= dt; const d = Math.max(3, q.s.position.distanceTo(camera.position)), k = d * 0.05; q.s.scale.set(k * 8, k, 1); q.s.material.opacity = Math.min(1, q.t) * (q.fake && zufall() < 0.25 ? 0.2 : 1); if (q.t <= 0) { scene.remove(q.s); q.s.material.map.dispose(); q.s.material.dispose(); callL.splice(i, 1); } } if (sayT > 0) { sayT -= dt; if (sayT <= 0) $('spec').style.opacity = 0; } }
 function callOut(txt, pos, auto) {
   if (callCd > 0 || state !== 'play' || auto && !MP.on) return; callCd = auto ? 2.5 : 1.2; const r = v => Math.round(v * 10) / 10, p = pos || new THREE.Vector3(player.pos.x, player.pos.y + 1.9, player.pos.z); txt = txt.slice(0, 44); mpEv('c', txt, r(p.x), r(p.y), r(p.z)); showCall(MP.on ? MP.name || CHARS[MP.c].name : 'Du', MP.c, txt, p.clone()); if (!auto) noise(player.pos, 9);
 }

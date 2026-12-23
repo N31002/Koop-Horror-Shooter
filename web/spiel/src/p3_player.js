@@ -18,7 +18,7 @@ function fabricTex() {
   const id = x.createImageData(64, 64);
   for (let i = 0; i < 64 * 64; i++) {
     const px = i % 64, py = (i / 64) | 0, weave = ((px + py) % 4 < 2 ? 1 : 0.86) * ((px % 8 === 0 || py % 16 === 0) ? 0.88 : 1);
-    const n = 0.85 + Math.random() * 0.3, dirt = Math.sin(px * 0.21) * Math.cos(py * 0.17) > 0.75 ? 0.8 : 1, v = weave * n * dirt;
+    const n = 0.85 + zufall() * 0.3, dirt = Math.sin(px * 0.21) * Math.cos(py * 0.17) > 0.75 ? 0.8 : 1, v = weave * n * dirt;
     id.data[i * 4] = 104 * v; id.data[i * 4 + 1] = 108 * v; id.data[i * 4 + 2] = 66 * v; id.data[i * 4 + 3] = 255;
   }
   x.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c);
@@ -186,7 +186,7 @@ function shoot(w) {
   const mv = Math.hypot(player.vel.x, player.vel.z), spr = (W.spr * (player.aim ? (W.zoom ? 0.08 : 0.32) : 1) + player.bloom * 0.014) * (player.crouch ? 0.65 : 1) * (1 + Math.min(1, mv / 5) * (player.aim ? 0.2 : 0.8)); player.bloom = Math.min(1.6, player.bloom + 0.14 + W.kick * 0.08);
   upv.set(0, 1, 0).applyQuaternion(camera.quaternion); rgt.set(1, 0, 0).applyQuaternion(camera.quaternion); const hurt = new Map(), ends = []; let sparks = 0;
   for (let i = 0; i < (W.pel || 1); i++) {
-    const a = rnd(0, 6.283), r = spr * Math.sqrt(Math.random()); shotDir.copy(camDir).addScaledVector(rgt, Math.cos(a) * r).addScaledVector(upv, Math.sin(a) * r).normalize();
+    const a = rnd(0, 6.283), r = spr * Math.sqrt(zufall()); shotDir.copy(camDir).addScaledVector(rgt, Math.cos(a) * r).addScaledVector(upv, Math.sin(a) * r).normalize();
     const H = castShot(shotDir), n = 1 + (W.pierce || 0), hit = H.l.slice(0, n), stop = H.l.length >= n ? hit[n - 1].d + 0.4 : H.wallD; ends.push(shotRay.origin.clone().addScaledVector(shotDir, Math.min(60, stop)));
     shootThreads(shotRay, Math.min(H.wallD, 60)); shootBodies(shotRay, Math.min(H.wallD, stop < H.wallD ? stop + 1 : 60), (W.pel ? 6 : 13 + W.kick * 8));
     if (H.wall && stop >= H.wallD) { const nn = H.wall.face.normal.clone(); if (nn.dot(shotDir) > 0) nn.negate(); fxImpact(H.wall.point.clone(), nn, shotDir.clone(), W.pel ? 0.45 : 1, sparks++ === 0); }
@@ -294,7 +294,7 @@ let zone = 'yard';
 function stepSound(sprint) {
   const set = zone === 'forest' ? ['footstep_dirt_ufx_1', 'footstep_dirt_ufx_2', 'footstep_dirt_ufx_3', 'footstep_dirt_ufx_4']
     : zone === 'hotel' ? ['footstep_wood_a_1', 'footstep_wood_a_2', 'footstep_wood_a_3', 'footstep_wood_a_4']
-    : zone === 'bunker' && Math.random() < 0.3 ? ['footstep_metal_a_1', 'footstep_metal_a_2']
+    : zone === 'bunker' && zufall() < 0.3 ? ['footstep_metal_a_1', 'footstep_metal_a_2']
     : ['footstep_concrete_a_1', 'footstep_concrete_a_2', 'footstep_concrete_a_3', 'footstep_concrete_a_4'];
   play(pick(set), (sprint ? 0.34 : 0.18) * (zone === 'forest' ? 1.4 : 1), rnd(0.9, 1.1));
 }
@@ -384,8 +384,8 @@ function updatePlayer(dt) {
   // Taschenlampe
   if (player.light) player.battery = Math.max(0, player.battery - dt / 3.2);
   let li = player.light && player.battery > 0 ? 48 : 0;
-  if (player.battery < 15 && li) li *= Math.random() < 0.08 ? 0.1 : 1;
-  if (flickerT > 0) { flickerT -= dt; if (Math.random() < 0.35) li *= 0.03; }
+  if (player.battery < 15 && li) li *= zufall() < 0.08 ? 0.1 : 1;
+  if (flickerT > 0) { flickerT -= dt; if (zufall() < 0.35) li *= 0.03; }
   li *= 1 - 0.7 * (player.dim || 0);
   flashlight.intensity = li;
   player.cool = Math.max(-0.05, player.cool - dt); muzzle.intensity *= Math.exp(-dt * 34); player.bloom = Math.max(0, player.bloom - dt * 3.2);
@@ -406,7 +406,7 @@ function hurtPlayer(n, why, kind, mon) {
   if (MP.tgt) { mpEv('D', MP.tgt.id, n, KINDS.indexOf(kind), mon ? mon.nid : 0); return; }
   if (!live() || player.god || MP.on && flags.fading) return; n = Math.max(1, Math.round(n * dif().dmg)); if (player.down) { if (!MP.on) downHit(n, why, kind); return; }
   mpEv('o'); ST.dt += Math.min(n, player.hp); if (SPEC[kind]) specHit(kind, mon); player.ten = Math.min(1, (player.ten || 0) + n * 0.013);
-  player.hp -= n; player.shake = Math.max(player.shake, 0.55); player.hurtT = 1; player.regenT = 6; player.slowT = 0.55; kickView(rnd(-1.1, -0.5), (Math.random() < 0.5 ? -1 : 1) * rnd(0.8, 1.6));
+  player.hp -= n; player.shake = Math.max(player.shake, 0.55); player.hurtT = 1; player.regenT = 6; player.slowT = 0.55; kickView(rnd(-1.1, -0.5), (zufall() < 0.5 ? -1 : 1) * rnd(0.8, 1.6));
   if (kind === 'brute' || kind === 'dragger') { const m = mon || monsters.find(m => m.kind === kind && m.state === 'attack'); if (m) kickPlayer(new THREE.Vector3(player.pos.x - m.pos.x, 0, player.pos.z - m.pos.z).normalize(), kind === 'brute' ? 7.5 : 4); }
   play('sharp_hit_light_bloody', 0.9, 0.8); play('blunt_hit_body', 0.7, 0.8);
   if (player.hp <= 0 && MP.on) { goDown(); if (kind && SCARE[kind]) startScare(kind, 1); return; }

@@ -11,13 +11,13 @@ const FIRE = [[255, 255, 236], [255, 240, 164], [255, 200, 84], [255, 142, 38], 
 const fireCol = v => { const k = Math.min(5, Math.max(0, Math.floor(v * 6))); return [...FIRE[k], [255, 255, 245, 215, 150, 80][k]]; };
 const vnoise = (s => { const h = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7 + s) * 43758.5453; return n - Math.floor(n); }; return (x, y) => { const X = Math.floor(x), Y = Math.floor(y), f = x - X, g = y - Y, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (h(X, Y) * (1 - a) + h(X + 1, Y) * a) * (1 - b) + (h(X, Y + 1) * (1 - a) + h(X + 1, Y + 1) * a) * b; }; })(3.7);
 function initEffects() {
-  if (FX.ready) return; FX.ready = true; const rn = (a, b) => a + Math.random() * (b - a);
+  if (FX.ready) return; FX.ready = true; const rn = (a, b) => a + zufall() * (b - a);
   // Stern von vorn: unregelmäßige Zacken
-  FX.star = Array.from({ length: 5 }, () => { const n = 5 + (Math.random() * 3 | 0), sp = Array.from({ length: n }, (_, i) => [(i + rn(-0.28, 0.28)) / n * 6.283, rn(0.5, 1), rn(0.1, 0.2)]), o = Math.random() * 50;
+  FX.star = Array.from({ length: 5 }, () => { const n = 5 + (zufall() * 3 | 0), sp = Array.from({ length: n }, (_, i) => [(i + rn(-0.28, 0.28)) / n * 6.283, rn(0.5, 1), rn(0.1, 0.2)]), o = zufall() * 50;
     return pixCanvas(48, (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x); let R = 0.26 + 0.1 * vnoise(x * 5 + o, y * 5); for (const [b, l, w] of sp) { let d = Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); if (d < 1.2) { const side = r * Math.sin(d), len = r * Math.cos(d); if (len < l && side < w * (1 - len / l)) R = Math.max(R, r / Math.max(0.02, len / l * 0.75 + side / (w * (1 - len / l)) * 0.25)); } } const v = r / R; return v < 1 ? fireCol(v * (0.9 + 0.2 * vnoise(x * 9 + o, y * 9))) : null; }); });
   // Flamme von der Seite: schießt aus dem Lauf
-  FX.jet = Array.from({ length: 4 }, () => { const o = Math.random() * 90; return pixCanvas(48, (x, y) => { const u = (x + 1) / 2, w = (0.16 + 0.62 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12))) * (1 - u) ** 0.55 * (0.7 + 0.6 * vnoise(u * 7 + o, y * 4)); const v = Math.abs(y) / Math.max(0.01, w); return v < 1 && u < 0.98 ? fireCol(Math.max(v * 0.85, u * 0.9 - 0.12) * (0.85 + 0.3 * vnoise(u * 11 + o, y * 9))) : null; }); });
-  FX.puff = Array.from({ length: 3 }, () => { const o = Math.random() * 70; return pixCanvas(32, (x, y) => { const r = Math.hypot(x, y), a = (1 - r * r) * (0.35 + 0.9 * vnoise(x * 3 + o, y * 3)); return a > 0.08 && r < 1 ? [255, 255, 255, Math.min(255, Math.round(a * 5) * 48)] : null; }); });
+  FX.jet = Array.from({ length: 4 }, () => { const o = zufall() * 90; return pixCanvas(48, (x, y) => { const u = (x + 1) / 2, w = (0.16 + 0.62 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12))) * (1 - u) ** 0.55 * (0.7 + 0.6 * vnoise(u * 7 + o, y * 4)); const v = Math.abs(y) / Math.max(0.01, w); return v < 1 && u < 0.98 ? fireCol(Math.max(v * 0.85, u * 0.9 - 0.12) * (0.85 + 0.3 * vnoise(u * 11 + o, y * 9))) : null; }); });
+  FX.puff = Array.from({ length: 3 }, () => { const o = zufall() * 70; return pixCanvas(32, (x, y) => { const r = Math.hypot(x, y), a = (1 - r * r) * (0.35 + 0.9 * vnoise(x * 3 + o, y * 3)); return a > 0.08 && r < 1 ? [255, 255, 255, Math.min(255, Math.round(a * 5) * 48)] : null; }); });
   const hole = pixCanvas(32, (x, y) => { const r = Math.hypot(x, y), n = vnoise(x * 6 + 9, y * 6), R = 0.5 + 0.42 * n; return r < 0.2 ? [6, 6, 6, 255] : r < 0.32 ? [22, 20, 18, 245] : r < R * 0.8 ? [72 + 44 * n, 68 + 42 * n, 62 + 38 * n, 215] : r < R ? [52, 48, 44, 120] : null; });
   const splat = pixCanvas(64, (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(y, x), R = 0.34 + 0.55 * vnoise(Math.cos(a) * 3 + 5, Math.sin(a) * 3 + 5) ** 2; const dots = vnoise(x * 11 + 40, y * 11) > 0.8 && r < 0.95; return r < R || dots ? [74 - 30 * vnoise(x * 5, y * 5), 5, 5, r < R * 0.8 ? 235 : 185] : null; });
   const add = map => new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
@@ -61,7 +61,7 @@ function fxImpact(p, n, dir, k = 1, snd = true) {
   if (!soil) for (let i = 0; i < 7 * k; i++) { const s = rnd(2, 7.5); fxPoint(FX.spark, p.x, p.y, p.z, r.x * s + rnd(-2, 2), r.y * s + rnd(-1, 2.6), r.z * s + rnd(-2, 2), 1.8, rnd(0.55, 1.05), 0.14, 1, rnd(0.008, 0.016), rnd(0.12, 0.4), 11); }
   for (let i = 0; i < 7 * k; i++) { const s = rnd(0.8, 3.2), g = rnd(0.02, 0.06); fxPoint(FX.bit, p.x, p.y, p.z, n.x * s + rnd(-1.1, 1.1), n.y * s + rnd(0, 1.8), n.z * s + rnd(-1.1, 1.1), soil ? g * 0.9 : g, soil ? g * 0.7 : g * 0.96, soil ? g * 0.45 : g * 0.9, 1, rnd(0.014, 0.034), rnd(0.4, 0.9), 12); }
   const c = soil ? 0x2c241a : 0x57524a; fxSmoke(_fp.copy(p).addScaledVector(n, 0.05), _b.copy(n).multiplyScalar(rnd(0.5, 0.9)), 0.12, 0.75, 0.42, 0.7, c); if (k > 0.6) fxSmoke(_fp.copy(p).addScaledVector(n, 0.1), _b.copy(n).multiplyScalar(rnd(1.2, 2)), 0.08, 0.5, 0.3, 0.45, c);
-  if (snd) { playAt(p.clone(), sv(soil ? 'w_soft' : 'i_wall'), soil ? 0.5 : 0.7, 4, rnd(0.92, 1.1)); if (!soil && Math.random() < 0.28) playAt(p.clone(), sv('i_ric'), 0.75, 4, rnd(0.9, 1.15)); }
+  if (snd) { playAt(p.clone(), sv(soil ? 'w_soft' : 'i_wall'), soil ? 0.5 : 0.7, 4, rnd(0.92, 1.1)); if (!soil && zufall() < 0.28) playAt(p.clone(), sv('i_ric'), 0.75, 4, rnd(0.9, 1.15)); }
 }
 let hitDir = null;
 // Blut: Tropfen, feiner Nebel und Flecken an Wand oder Boden dahinter
@@ -71,7 +71,7 @@ function spawnBlood(p, dir = hitDir, k = 1) {
   fxSmoke(p, _b.set(dx * 1.1, dy * 1.1 + 0.2, dz * 1.1), 0.16, 1.1, 0.62, 0.34, 0x4a0404); fxSmoke(p, _b.set(dx * 0.3, 0.1, dz * 0.3), 0.22, 0.6, 0.5, 0.26, 0x5e0606);
   if (p.distanceToSquared(camera.position) > 900) return;
   if (dir) { fxRay.origin.copy(p); fxRay.direction.set(dx, dy - 0.12, dz).normalize(); const h = collider.boundsTree.raycastFirst(fxRay, THREE.DoubleSide); if (h && h.distance < 2.6) { _fn.copy(h.face.normal); if (_fn.dot(fxRay.direction) > 0) _fn.negate(); stamp(FX.splats, h.point, _fn, rnd(0.4, 0.95)); return; } }
-  if (Math.random() < 0.55) { fxRay.origin.set(p.x + dx * rnd(0.2, 0.9), p.y, p.z + dz * rnd(0.2, 0.9)); fxRay.direction.set(0, -1, 0); const h = collider.boundsTree.raycastFirst(fxRay, THREE.DoubleSide); if (h && h.distance < 2.6) { _fn.copy(h.face.normal); if (_fn.y < 0) _fn.negate(); stamp(FX.splats, h.point, _fn, rnd(0.35, 0.8)); } }
+  if (zufall() < 0.55) { fxRay.origin.set(p.x + dx * rnd(0.2, 0.9), p.y, p.z + dz * rnd(0.2, 0.9)); fxRay.direction.set(0, -1, 0); const h = collider.boundsTree.raycastFirst(fxRay, THREE.DoubleSide); if (h && h.distance < 2.6) { _fn.copy(h.face.normal); if (_fn.y < 0) _fn.negate(); stamp(FX.splats, h.point, _fn, rnd(0.35, 0.8)); } }
 }
 function updateBlood() {}
 function fxTracer(a, b) { const L = a.distanceTo(b); if (L < 3) return; const q = FX.tr[FX.tri++ % FX.tr.length]; q.a.copy(a); q.d.subVectors(b, a).divideScalar(L); q.L = L; q.x = 0; q.t = 1; q.m.visible = true; q.m.lookAt(_fp.copy(q.m.position).add(q.d)); placeTracer(q); }

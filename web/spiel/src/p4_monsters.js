@@ -34,7 +34,7 @@ function buildNav(name, x0, z0, x1, z1, cs) {
   }
   // Absprungkanten: der Streifen unten an der Mauer gilt als frei, damit Kreaturen hinterherspringen können (hoch geht nicht)
   if (name === 'yard') for (const e of yard.rails) if (e.drop) for (let u = -1.6; u <= 1.6; u += cs / 2) for (const o of [0.25, 0.75]) { const x = e.along ? e.x + u : e.x - e.up * o, z = e.along ? e.z - e.up * o : e.z + u, k = Math.floor((z - z0) / cs) * nx + Math.floor((x - x0) / cs); g[k] = 1; for (const q of [0.25, 0.75]) { const x2 = e.along ? x : e.x + e.up * q, z2 = e.along ? e.z + e.up * q : z; g[Math.floor((z2 - z0) / cs) * nx + Math.floor((x2 - x0) / cs)] = 1; } }
-  const N = NAV[name] = { x0, z0, x1, z1, nx, nz, n2, nl, cs, g, h, links: null, f: new Float32Array(n2 * nl), gs: new Float32Array(n2 * nl), from: new Int32Array(n2 * nl), mark: new Uint32Array(n2 * nl), gen: 1 };
+  const N = NAV[name] = { fest: name === 'bunker', x0, z0, x1, z1, nx, nz, n2, nl, cs, g, h, links: null, f: new Float32Array(n2 * nl), gs: new Float32Array(n2 * nl), from: new Int32Array(n2 * nl), mark: new Uint32Array(n2 * nl), gen: 1 };
   for (const L of LADDERS) if (L.x > x0 && L.x < x1 && L.z > z0 && L.z < z1) {
     const a = nearestFree(N, navIdx(N, L.x + L.nx * 0.6, L.z + L.nz * 0.6, L.y0)), b = nearestFree(N, navIdx(N, L.x + L.tx, L.z + L.tz, L.y1)); if (a < 0 || b < 0) { console.warn('Leiter ohne Anschluss', L.x, L.z); continue; }
     N.links ||= new Map(); (N.links.get(b) || N.links.set(b, []).get(b)).push([a, L]);
@@ -74,7 +74,7 @@ function navLine(N, ax, az, bx, bz, ay, by) {
   const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (N.cs * 0.5)); let h0 = 0;
   if (N.nl > 1) {
     let k0 = navIdx(N, ax, az, ay); if (k0 < 0) return false; h0 = ay !== undefined && !N.g[k0] ? ay : N.h[k0]; if (by !== undefined && d < 0.6 && Math.abs(by - h0) > 1.2) return false;
-    for (let s = 1; s <= n; s++) { const t = s / n, m = navIdx(N, ax + (bx - ax) * t, az + (bz - az) * t); if (m < 0) return false; let q = -1; for (let l = 0; l < N.nl; l++) { const w = l * N.n2 + m, e = N.h[w] - h0; if (N.g[w] && e <= 0.7 && (e >= -0.7 || !l)) q = w; } if (q < 0) { if (s === n && by !== undefined && Math.abs(by - h0) < 1.2) return true; return false; } h0 = N.h[q]; }
+    for (let s = 1; s <= n; s++) { const t = s / n, m = navIdx(N, ax + (bx - ax) * t, az + (bz - az) * t); if (m < 0) return false; let q = -1; for (let l = 0; l < N.nl; l++) { const w = l * N.n2 + m, e = N.h[w] - h0; if (N.g[w] && e <= 0.7 && (e >= -0.7 || !l && !N.fest)) q = w; } if (q < 0) { if (s === n && by !== undefined && Math.abs(by - h0) < 1.2) return true; return false; } h0 = N.h[q]; }
     return by === undefined || Math.abs(by - h0) < 1.5;
   }
   if (N.h) { const k = navIdx(N, ax, az); h0 = k < 0 ? 0 : N.h[k]; const e = navIdx(N, bx, bz); if (e >= 0 && N.h[e] - h0 > 0.7 && d < 3) return false; }
@@ -282,7 +282,7 @@ class Monster {
     const before = _v.copy(this.pos);
     this.move(turn > 1.2 ? speed * 0.3 : speed, dt);
     const moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z);
-    if (speed > 0.5 && moved < speed * dt * 0.25) { this.stuckT += dt; if (this.stuckT > 0.6) { this.stuckT = 0; this.repath = 0; this.dir += (Math.random() < 0.5 ? -1 : 1) * 1.3; } } else this.stuckT = 0;
+    if (speed > 0.5 && moved < speed * dt * 0.25) { this.stuckT += dt; if (this.stuckT > 0.6) { this.stuckT = 0; this.repath = 0; this.dir += (zufall() < 0.5 ? -1 : 1) * 1.3; } } else this.stuckT = 0;
     return Math.hypot(target.x - this.pos.x, target.z - this.pos.z) < 0.9;
   }
   update(dt) {
@@ -308,7 +308,7 @@ class Monster {
       case 'patrol': {
         if (!this.way) { this.setState('idle'); return; }
         const w = this.way[this.wi];
-        if (this.follow(w, c.walk, dt, 2)) { this.wi = (this.wi + 1) % this.way.length; this.path = null; if (Math.random() < 0.5) { this.waitT = rnd(1.5, 4); this.setState('idle'); } }
+        if (this.follow(w, c.walk, dt, 2)) { this.wi = (this.wi + 1) % this.way.length; this.path = null; if (zufall() < 0.5) { this.waitT = rnd(1.5, 4); this.setState('idle'); } }
         if (this.seen) this.alert();
         return;
       }
@@ -447,10 +447,10 @@ function updateScare(dt) {
   scareCam.position.set(s.tgt.x + rnd(-shake, shake), s.tgt.y + 0.04 + rnd(-shake, shake), s.tgt.z + d);
   scareCam.lookAt(s.tgt.x + rnd(-0.02, 0.02), s.tgt.y + rnd(-0.02, 0.02), s.tgt.z);
   scareCam.fov = 58 - lunge * 14 + rnd(-2, 2); scareCam.updateProjectionMatrix();
-  scareRed.position.set(s.tgt.x + rnd(-0.3, 0.3), s.tgt.y - 0.5, s.tgt.z + 0.4); scareRed.intensity = Math.random() < 0.25 ? 1 : 10;
-  scareWhite.position.set(s.tgt.x + 0.2, s.tgt.y + 0.4, s.tgt.z + 0.6); scareWhite.intensity = Math.random() < 0.15 ? 14 : 3;
-  const st = $('static'); st.style.opacity = 0.18 + Math.random() * 0.25; st.style.backgroundPosition = (Math.random() * 256 | 0) + 'px ' + (Math.random() * 256 | 0) + 'px';
-  canvas.style.transform = 'scale(' + (1.04 + Math.random() * 0.04) + ') translate(' + rnd(-6, 6) + 'px,' + rnd(-6, 6) + 'px)';
+  scareRed.position.set(s.tgt.x + rnd(-0.3, 0.3), s.tgt.y - 0.5, s.tgt.z + 0.4); scareRed.intensity = zufall() < 0.25 ? 1 : 10;
+  scareWhite.position.set(s.tgt.x + 0.2, s.tgt.y + 0.4, s.tgt.z + 0.6); scareWhite.intensity = zufall() < 0.15 ? 14 : 3;
+  const st = $('static'); st.style.opacity = 0.18 + zufall() * 0.25; st.style.backgroundPosition = (zufall() * 256 | 0) + 'px ' + (zufall() * 256 | 0) + 'px';
+  canvas.style.transform = 'scale(' + (1.04 + zufall() * 0.04) + ') translate(' + rnd(-6, 6) + 'px,' + rnd(-6, 6) + 'px)';
   post.uniforms.uWarp.value = 0.6;
   if (s.t >= s.dur) {
     scareScene.remove(s.model); scare = null;
@@ -461,7 +461,7 @@ function updateScare(dt) {
 }
 {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); const d = x.createImageData(256, 256);
-  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  for (let i = 0; i < d.data.length; i += 4) { const v = zufall() * 255 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
   x.putImageData(d, 0, 0); $('static').style.backgroundImage = 'url(' + c.toDataURL() + ')';
 }
 function staticBurst(t = 0.25, o = 0.5) {

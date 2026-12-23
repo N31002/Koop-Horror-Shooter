@@ -2,7 +2,7 @@
 // ================================================================ WELT
 // Industriegebiet: Hof (z -26..35) + Containerlager im Süden (z 35..82)
 // Wald: z -26..-168 · Bunker: x ≈ 300 · Hotel: x ≈ 600
-const groundY = (x, z) => (x > 200 ? 0 : z > -24.5 ? yardH(x, z) : H(x, z));
+const groundY = (x, z) => (x > 200 ? (x < 500 ? BUY : 0) : z > -24.5 ? yardH(x, z) : H(x, z));
 // Bodenhöhe für das Sicherheitsnetz (Innenkarten liegen auf y = 0)
 const floorAt = (x, z) => groundY(x, z);
 
@@ -239,7 +239,7 @@ function blocked(a, b) {
 function pixTex(base, vary, grain) {
   const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const id = x.createImageData(32, 32);
   for (let i = 0; i < 1024; i++) {
-    const px = i % 32, py = (i / 32) | 0, g = grain ? 0.85 + 0.15 * Math.sin(py * 1.7 + Math.sin(px * 0.4) * 2) : 1, v = g * (1 - vary + Math.random() * vary * 2);
+    const px = i % 32, py = (i / 32) | 0, g = grain ? 0.85 + 0.15 * Math.sin(py * 1.7 + Math.sin(px * 0.4) * 2) : 1, v = g * (1 - vary + zufall() * vary * 2);
     id.data[i * 4] = base[0] * v; id.data[i * 4 + 1] = base[1] * v; id.data[i * 4 + 2] = base[2] * v; id.data[i * 4 + 3] = 255;
   }
   x.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;

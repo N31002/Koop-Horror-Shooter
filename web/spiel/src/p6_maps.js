@@ -105,7 +105,7 @@ function buildOfficeMaze() {
   for (const c of cells) furnishOffice(c);
   // Botschaften an den Wänden
   const msgs = ['KEIN AUSGANG', 'SIE ZÄHLEN MIT', 'BLEIB LEISE', 'NICHT UMDREHEN', 'WIR SIND NOCH HIER', 'FEIERABEND?'];
-  const wallC = cells.filter(c => c.closed.length && c.type !== 'start' && c.type !== 'exit').sort(() => Math.random() - 0.5).slice(0, msgs.length);
+  const wallC = cells.filter(c => c.closed.length && c.type !== 'start' && c.type !== 'exit').sort(() => zufall() - 0.5).slice(0, msgs.length);
   wallC.forEach((c, k) => { const d = c.closed[0]; const p = offAt(c, d, R(-1, 1), 0.08, 1.7); sprayDecal(msgs[k], p, offFace(d), { w: 2.2, color: k % 2 ? '#a81010' : '#2a2a2a', font: 'bold 80px Impact, sans-serif' }); });
 }
 const offFace = d => ({ n: 0, s: 180, w: 90, e: -90 })[d];
@@ -128,7 +128,7 @@ function officeDesk(c, d, along = 0, opts = {}) {
   return mon;
 }
 function furnishOffice(c) {
-  const { cx, cz } = c, cl = c.closed.slice().sort(() => Math.random() - 0.5);
+  const { cx, cz } = c, cl = c.closed.slice().sort(() => zufall() - 0.5);
   // Leuchtstoffröhre + Licht
   const dead = R() < 0.28 && c.type !== 'start' && c.type !== 'exit';
   slab(cx, OH - 0.03, cz, 1.25, 0.05, 0.28, 'metal_floor_2', { tint: dead ? 0x555555 : 0xf0f4ff, collide: false, cast: false });

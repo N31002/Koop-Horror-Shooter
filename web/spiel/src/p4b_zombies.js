@@ -45,7 +45,7 @@ const _h1 = new THREE.Vector3(), _h2 = new THREE.Vector3(), _h3 = new THREE.Vect
 const attackers = z => { let n = 0; for (const m of monsters) if (m !== z && m.state === 'attack' && m.cfg.z && m.tg === z.tg) n++; return n; };
 class Zombie extends Monster {
   constructor(kind, pos, opts = {}) {
-    super(kind, pos, opts); const c = this.cfg, r = Math.random(), h = !!opts.horde;
+    super(kind, pos, opts); const c = this.cfg, r = zufall(), h = !!opts.horde;
     // Gangart: rennen, auf allen vieren hetzen, schlurfen oder kriechen
     this.gait = r < (h ? 0.76 : 0.6) ? 'run' : r < (h ? 0.89 : 0.73) ? 'four' : r < (h ? 0.96 : 0.92) ? 'slow' : 'crawl';
     c.walkA = pick(['Walk', 'Walk2', 'Walk3']); c.idle = pick(ZIDLE);
@@ -60,7 +60,7 @@ class Zombie extends Monster {
   }
   // Ausgangslage: liegt am Boden, frisst, krümmt sich oder steht einfach da
   settle() {
-    const r = Math.random(), c = this.cfg; this.cur = null;
+    const r = zufall(), c = this.cfg; this.cur = null;
     if (this.gait === 'crawl') this.play('Crawl', 0, 0.2);
     else if (r < 0.12) { this.pose = 'lie'; this.riseA = pick(['StandUp', 'StandUp2', 'StandUp3']); this.play(this.riseA, 0, 0, true); }
     else if (r < 0.24) { this.pose = 'feed'; this.play('Bite2', 0, rnd(0.8, 1.1)); }
@@ -73,7 +73,7 @@ class Zombie extends Monster {
   // stehen bleiben: anders dastehen, sich aufrichten oder am Boden etwas fressen
   rest(walked) {
     const c = this.cfg; if (this.gait === 'crawl') return this.play('Crawl', 0.4, 0.2); const up = this.an && ZUP.test(this.an[0]), idle = () => this.play(c.idle, 0.4, 0.9); c.idle = pick(ZIDLE);
-    if (!walked && Math.random() < 0.15) { this.waitT = 9; return this.doAct('Bite', 1, idle, { fade: 0.35 }); }
+    if (!walked && zufall() < 0.15) { this.waitT = 9; return this.doAct('Bite', 1, idle, { fade: 0.35 }); }
     if (ZUP.test(c.idle) && !up) { this.waitT = 9; return this.doAct('Trans2', 1.2, idle, { fade: 0.4 }); }
     if (up && !ZUP.test(c.idle)) return this.doAct('Trans', 0.9, idle, { fade: 0.3 }); idle();
   }
@@ -84,7 +84,7 @@ class Zombie extends Monster {
     const p = this.pose; this.pose = ''; this.state = 'chase'; this.t = 0; this.lostT = 0; const go = () => this.startChase();
     if (p === 'lie') return this.doAct(this.riseA, { StandUp: 1.7, StandUp2: 2.1, StandUp3: 1.9 }[this.riseA], go, { fade: 0 });
     if (p === 'feed') return this.doAct('BiteUp', 1.7, go);
-    if (this.gait !== 'crawl' && !this.stun) { if (this.an && ZUP.test(this.an[0])) return this.doAct('Trans', 1.6, go); if (first && Math.random() < 0.35) return this.doAct('Scream', 1.6, go); }
+    if (this.gait !== 'crawl' && !this.stun) { if (this.an && ZUP.test(this.an[0])) return this.doAct('Trans', 1.6, go); if (first && zufall() < 0.35) return this.doAct('Scream', 1.6, go); }
     go();
   }
   // hinfallen und wieder hochkommen
@@ -109,12 +109,12 @@ class Zombie extends Monster {
     const own = !MP.on || MP.host, low = this.low(); this.cfg.hit = low ? null : pick(['Hit', 'Hit2', 'Stagger']);
     if (own && this.pose) { this.knock(dir, 3); play3D(this.group, 'blunt_hit_body', 1, 3); if (MP.on && !MP.fromNet) mpEv('v', this.nid || 0, Math.round(dir.x * 100), Math.round(dir.z * 100)); return this.alert(); }
     const act = this.act; super.shoved(dir); if (!own || !this.alive()) return; if (low) { this.act = act; if (!act) this.play(this.cfg.runA, 0.1, 0.4); return; }
-    this.act = null; if (Math.random() < 0.35) { this.stun = 0; this.wasStun = false; this.fall(); }
+    this.act = null; if (zufall() < 0.35) { this.stun = 0; this.wasStun = false; this.fall(); }
   }
   // manche brechen in Ruhe zusammen, die anderen übernimmt sofort die Physik
   die() {
     const h = this.hitDir, N = navFor(this.pos), fx = Math.sin(this.dir), fz = Math.cos(this.dir), back = h && h.x * fx + h.z * fz > 0.2, s = back ? 1.5 : -1.5;
-    if (this.low() || this.act || this.enter || this.headKill || (this.hitPow || 0) > 4 || Math.random() > 0.5 || !N || !navLine(N, this.pos.x, this.pos.z, this.pos.x + fx * s, this.pos.z + fz * s, this.pos.y)) return super.die();
+    if (this.low() || this.act || this.enter || this.headKill || (this.hitPow || 0) > 4 || zufall() > 0.5 || !N || !navLine(N, this.pos.x, this.pos.z, this.pos.x + fx * s, this.pos.z + fz * s, this.pos.y)) return super.die();
     this.state = 'dead'; this.t = 0; play3D(this.group, 'monster_1', 1.1, 4, 0.8); this.doAct(back ? 'Dying' : 'Death', 1.6, () => { this.dead = new Ragdoll(this, null, 0); }, { fade: 0.12 }); if (this.opts.onDeath) this.opts.onDeath(this);
   }
   sink(dt) { if (this.state !== 'dead' || !this.act) return; this.mixer.update(dt); this.move(0, dt); this.act.t -= dt; if (this.act.t <= 0) { const f = this.act.then; this.act = null; f(); } }
@@ -160,7 +160,7 @@ class Zombie extends Monster {
       case 'chase':
         { const L = this.lure = lureFor(this); if (L) { this.lostT = 0; if (L.p.distanceTo(this.pos) < 1.2) { this.face(L.p, dt); this.move(0, dt); if (this.gait === 'run' && this.an[0] !== 'Agony') this.play('Agony', 0.2, 1.3); } else { if (this.an && this.an[0] !== c.runA) this.play(c.runA, 0.2, c.run / ZGAIT[c.runA]); this.follow(L.p, c.run * 1.1, dt); } return; } if (this.an && this.an[0] === 'Agony') this.startChase(); }
         if (this.blind) { this.move(0, dt); return; } this.follow(pp, c.run, dt);
-        if (this.gait === 'run' && !this.enter && dist > 6 && dist < 25 && Math.random() < dt * 0.018) return this.fall(c.run);          // stolpert im Lauf
+        if (this.gait === 'run' && !this.enter && dist > 6 && dist < 25 && zufall() < dt * 0.018) return this.fall(c.run);          // stolpert im Lauf
         if (!this.enter && dist < c.range && dy < 1.5 && this.cool <= 0 && attackers(this) < 5) { this.state = 'attack'; this.t = 0; this.hitDone = false; const n = this.gait === 'crawl' || this.gait === 'four' ? 'Bite2' : pick(['Attack', 'Attack2', 'Attack2', 'Attack3', 'Punch2', 'Kick', 'Kick2', 'Headbutt', 'NeckBite']); this.atk = ZATK[n]; this.play(n, 0.1, this.atk[0], true); }
         // abgehängt oder unerreichbar: verschwindet, wenn niemand hinsieht
         this.lostT = dist > 45 || this.far >= 1e9 ? this.lostT + dt : 0; if (this.lostT > 10 && (dist > 60 || blocked(camera.position, this.hitCenter(_h1)))) this.remove();
@@ -195,11 +195,11 @@ const squad = () => [player, ...mates()].filter(a => zoneAt(a.pos) === zone || a
 function hordeSpot(min = 12, max = 34) {
   const P = squad().map(a => a.pos), T = P.length ? pick(P) : null, N = T && navFor(T); if (!N) return null;
   const F = flowTo(N, 'spawn', T), c0 = min / N.cs * 5, c1 = max / N.cs * 5, seen = p => P.some(q => !blocked(_h1.set(q.x, q.y + 1.5, q.z).clone(), _h2.set(p.x, p.y + 1.1, p.z).clone()));
-  if (N === NAV.forest && Math.random() < 0.6) for (let t = 0; t < 24; t++) {
+  if (N === NAV.forest && zufall() < 0.6) for (let t = 0; t < 24; t++) {
     const a = rnd(0, 6.28), r = rnd(13, 26), x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; if (z > -30) continue; const d = fd(x, z); if (d < 2.5 || d > 9 || bachBed(x, z)[0] < 4) continue; const e = fdIn(x, z, 1.1), k = navIdx(N, e.x, e.z); if (Math.abs(H(x, z) - H(e.x, e.z)) > 4) continue; if (k < 0 || !N.g[k] || F.d[k] > c1 * 2 || FFLAT(e.x, e.z)) continue; return { pos: new THREE.Vector3(x, H(x, z), z), enter: new THREE.Vector3(e.x, 0, e.z) };
   }
   let alt = null;
-  for (let t = 0; t < 140; t++) { const a = rnd(0, 6.28), r = rnd(min * 0.7, max), k0 = navIdx(N, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r), k = k0 < 0 || N.nl === 1 ? k0 : k0 + N.n2 * ((Math.random() * N.nl) | 0); if (k < 0 || !N.g[k] || F.d[k] < c0 || F.d[k] > c1) continue; const p = cellPos(N, k); if (P.some(q => q.distanceTo(p) < min * 0.7)) continue; if (!seen(p)) return { pos: p }; if (!alt && P.every(q => q.distanceTo(p) > 18)) alt = p; }
+  for (let t = 0; t < 140; t++) { const a = rnd(0, 6.28), r = rnd(min * 0.7, max), k0 = navIdx(N, T.x + Math.cos(a) * r, T.z + Math.sin(a) * r), k = k0 < 0 || N.nl === 1 ? k0 : k0 + N.n2 * ((zufall() * N.nl) | 0); if (k < 0 || !N.g[k] || F.d[k] < c0 || F.d[k] > c1) continue; const p = cellPos(N, k); if (P.some(q => q.distanceTo(p) < min * 0.7)) continue; if (!seen(p)) return { pos: p }; if (!alt && P.every(q => q.distanceTo(p) > 18)) alt = p; }
   return alt ? { pos: alt } : null;
 }
 function callHorde(n, txt) {
@@ -230,7 +230,7 @@ function cleanCorpses(dt) {
 }
 // einzelne Zombies auf der Karte verteilen
 function strewn(list, min = 0) { for (const p of list) { if (!p || p.distanceTo(player.pos) < min) continue; new Zombie(pick(ZKINDS), p, { dir: rnd(0, 6.28) }); } }
-function strewnRandom(n, min = 14) { const N = navFor(player.pos), F = N && flowTo(N, 'spawn', player.pos), l = []; if (!N) return; for (let t = 0; t < 900 && l.length < n; t++) { const k = (Math.random() * N.g.length) | 0; if (!N.g[k] || F.d[k] >= 1e9) continue; const p = cellPos(N, k); if (p.distanceTo(player.pos) > min && l.every(q => q.distanceTo(p) > 7)) l.push(p); } strewn(l); }
+function strewnRandom(n, min = 14) { const N = navFor(player.pos), F = N && flowTo(N, 'spawn', player.pos), l = []; if (!N) return; for (let t = 0; t < 900 && l.length < n; t++) { const k = (zufall() * N.g.length) | 0; if (!N.g[k] || F.d[k] >= 1e9) continue; const p = cellPos(N, k); if (p.distanceTo(player.pos) > min && l.every(q => q.distanceTo(p) > 7)) l.push(p); } strewn(l); }
 const PACK = { reserve: 30, rres: 45, sres: 12, nres: 6 };
 // Munition passt zu dem, was man trägt; k = Größe der Kiste, main = nur für die lange Waffe
 function giveAmmo(k = 1, main = false) { const m = inSlot('main'), r = m && AMMO[m] ? AMMO[m].r : null, l = []; const add = q => { const n = PACK[q] * k * (AMMO[m]?.max >= 100 && q === 'rres' ? 2 : 1); player[q] += n; l.push('+' + n + ' ' + RESN[q]); }; if (!main || !r) add('reserve'); if (r) add(r); message(l.join(' · ')); }

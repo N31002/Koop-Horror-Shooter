@@ -1,10 +1,10 @@
 // ================================================================ MEHRSPIELER (bis 4 Personen)
 // Jeder steuert sich selbst. Der "Leiter" (dienstältester sichtbarer Spieler) berechnet die Monster. Alles läuft über den Anwesenheits-Zustand
 // des Raums; kurze Ereignisse stehen als nummerierte Liste darin, dauerhafter Fortschritt als wachsende Menge (log). Daten anderer sind nie Markup.
-const REAL_RANDOM = Math.random;
-function seedRandom(s) { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// Der Kartenbau würfelt aus einem eigenen Topf: three.js zieht für seine Kennungen selbst Math.random, je nach Ladereihenfolge verschieden oft
+function seedRandom(s) { let a = s >>> 0; zufall = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 10, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 11, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -27,7 +27,7 @@ function mpApply(key, who, quiet) {
     return;
   }
   MP.applying = key; try {
-    if (key[0] === 't') { const t = threads[+key.slice(1)]; if (t) cutThread(t, quiet); } else if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker(); else if (key === 'S') W.openSchott(); else if (key === 'V') W.openVault(); else if (key === 'R') W.openGrille();
+    if (key[0] === 't') { const t = threads[+key.slice(1)]; if (t) cutThread(t, quiet); } else if (key === 'K') W.openGate(); else if (key === 'B') W.openBunker(); else if (key === 'S') W.openSchott(); else if (key === 'V') W.openVault(); else if (key === 'A') W.openLiftB(); else if (key === 'R') W.openGrille();
     else if (key[0] === 'M') {
       const n = +key[1]; for (const [i, t] of [[3, 'lift'], [4, 'escape'], [5, 'stairs'], [6, 'mtrain'], [7, 'cescape']]) if (n >= i) done.add(t);
       if (quiet) { const f = { 2: 'inBunker', 4: 'inOffice', 5: 'inMetro', 6: 'inCity' }[n]; if (f) flags[f] = true; }
@@ -176,7 +176,7 @@ function updateMate(a, dt) {
   a.pos.x += (x - a.pos.x) * k; a.pos.z += (z - a.pos.z) * k; a.pos.y += (a.np.y - a.pos.y) * k; a.yaw += Math.atan2(Math.sin(a.nyaw - a.yaw), Math.cos(a.nyaw - a.yaw)) * k; a.pitch += (a.npitch - a.pitch) * k;
   const d = a.pos.distanceTo(player.pos), F = a.fig; F.group.visible = zoneAt(a.pos) === zone || a.pos.x < 200 && player.pos.x < 200; F.pos.copy(a.pos); F.yaw = a.yaw; F.pitch = a.pitch; F.vel.copy(a.vel); if (F.group.visible && d < 90) F.update(dt, a); F.tag.visible = d < 45; if (F.group.visible) tickOutline(a, d); a.it2.sphere.center.set(a.pos.x, a.pos.y + 1.2, a.pos.z);
   a.it.sphere.center.set(a.pos.x, a.pos.y + 0.5, a.pos.z);
-  if (!a.down) { const v = Math.hypot(a.vel.x, a.vel.z); if (v > 0.6 && !a.air) { a.step += v * dt; if (a.step > (v > 4 ? 1.7 : 1.3)) { a.step = 0; if (d < 25) playAt(a.pos.clone(), zone === 'forest' ? 'footstep_dirt_ufx_' + (1 + (Math.random() * 4 | 0)) : zone === 'hotel' ? 'footstep_wood_a_' + (1 + (Math.random() * 4 | 0)) : 'footstep_concrete_a_' + (1 + (Math.random() * 4 | 0)), v > 4 ? 0.5 : 0.28, 3, rnd(0.9, 1.1)); if (MP.host) noise(a.pos, v > 4 ? 12 : a.crouch ? 1 : 3.5); } } pushBodies(a.pos, RADIUS, a.vel.x, a.vel.z, 1); }
+  if (!a.down) { const v = Math.hypot(a.vel.x, a.vel.z); if (v > 0.6 && !a.air) { a.step += v * dt; if (a.step > (v > 4 ? 1.7 : 1.3)) { a.step = 0; if (d < 25) playAt(a.pos.clone(), zone === 'forest' ? 'footstep_dirt_ufx_' + (1 + (zufall() * 4 | 0)) : zone === 'hotel' ? 'footstep_wood_a_' + (1 + (zufall() * 4 | 0)) : 'footstep_concrete_a_' + (1 + (zufall() * 4 | 0)), v > 4 ? 0.5 : 0.28, 3, rnd(0.9, 1.1)); if (MP.host) noise(a.pos, v > 4 ? 12 : a.crouch ? 1 : 3.5); } } pushBodies(a.pos, RADIUS, a.vel.x, a.vel.z, 1); }
 }
 // Ein gemeinsames Licht für die Taschenlampe des nächsten Mitspielers (nur im Mehrspieler vorhanden)
 let mateLight = null;
@@ -211,7 +211,7 @@ async function mpConnect() {
 function mpPickSeed() {
   let h = null; try { h = JSON.parse(window.name); window.name = ''; } catch (e) {}
   if (h && h.tiefenruh) { MP.seed = num(h.seed, 0, 4294967295); MP.rejoin = h; return; }
-  const inv = invited(); let L = mpPeers().filter(q => num(q.p.seed, 0, 4294967295) > 0).sort((a, b) => num(a.p.t0, 0, 1e15) - num(b.p.t0, 0, 1e15)); if (inv && L.some(q => q.p.g === inv)) L = L.filter(q => q.p.g === inv); MP.seed = window.__seed ? window.__seed : L.length ? num(L[0].p.seed, 0, 4294967295) : 1 + Math.floor(REAL_RANDOM() * 4294967000);
+  const inv = invited(); let L = mpPeers().filter(q => num(q.p.seed, 0, 4294967295) > 0).sort((a, b) => num(a.p.t0, 0, 1e15) - num(b.p.t0, 0, 1e15)); if (inv && L.some(q => q.p.g === inv)) L = L.filter(q => q.p.g === inv); MP.seed = window.__seed ? window.__seed : L.length ? num(L[0].p.seed, 0, 4294967295) : 1 + Math.floor(Math.random() * 4294967000);
 }
 function worldHash() { let h = 7; const f = v => { h = Math.imul(h ^ Math.round(v * 10), 16777619) >>> 0; }; for (const i of interactables) { f(i.sphere.center.x); f(i.sphere.center.z); } for (const b of bodies) { f(b.p.x); f(b.p.z); } f(walls.length); f(+CODE); return h; }
 function mpReady() { MP.baseIt = addInteract.n; MP.hash = worldHash(); let s = {}; try { s = JSON.parse(localStorage.getItem('tiefenruh_mp') || '{}'); } catch (e) {} MP.name = cleanName(s.n) === 'Spieler' ? '' : cleanName(s.n); MP.c = num(s.c, 0, 3) | 0; $('mpname').value = MP.name; mpSend(); if (MP.rejoin) { const r = MP.rejoin; MP.name = r.n ? cleanName(r.n) : ''; $('mpname').value = MP.name; MP.c = num(r.c, 0, 3) | 0; openLobby(); if (r.g) joinGame(String(r.g).slice(0, 8), true); } else joinInvite(); }
@@ -227,7 +227,7 @@ async function copyInvite() {
 const saveMp = () => { try { localStorage.setItem('tiefenruh_mp', JSON.stringify({ n: MP.name, c: MP.c })); } catch (e) {} };
 function games() { const G = {}; for (const { id, p } of mpPeers()) if (typeof p.g === 'string' && p.g && (p.st === 'lobby' || p.st === 'play')) (G[p.g] ||= []).push({ id, n: cleanName(p.n), c: num(p.c, 0, 3) | 0, t0: num(p.t0, 0, 1e15), st: p.st, seed: num(p.seed, 0, 4294967295), hash: p.hash, rd: !!p.rd, cd: num(p.cd, 0, 3) | 0, ch: Array.isArray(p.ch) && typeof p.ch[1] === 'string' ? [num(p.ch[0], 0, 1e6), p.ch[1].slice(0, 120)] : null }); for (const g in G) G[g].sort((a, b) => a.t0 - b.t0); return G; }
 function openLobby() { setState('mp'); drawLobby(); }
-function createGame() { MP.t0 = Date.now(); MP.g = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); MP.st = 'lobby'; MP.lead = true; MP.note = ''; resetRoom(); mpSend(); drawLobby(); }
+function createGame() { MP.t0 = Date.now(); MP.g = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[zufall() * 24 | 0]).join(''); MP.st = 'lobby'; MP.lead = true; MP.note = ''; resetRoom(); mpSend(); drawLobby(); }
 function joinGame(g, force) {
   const L = games()[g]; if (!L && !force) return; if (L && L.length >= 4) { MP.note = 'Dieses Spiel ist schon voll.'; drawLobby(); return; }
   if (L && L[0].seed !== MP.seed) { window.name = JSON.stringify({ tiefenruh: 1, seed: L[0].seed, g, n: MP.name, c: MP.c }); MP.note = 'Die Welt wird an das Spiel angepasst …'; drawLobby(); location.reload(); return; }

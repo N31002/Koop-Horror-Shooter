@@ -5,14 +5,15 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH } from 'three-mesh-bvh';
 
+let zufall = Math.random;
 const $ = id => document.getElementById(id);
 const DEG = Math.PI / 180;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let seed = 11;
 const R = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); };
 const RP = arr => arr[Math.floor(R(0, arr.length - 1e-9))];
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = arr => arr[(Math.random() * arr.length) | 0];
+const rnd = (a, b) => a + zufall() * (b - a);
+const pick = arr => arr[(zufall() * arr.length) | 0];
 
 // ---------------------------------------------------------------- Dateien
 const MODELS = [
@@ -37,6 +38,7 @@ const MODELS = [
   'tree_1', 'tree_9', 'fern_1', 'fern_2', 'fern_3', 'grass_1', 'grass_2', 'grass_3', 'grass_4', 'wheat_1', 'stone_1', 'stone_2', 'stone_3',
   'stone_4', 'stone_5', 'tree_log_1', 'tree_stump_1', 'mushroom_n_1', 'mushroom_n_3', 'sign_2',
   // Bunker
+  'arc_ceilingdebris', 'bars_metal_1', 'bars_metal_2', 'beam_rtx_2_pipes', 'bed_1', 'bed_2_1', 'concrete_pipe_hm_1_end_bars_1', 'dec_graffiti_dontleave', 'dec_paper_scatter', 'dec_water_stain', 'fix_curtain_a', 'fix_radiator', 'fur_beamseating_3', 'map_mx_1', 'mask_mx_3', 'med_bed_a', 'med_bed_b', 'med_bedsidecabinet_a', 'med_ivpole_a', 'med_overbedtable_a', 'med_stretcher_a', 'med_stretcher_b', 'med_wheelchair', 'military_radio_2', 'of_computer_tower', 'of_tv', 'open_book_mp_1', 'pc_monitor_mp_1', 'pipe_cx_1', 'pipe_e_1', 'pipes_hr_1', 'prp_poster_a', 'shelf_mp_3', 'sign_1', 'sign_3', 'sign_4', 'supply_crate_1_2', 'supply_crate_1_3_empty', 'wires_hr_4', 'wooden_crate_9',
   'bunker_entrance_1', 'blast_door_1_frame', 'tunnel_straight', 'tunnel_junction_four_way', 'tunnel_hole_2', 'wall_1_plain',
   'pillar_11', 'beam_6', 'beam_7', 'bars_metal_3', 'lamp_0', 'generator_1', 'machinery_1', 'machinery_2', 'machinery_3', 'metal_crate_3',
   'metal_shelf_1', 'metal_shelf_2', 'military_radio_1', 'table_large_3', 'chair_wooden_1', 'power_supply_1', 'scanner_1', 'drain_cover_2',
@@ -55,7 +57,8 @@ const MODELS = [
   'char_1', 'char_2', 'char_3', 'char_4',
 ];
 const TEXS = ['concrete_wall_12', 'metal_floor_2', 'concrete_tx_3', 'dirt_3', 'misc_tx_1', 'misc_tx_2', 'misc_tx_4', 'plaster_1', 'wood_floor_1',
-  'wood_wall_1', 'tiles_floor_3', 'hl_office_complex_style_drop_ceiling_1', 'blood_wall_hell_1', 'concrete_wall_13', 'concrete_wall_5', 'concrete_7', 'concrete_tx_2', 'metal_rusty_tsk_1', 'asphalt_hr_1', 'misc_tx_3', 'wood_floor_2', 'fabric_tx_1', 'rock_3', 'stone_3', 'roofing_2', 'metal_roof_tx_1', 'wood_2', 'wood_6', 'grass_4', 'dirt_5', 'water_2'];
+  'wood_wall_1', 'tiles_floor_3', 'hl_office_complex_style_drop_ceiling_1', 'blood_wall_hell_1', 'concrete_wall_13', 'concrete_wall_5', 'concrete_7', 'concrete_tx_2', 'metal_rusty_tsk_1', 'asphalt_hr_1', 'misc_tx_3', 'wood_floor_2', 'fabric_tx_1', 'rock_3', 'stone_3', 'roofing_2', 'metal_roof_tx_1', 'wood_2', 'wood_6', 'grass_4', 'dirt_5', 'water_2',
+  'concrete_wall_10', 'concrete_wall_11', 'concrete_wall_9', 'concrete_wall_8', 'concrete_wall_20', 'concrete_wall_18', 'concrete_wall_tx_5', 'metal_wall_tx_3', 'tile_floor_tx_3', 'concrete_wall_tx_4', 'hl_office_complex_style_concrete_wall_1', 'hl_office_complex_style_concrete_wall_2_3', 'hl_office_complex_style_carpet_floor_1'];
 const SOUNDS = ['ambience_d28_outdoors', 'ambience_the_mystery_1', 'ambience_it_sees_you_1', 'ambience_natural_mx_1_loop', 'ambience_nightmares_mx_1_loop',
   'ambience_pressure_mx_1_loop', 'ambience_whispers_mx_1_loop', 'ambience_it_is_getting_closer_mx_1_loop', 'static_loop_1', 'generator_1_loop',
   'footstep_concrete_a_1', 'footstep_concrete_a_2', 'footstep_concrete_a_3', 'footstep_concrete_a_4', 'footstep_dirt_ufx_1', 'footstep_dirt_ufx_2',
@@ -151,7 +154,7 @@ addEventListener('resize', resize);
 // ---------------------------------------------------------------- Laden
 const gltfs = {}, buffers = {}, texs = {}; let ARMANIM = null;
 const progress = {};
-const TOTAL_BYTES = 78700000; let lastProg = performance.now();
+const TOTAL_BYTES = 83600000; let lastProg = performance.now();
 function showProgress() {
   let l = 0; for (const k in progress) l += progress[k][0];
   lastProg = performance.now();
@@ -271,7 +274,7 @@ async function loadSfx() {
   await Promise.all(Object.keys(P).map(async n => { try { buffers[n] = await listener.context.decodeAudioData(Uint8Array.from(atob(P[n]), c => c.charCodeAt(0)).buffer); const m = /^(.*)(\d)$/.exec(n); if (m) SFXN[m[1]] = Math.max(SFXN[m[1]] || 0, +m[2]); } catch (e) { console.warn('Klang', n, e); } }));
 }
 // zufällige Variante, nie zweimal dieselbe hintereinander
-function sv(n) { const c = SFXN[n]; if (!c) return n; let i = 1 + Math.floor(Math.random() * c); if (c > 1 && i === sfxLast[n]) i = i % c + 1; sfxLast[n] = i; return n + i; }
+function sv(n) { const c = SFXN[n]; if (!c) return n; let i = 1 + Math.floor(zufall() * c); if (c > 1 && i === sfxLast[n]) i = i % c + 1; sfxLast[n] = i; return n + i; }
 // Begrenzer am Ausgang: viele Schüsse gleichzeitig übersteuern nicht. Der Browser hebt danach an, das nimmt der zweite Regler zurück.
 try { const cx = listener.context, l = cx.createDynamicsCompressor(), g = cx.createGain(); l.threshold.value = -5; l.ratio.value = 10; l.knee.value = 0; l.attack.value = 0.002; l.release.value = 0.12; g.gain.value = 0.733; listener.setFilter(l); l.disconnect(); l.connect(g); g.connect(cx.destination); } catch (e) { console.warn(e); }
 const sndRoot = new THREE.Group(); scene.add(sndRoot);

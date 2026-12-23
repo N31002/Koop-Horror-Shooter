@@ -113,7 +113,7 @@ const WPLACE = {
   city: ['p50', 'victor', 'm249', 'awp', 'xm', 'famas', 'tec9', 'machete'],
 };
 function weaponSpot(b, len) {
-  const R = new THREE.Ray(), D = new THREE.Vector3(0, -1, 0), T = collider.boundsTree, hit = (x, y, z, dx, dy, dz) => { R.origin.set(x, y, z); R.direction.set(dx, dy, dz); const h = T.raycastFirst(R, THREE.DoubleSide); return h ? h.distance : 1e9; }, a0 = Math.random() * 6.283, y1 = Math.random() * 6.283;
+  const R = new THREE.Ray(), D = new THREE.Vector3(0, -1, 0), T = collider.boundsTree, hit = (x, y, z, dx, dy, dz) => { R.origin.set(x, y, z); R.direction.set(dx, dy, dz); const h = T.raycastFirst(R, THREE.DoubleSide); return h ? h.distance : 1e9; }, a0 = zufall() * 6.283, y1 = zufall() * 6.283;
   for (const r of [0.45, 0.65, 0.9, 1.2, 1.6]) for (let k = 0; k < 10; k++) {
     const a = a0 + k * 0.6283, x = b[0] + Math.cos(a) * r, z = b[2] + Math.sin(a) * r, y = b[1] + 0.45, d = hit(x, y, z, 0, -1, 0); if (d < 0.38 || d > 0.56) continue; const fy = y - d;
     if (hit(b[0], fy + 0.16, b[2], Math.cos(a), 0, Math.sin(a)) < r + 0.1 || hit(x, fy + 0.02, z, 0, 1, 0) < 0.9) continue;
