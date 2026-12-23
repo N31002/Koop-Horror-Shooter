@@ -14,20 +14,39 @@ const ZCUT = { Attack: ['Attack', 0.35, 1.75], Attack3: ['Attack3', 0.5, 2.3], P
 const ZATK = { AttackL1: [1.2, 0.35, 0.95, 4], AttackL2: [1.2, 0.4, 0.95, 4], AttackL3: [1.2, 0.52, 0.98, 4], AttackR1: [1.2, 0.33, 0.95, 4], AttackR2: [1.2, 0.33, 0.95, 4], AttackR3: [1.2, 0.33, 0.95, 4], AttackBite: [1.4, 0.54, 1, 6], BerserkAttack: [1.5, 0.5, 1.2, 6],
   AttackDestroyLow1: [1.4, 0.4, 0.92, 4], AttackDestroyLow2: [1.4, 0.55, 0.92, 4], CrawlAttackL: [1.2, 0.5, 0.82, 4], CrawlAttackR: [1.2, 0.58, 0.82, 4],
   Attack: [1.6, 0.45, 0.87, 4], Attack2: [1.2, 0.36, 0.85, 4], Attack3: [2, 0.48, 0.9, 5], Punch2: [1.5, 0.45, 1.05, 4], Kick: [1.3, 0.44, 1.05, 4], Kick2: [1.4, 0.46, 1.03, 5], Headbutt: [1.5, 0.47, 1.05, 4], NeckBite: [2, 0.55, 1.33, 6], Bite2: [1.9, 0.42, 1.05, 4] };
-const ZHITS = ['AttackL1', 'AttackL2', 'AttackL3', 'AttackR1', 'AttackR2', 'AttackR3', 'AttackL1', 'AttackR2', 'AttackBite', 'BerserkAttack', 'Attack', 'Attack2', 'Attack3', 'Punch2', 'Kick', 'Kick2', 'Headbutt', 'NeckBite'];
 // Natürliches Tempo der Gangarten in m/s: danach richtet sich die Abspielgeschwindigkeit, damit die Füße nicht rutschen. Die neuen bringen ihr Tempo selbst mit (v).
-const ZGAIT = { RunOld: 2.65, RunCrawl: 1.97, WalkOld1: 0.29, WalkOld2: 0.48, WalkOld3: 0.29, CrawlOld: 0.37 }, ZIDLE = ['Idle1', 'LookIdle1', 'LookIdle2', 'LookIdle3', 'LookIdle1m', 'LookIdle2m', 'LookIdle3m', 'Idle', 'Idle2', 'Idle3', 'Idle4', 'Idle5', 'Idle6'], ZUP = /^Idle[56]$/, ZLOW = /^(Crawl|RunCrawl|Bite|Bite2|BiteUp|StandUp|Stumble$|Injury[LR]LegDestroy)/;
+const ZGAIT = { RunOld: 2.65, RunCrawl: 1.97, WalkOld1: 0.29, WalkOld2: 0.48, WalkOld3: 0.29, CrawlOld: 0.37, CrawlLeftHand: 0.55, CrawlRightHand: 0.55 }, ZUP = /^Idle[56]$/, ZLOW = /^(Crawl|RunCrawl|Bite|Bite2|BiteUp|StandUp|Stumble$|Injury[LR]LegDestroy)/;
 // Lauftempo im Spiel: [von, bis]
 const ZSPEED = { Run1: [3, 3.8], Run2: [2.7, 3.4], Run3: [2.9, 3.6], Run4: [3, 3.8], RunFast1: [3.8, 4.6], RunFast2: [3.8, 4.6], RunFast3: [3.8, 4.5], RunFast4: [3.4, 4.1], Sprint1: [4.6, 5.4], Sprint2: [4.6, 5.4], RunOld: [3.4, 4.4] };
 // zu jeder Gangart das Spiegelbild (Endung m), so wiederholt sich in einer Gruppe nichts
 const ZMIRROR = /^(Run\w+|Sprint\d|Walk\w+|Crawl(1|2|Old|LeftHand|RightHand)|LookIdle\d|Attack[LR]\d|BerserkAttack)$/, zBase = n => n.replace(/m$/, '');
-const zNames = l => [...l, ...l.map(n => n + 'm')], ZRUNS = zNames(Object.keys(ZSPEED)), ZWALKS = zNames(['Walk1', 'Walk2', 'Walk3', 'Walk4', 'WalkSlow1', 'WalkSlow2', 'WalkSlow3', 'WalkSlow4', 'WalkOld1', 'WalkOld2', 'WalkOld3']), ZFASTW = zNames(['WalkFast1', 'WalkFast2', 'WalkFast3', 'WalkFast4']), ZCRAWLS = zNames(['Crawl1', 'Crawl2', 'CrawlLeftHand', 'CrawlRightHand', 'CrawlOld']);
+const ZFOOT = {}, zCyc = n => /^Sprint/.test(n) ? 2 : 1;                       // wann der linke Fuß vorn ist, Doppelschritte je Durchlauf
+const zNames = l => [...l, ...l.map(n => n + 'm')], ZCRAWLS = zNames(['Crawl1', 'Crawl2', 'CrawlLeftHand', 'CrawlRightHand', 'CrawlOld']);
+// Jeder Zombie bekommt einen festen Satz, dessen Körperhaltung zusammenpasst (gemessen an Rücken, Kopf und Armen):
+// i = stehen, w = umherschlurfen, s = anlaufen, r = verfolgen, a = zuschlagen
+const ZFAST = [
+  { i: ['Idle1', 'LookIdle2'], w: 'Walk3', s: 'Run1', r: 'RunFast1', a: ['AttackR1', 'AttackL2', 'AttackR2'] },
+  { i: ['Idle1'], w: 'WalkSlow4', s: 'Run4', r: 'RunFast2', a: ['AttackR3', 'AttackL1', 'AttackR2', 'AttackBite'] },
+  { i: ['Idle1', 'LookIdle2'], w: 'WalkSlow2', s: 'Run4', r: 'RunFast3', a: ['AttackR3', 'AttackR2', 'AttackL1'] },
+  { i: ['Idle', 'Idle3'], w: 'Walk4', s: 'Run4', r: 'RunFast4', a: ['AttackL2', 'AttackR2', 'AttackR1'] },
+  { i: ['Idle', 'Idle3'], w: 'Walk3', s: 'Run3', r: 'RunFast1', a: ['AttackR1', 'AttackL2', 'BerserkAttack', 'Kick'] },
+  { i: ['Idle1', 'LookIdle2'], w: 'WalkSlow1', s: 'Run2', r: 'RunFast2', a: ['AttackL2', 'AttackR2', 'AttackL1'] },
+  { i: ['LookIdle1', 'LookIdle2'], w: 'WalkOld2', s: 'RunOld', r: 'Sprint1', a: ['BerserkAttack', 'Attack3'] },
+  { i: ['LookIdle2', 'Idle4'], w: 'Walk2', s: 'RunOld', r: 'Sprint2', a: ['BerserkAttack', 'Kick', 'Attack3', 'NeckBite'] }];
+const ZSLOW = [
+  { i: ['Idle1', 'LookIdle1'], w: 'WalkSlow3', r: 'WalkFast1', a: ['AttackL1', 'AttackR3', 'AttackBite'] },
+  { i: ['Idle1', 'LookIdle2'], w: 'WalkSlow1', r: 'WalkFast4', a: ['AttackR3', 'AttackL1', 'AttackR2'] },
+  { i: ['LookIdle1', 'LookIdle2'], w: 'Walk1', r: 'WalkFast2', a: ['AttackR3', 'AttackL1', 'AttackL3'] },
+  { i: ['LookIdle2', 'LookIdle3', 'Idle2', 'Idle3'], w: 'Walk2', r: 'WalkFast3', a: ['AttackL3', 'AttackR3', 'NeckBite', 'Attack', 'Punch2'] },
+  { i: ['Idle1'], w: 'WalkSlow2', r: 'WalkSlow4', a: ['AttackR2', 'AttackL2', 'AttackR3'] },
+  { i: ['Idle', 'Idle3'], w: 'WalkSlow4', r: 'Walk4', a: ['NeckBite', 'AttackL3', 'Headbutt', 'Attack2'] },
+  { i: ['LookIdle2', 'Idle4', 'Idle5', 'Idle6'], w: 'WalkOld1', r: 'WalkOld2', a: ['Attack3', 'Kick2', 'Headbutt'] }];
 // reihum ziehen statt würfeln: erst wenn alle dran waren, kommt eine Gangart wieder
 const zBags = {}; function zBag(k, l) { let b = zBags[k]; if (!b || !b.length) { b = zBags[k] = l.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } } return b.pop(); }
 function zombieMirror(A) {
   const other = b => b.endsWith('_l') ? b.slice(0, -1) + 'r' : b.endsWith('_r') ? b.slice(0, -1) + 'l' : b;
   for (const n of Object.keys(A)) {
-    const a = A[n]; if (a.v) ZGAIT[n] = a.v; if (!ZMIRROR.test(n)) continue; const o = { d: a.d, n: a.n, q: {}, p: a.p.map((v, i) => i % 3 ? v : -v) };
+    const a = A[n]; if (a.v && !ZGAIT[n]) ZGAIT[n] = a.v; if (a.f !== undefined) { ZFOOT[n] = a.f; ZFOOT[n + 'm'] = (a.f + 0.5) % 1; } if (!ZMIRROR.test(n)) continue; const o = { d: a.d, n: a.n, q: {}, p: a.p.map((v, i) => i % 3 ? v : -v) };
     for (const b in a.q) o.q[b] = a.q[other(b)].map((v, i) => (i & 3) === 1 || (i & 3) === 2 ? -v : v); A[n + 'm'] = o; if (ZGAIT[n]) ZGAIT[n + 'm'] = ZGAIT[n]; if (ZATK[n]) ZATK[n + 'm'] = ZATK[n];
   }
 }
@@ -68,19 +87,22 @@ const attackers = z => { let n = 0; for (const m of monsters) if (m !== z && m.s
 class Zombie extends Monster {
   constructor(kind, pos, opts = {}) {
     super(kind, pos, opts); const c = this.cfg, r = zufall(), h = !!opts.horde;
-    // Gangart: rennen, auf allen vieren hetzen, schlurfen oder kriechen
-    this.gait = r < (h ? 0.8 : 0.62) ? 'run' : r < (h ? 0.88 : 0.7) ? 'four' : r < (h ? 0.95 : 0.9) ? 'slow' : 'crawl';
-    c.walkA = zBag('walk', ZWALKS); c.idle = zBag('idle', ZIDLE);
-    if (this.gait === 'run') { c.runA = zBag('run', ZRUNS); if (!opts.net) c.run = rnd(...ZSPEED[zBase(c.runA)]); }
-    if (this.gait === 'four') { c.runA = 'RunCrawl' + pick(['', 'm']); c.run = rnd(3.6, 4.6); }
-    if (this.gait === 'slow') { c.runA = zBag('fastw', ZFASTW); c.run = ZGAIT[c.runA] * rnd(1.05, 1.35); }
+    // Schnelle (rennen, auf allen vieren hetzen) und langsame (schlurfen, kriechen)
+    this.gait = r < (h ? 0.55 : 0.42) ? 'run' : r < (h ? 0.62 : 0.48) ? 'four' : r < (h ? 0.96 : 0.92) ? 'slow' : 'crawl';
+    const fast = this.gait === 'run' || this.gait === 'four', S = zBag(fast ? 'fast' : 'slow', fast ? ZFAST : ZSLOW), M = zufall() < 0.5, side = n => M && ZMIRROR.test(n) ? n + 'm' : n;
+    this.idles = S.i.map(side); this.hitsA = S.a.map(side); this.fast = fast; c.idle = pick(this.idles); c.walkA = side(S.w); c.runA = side(S.r); c.startA = S.s ? side(S.s) : null;
+    if (this.gait === 'run') c.run = rnd(...ZSPEED[S.r]);
+    if (this.gait === 'four') { c.runA = side('RunCrawl'); c.startA = null; c.run = rnd(3.6, 4.6); }
+    if (this.gait === 'slow') { c.run = ZGAIT[c.runA] * (S.r === 'WalkOld2' ? rnd(1.4, 1.6) : rnd(1, 1.2)); c.cool = 0.8; }
+    // Haltung, wenn er in der Verfolgung stehen bleibt
+    c.still = this.gait === 'four' ? 'CrawlIdle' : this.idles[0]; this.spd = this.sm = 0; this.gaitT = 0; this.blockT = 0;
     if (this.gait === 'crawl') this.toCrawl();
-    c.walkRate = this.gait === 'crawl' ? 1 : ZGAIT[c.walkA] > 0.6 ? rnd(0.85, 1.1) : rnd(1.3, 1.6); c.walk = ZGAIT[c.walkA] * c.walkRate; this.act = null; this.pose = '';
+    c.walkRate = this.gait === 'crawl' ? 1 : ZGAIT[c.walkA] > 0.6 ? rnd(0.85, 1.1) : rnd(1.2, 1.5); c.walk = ZGAIT[c.walkA] * c.walkRate; this.act = null; this.pose = '';
     this.horde = !!opts.horde; this.enter = opts.enter || null; this.wpT = 0; this.off0 = rnd(-0.5, 0.5);
     this.model.traverse(o => { if (o.name === 'head') this.headB = o; else if (o.name === 'pelvis') this.pelB = o; else if (o.name === 'neck_01') this.neckB = o; else if (o.name === 'calf_l') this.legL = o; else if (o.name === 'calf_r') this.legR = o; });
     if (this.state !== 'gone') { if (this.horde) this.startChase(); else if (!opts.net) this.settle(); }
   }
-  toCrawl() { const c = this.cfg; this.gait = 'crawl'; c.runA = c.walkA = zBag('crawl', ZCRAWLS); c.idle = 'CrawlIdle'; c.run = Math.max(0.8, ZGAIT[c.runA] * rnd(1.2, 1.6)); c.walkRate = 1; c.walk = ZGAIT[c.runA]; }
+  toCrawl() { const c = this.cfg; this.gait = 'crawl'; c.runA = c.walkA = zBag('crawl', ZCRAWLS); c.idle = c.still = 'CrawlIdle'; c.startA = null; c.run = Math.max(0.6, ZGAIT[c.runA] * rnd(1.1, 1.4)); this.fast = false; c.walkRate = 1; c.walk = ZGAIT[c.runA]; }
   // Ausgangslage: liegt am Boden, frisst, krümmt sich oder steht einfach da
   settle() {
     const r = zufall(), c = this.cfg; this.cur = null;
@@ -92,12 +114,24 @@ class Zombie extends Monster {
     if (this.pose !== 'lie') this.cur.time = rnd(0, 2);
   }
   // jede Schleife an einer anderen Stelle beginnen, sonst laufen alle im Gleichschritt
-  play(name, fade, scale, once) { const v = this.cur; super.play(name, fade, scale, once); if (!once && this.cur && this.cur !== v) this.cur.time = zufall() * this.cur.getClip().duration; }
+  // von einer Gangart in die andere geht es im selben Schritt weiter: linker Fuß bleibt linker Fuß
+  play(name, fade, scale, once) {
+    const v = this.cur, vn = this.an && this.an[0], vt = v ? v.time / v.getClip().duration : 0; super.play(name, fade, scale, once); if (once || !this.cur || this.cur === v) return;
+    const d = this.cur.getClip().duration, a = ZFOOT[vn], b = ZFOOT[name]; this.cur.time = d * (v && a !== undefined && b !== undefined ? ((b + vt * zCyc(vn) - a + 4) / zCyc(name)) % 1 : zufall());
+  }
+  // Gangart passend zum wirklichen Tempo: anlaufen, dann rennen; wer nicht weiterkommt, bleibt stehen, statt auf der Stelle zu laufen
+  pace(dt, neu) {
+    const c = this.cfg, an = this.an ? this.an[0] : ''; this.gaitT -= dt; if (this.sm < 0.25) this.blockT += dt; else if (this.sm > 0.5) this.blockT = 0;
+    let n = c.runA; if (c.startA && this.spd < c.run * (an === c.runA ? 0.5 : 0.68)) n = c.startA; if (this.blockT > 0.45 && !neu) n = c.still;
+    if (n === c.still) { if (an !== n && this.gaitT <= 0) { this.play(n, 0.3, 1); this.gaitT = 0.35; } return; }
+    const g = n === an || neu || this.gaitT <= 0 ? n : an, v = Math.max(neu && this.fast ? 1.2 : 0, this.enter ? this.sm : Math.min(this.spd, this.sm + 0.9)); if (!ZGAIT[g]) return; if (g !== an) this.gaitT = 0.35;
+    this.play(g, neu ? 0.22 : 0.3, THREE.MathUtils.clamp(v / ZGAIT[g], 0.6, g.startsWith('RunCrawl') ? 2.2 : 1.6));
+  }
   low() { return ZLOW.test(this.an ? this.an[0] : ''); }
   hitCenter(out) { return this.low() ? out.set(this.pos.x, this.pos.y + 0.4, this.pos.z) : super.hitCenter(out); }
   // stehen bleiben: anders dastehen, sich aufrichten oder am Boden etwas fressen
   rest(walked) {
-    const c = this.cfg; if (this.gait === 'crawl') return this.play(c.idle, 0.4, rnd(0.6, 1)); const up = this.an && ZUP.test(this.an[0]), idle = () => this.play(c.idle, 0.4, 0.9); c.idle = zBag('idle', ZIDLE);
+    const c = this.cfg; if (this.gait === 'crawl') return this.play(c.idle, 0.4, rnd(0.6, 1)); const up = this.an && ZUP.test(this.an[0]), idle = () => this.play(c.idle, 0.4, 0.9); c.idle = pick(this.idles);
     if (zufall() < 0.3 && !up) return this.doAct(pick(['LookF', 'LookL', 'LookR']), rnd(0.9, 1.2), idle, { fade: 0.35 });
     if (!walked && zufall() < 0.15) { this.waitT = 9; return this.doAct('Bite', 1, idle, { fade: 0.35 }); }
     if (ZUP.test(c.idle) && !up) { this.waitT = 9; return this.doAct('Trans2', 1.2, idle, { fade: 0.4 }); }
@@ -110,12 +144,13 @@ class Zombie extends Monster {
     const p = this.pose; this.pose = ''; this.state = 'chase'; this.t = 0; this.lostT = 0; const go = () => this.startChase();
     if (p === 'lie') return this.doAct(this.riseA, { StandUp: 1.7, StandUp2: 2.1, StandUp3: 1.9 }[this.riseA], go, { fade: 0 });
     if (p === 'feed') return this.doAct('BiteUp', 1.7, go);
-    if (this.gait !== 'crawl' && !this.stun) { if (this.an && ZUP.test(this.an[0])) return this.doAct('Trans', 1.6, go); if (first && zufall() < 0.35) return this.doAct('Scream', 1.6, go); }
+    if (this.gait !== 'crawl' && !this.stun) { if (this.an && ZUP.test(this.an[0])) return this.doAct('Trans', 1.6, go); if (first && zufall() < (this.fast ? 0.35 : 0.1)) return this.doAct('Scream', 1.6, go); }
     go();
   }
   // hinfallen und wieder hochkommen
   fall(v = 0) { this.state = 'chase'; this.t = 0; this.doAct('Stumble', 1.7, () => this.doAct('StandUp3', 1.9, () => this.startChase(), { fade: 0.25 }), { v }); }
-  startChase() { const c = this.cfg; this.act = null; this.pose = ''; this.state = 'chase'; this.t = 0; this.lostT = 0; this.play(c.runA, 0.2, c.run / ZGAIT[c.runA]); }
+  // nah: bleibt zwischen zwei Schlägen vor einem stehen
+  startChase(nah) { const c = this.cfg; this.act = null; this.pose = ''; this.state = 'chase'; this.t = 0; this.lostT = 0; this.blockT = 0; if (this.enter) this.spd = this.sm = c.run; if (nah) { this.blockT = 1; this.spd = this.sm = 0; this.play(c.still, 0.25, 1.15); } else this.pace(0, true); }
   hear(p, r) { if (this.state === 'chase' || this.state === 'attack' || !this.alive()) return; if (this.pos.distanceTo(p) < r * 0.75) this.alert(); }
   // wer einen Spieler sieht, reißt die Nachbarn mit
   alert() {
@@ -151,7 +186,7 @@ class Zombie extends Monster {
   }
   sink(dt) { if (this.state !== 'dead' || !this.act) return; this.mixer.update(dt); this.move(0, dt); this.act.t -= dt; if (this.act.t <= 0) { const f = this.act.then; this.act = null; f(); } }
   follow(target, speed, dt) {
-    const N = navFor(this.pos), pp = target;
+    const N = navFor(this.pos), pp = target; if (this.enter) { this.sm = speed; this.pace(dt); }
     if (this.enter) {                                                        // kommt über die Böschung aus dem Wald
       const d = this.face(this.enter, dt, 9), e = this.enter; this.pos.x += Math.sin(this.dir) * speed * dt; this.pos.z += Math.cos(this.dir) * speed * dt; const g = groundY(this.pos.x, this.pos.z); this.pos.y += (g - this.pos.y) * Math.min(1, dt * 14); this.vel.set(0, 0, 0);
       if (Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 0.6) { this.pos.y = Math.max(this.pos.y, g); this.enter = null; } return false;
@@ -174,10 +209,11 @@ class Zombie extends Monster {
         this.wp = best;
       }
     }
-    const turn = this.face(this.wp || pp, dt, speed > 3 ? 10 : 4), x = this.pos.x, z = this.pos.z; this.move(turn > 1.3 ? speed * 0.35 : speed, dt);
+    const turn = this.face(this.wp || pp, dt, speed > 3 ? 10 : 4), x = this.pos.x, z = this.pos.z; const want = turn > 1.3 ? speed * 0.35 : !this.wp && distY(pp, this.pos) < 1 ? 0 : speed; this.spd += THREE.MathUtils.clamp(want - this.spd, -9 * dt, 5.5 * dt); speed = this.spd; this.move(speed, dt);
     // Abstand halten, sonst stehen alle in einem Punkt
     for (const m of monsters) { if (m === this || !m.cfg.z || !m.alive()) continue; const dx = this.pos.x - m.pos.x, dz = this.pos.z - m.pos.z, d = dx * dx + dz * dz; if (d < 0.5 && d > 1e-5) { const l = Math.sqrt(d), k = (0.71 - l) * Math.min(1, dt * 6) / l; this.pos.x += dx * k; this.pos.z += dz * k; } }
-    if (Math.hypot(this.pos.x - x, this.pos.z - z) < speed * dt * 0.2) { this.stuckT += dt; if (this.stuckT > 0.7) { this.stuckT = 0; this.dir += rnd(-1.6, 1.6); this.wpT = 0.3; } } else this.stuckT = Math.max(0, this.stuckT - dt);
+    const way = Math.hypot(this.pos.x - x, this.pos.z - z); this.sm += (Math.min(way / Math.max(dt, 1e-3), 6) - this.sm) * Math.min(1, dt * 8); this.pace(dt);
+    if (way < speed * dt * 0.2) { this.stuckT += dt; if (this.stuckT > 0.7) { this.stuckT = 0; this.dir += rnd(-1.6, 1.6); this.wpT = 0.3; } } else this.stuckT = Math.max(0, this.stuckT - dt);
     return false;
   }
   update(dt) {
@@ -186,22 +222,22 @@ class Zombie extends Monster {
     doorPush(this, dt);
     // hämmert auf die geschlossene Tür ein
     if (this.doorT > 0) { this.doorT -= dt; if (this.state === 'chase' && !this.act && !(this.stun > 0)) { if (this.gait !== 'crawl' && this.gait !== 'four') { this.doorA = (this.doorA || 0) - dt; if (this.doorA <= 0) { const n = 'AttackDestroy' + (1 + (zufall() * 4 | 0)); this.play(n, 0.15, 1.35, true); this.doorA = this.cur.getClip().duration / 1.35; } } this.move(0, dt); if (this.doorT <= 0) { this.doorA = 0; this.startChase(); } return; } }
-    if (this.act) { const a = this.act; a.t -= dt; a.v *= Math.exp(-dt * 2.5); if (a.turn) { this.dir += a.turn * dt; this.group.rotation.y = this.dir; } this.move(a.v, dt); if (a.t <= 0) { this.act = null; a.then(); } return; }
-    if (this.stun > 0) { this.move(0, dt); this.wasStun = true; return; }
+    if (this.act) { const a = this.act; a.t -= dt; a.v *= Math.exp(-dt * 2.5); if (a.turn) { this.dir += a.turn * dt; this.group.rotation.y = this.dir; } this.spd = this.sm = a.v; this.move(a.v, dt); if (a.t <= 0) { this.act = null; a.then(); } return; }
+    if (this.stun > 0) { this.spd = this.sm = 0; this.move(0, dt); this.wasStun = true; return; }
     if (this.wasStun) { this.wasStun = false; if (this.state === 'idle') this.play(c.idle, 0.2, 0.9); else this.startChase(); }
     switch (this.state) {
       case 'chase':
-        { const L = this.lure = lureFor(this); if (L) { this.lostT = 0; if (L.p.distanceTo(this.pos) < 1.2) { this.face(L.p, dt); this.move(0, dt); if (this.gait === 'run' && this.an[0] !== 'Agony') this.play('Agony', 0.2, 1.3); } else { if (this.an && this.an[0] !== c.runA) this.play(c.runA, 0.2, c.run / ZGAIT[c.runA]); this.follow(L.p, c.run * 1.1, dt); } return; } if (this.an && this.an[0] === 'Agony') this.startChase(); }
-        if (this.blind) { this.move(0, dt); return; } this.follow(pp, c.run, dt);
+        { const L = this.lure = lureFor(this); if (L) { this.lostT = 0; if (L.p.distanceTo(this.pos) < 1.2) { this.face(L.p, dt); this.move(0, dt); if (this.gait === 'run' && this.an[0] !== 'Agony') this.play('Agony', 0.2, 1.3); } else { if (this.an && this.an[0] === 'Agony') this.startChase(); this.follow(L.p, c.run * 1.1, dt); } return; } if (this.an && this.an[0] === 'Agony') this.startChase(); }
+        if (this.blind) { this.spd = this.sm = 0; this.pace(dt); this.move(0, dt); return; } this.follow(pp, c.run, dt);
         if (this.gait === 'run' && !this.enter && dist > 6 && dist < 25 && zufall() < dt * 0.018) return this.fall(c.run);          // stolpert im Lauf
-        if (!this.enter && dist < c.range && dy < 1.5 && this.cool <= 0 && attackers(this) < 5) { this.state = 'attack'; this.t = 0; this.hitDone = false; const n = this.gait === 'crawl' ? pick(['CrawlAttackL', 'CrawlAttackR']) : this.gait === 'four' ? 'Bite2' : pp === player.pos && (player.down || player.crouch) && zufall() < 0.7 ? pick(['AttackDestroyLow1', 'AttackDestroyLow2']) : /^Sprint/.test(c.runA) && zufall() < 0.5 ? pick(['BerserkAttack', 'BerserkAttackm']) : zBag('hits', ZHITS); this.atk = ZATK[n]; this.play(n, 0.1, this.atk[0], true); }
+        if (!this.enter && dist < c.range && dy < 1.5 && this.cool <= 0 && attackers(this) < 5) { this.state = 'attack'; this.t = 0; this.hitDone = false; const n = this.gait === 'crawl' ? pick(['CrawlAttackL', 'CrawlAttackR']) : this.gait === 'four' ? 'Bite2' : pp === player.pos && (player.down || player.crouch) && zufall() < 0.7 ? pick(['AttackDestroyLow1', 'AttackDestroyLow2']) : pick(this.hitsA), q = this.gait === 'slow' ? 0.82 : 1, A = ZATK[n]; this.atk = [A[0] * q, A[1] / q, A[2] / q, A[3]]; this.play(n, 0.16, this.atk[0], true); }
         // abgehängt oder unerreichbar: verschwindet, wenn niemand hinsieht
         this.lostT = dist > 45 || this.far >= 1e9 ? this.lostT + dt : 0; if (this.lostT > 10 && (dist > 60 || blocked(camera.position, this.hitCenter(_h1)))) this.remove();
         return;
       case 'attack':
-        this.face(pp, dt, 6); this.move(this.t < this.atk[1] ? Math.min(1.4, c.run) : 0, dt);
+        this.face(pp, dt, 6); this.spd += THREE.MathUtils.clamp((this.t < this.atk[1] && dist > 0.95 ? Math.min(1.2, c.run) : 0) - this.spd, -11 * dt, 5 * dt); this.sm = this.spd; this.move(dist > 0.8 ? this.spd : 0, dt);
         if (!this.hitDone && this.t > this.atk[1]) { this.hitDone = true; if (dist < c.range + 0.45 && dy < 1.5) hurtPlayer(this.atk[3], c.why, this.kind, this); }
-        if (this.t > this.atk[2]) { this.startChase(); this.cool = c.cool * rnd(0.7, 1.6); }
+        if (this.t > this.atk[2]) { this.startChase(dist < 1.35 && dy < 1.5); this.cool = c.cool * rnd(0.7, 1.6); }
         return;
       default:
         this.senseT = (this.senseT || rnd(0, 0.4)) - dt; if (this.senseT <= 0) { this.senseT = 0.35; if (!this.blind && (this.pose === 'lie' || this.pose === 'feed' ? dist < (player.crouch ? 2 : 4.2) && dy < 2 : dist < 2.2 && dy < 2 || this.sees())) return this.alert(); }
