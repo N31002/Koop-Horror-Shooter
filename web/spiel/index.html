@@ -72,7 +72,7 @@ body.scaring #view{filter:contrast(1.5) saturate(1.5)}
 
 /* Menüs */
 .layer.menu{align-items:flex-start;justify-content:center;text-align:left;padding:6vh 8vw;background:linear-gradient(90deg,#030304f2 0,#030304d9 34%,#03030440 70%,transparent)}
-#pause.menu,#opts.menu,#ctrl.menu,#confirm.menu{background:linear-gradient(90deg,#030304f5 0,#030304e0 40%,#03030499)}
+#maps.menu,#pause.menu,#opts.menu,#ctrl.menu,#confirm.menu{background:linear-gradient(90deg,#030304f5 0,#030304e0 40%,#03030499)}
 .mpanel{max-width:440px;width:100%}
 .mpanel.wide{max-width:620px}
 .mpanel h1{font-size:clamp(48px,8vw,92px);letter-spacing:.08em}
@@ -81,6 +81,9 @@ body.scaring #view{filter:contrast(1.5) saturate(1.5)}
 .mbtns{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:30px}
 .mbtns button{text-align:left;white-space:nowrap;background:none;border-radius:0;padding:8px 0 8px 18px;font:500 clamp(22px,2.6vw,28px) Oswald,sans-serif;letter-spacing:.08em;color:#bdb6a6;border-left:3px solid transparent;text-transform:uppercase;transition:color .15s,border-color .15s,padding .15s}
 .mbtns button:hover,.mbtns button:focus-visible{color:#fff;border-left-color:var(--blood);padding-left:26px;outline:none}
+#maps.menu{overflow:auto;justify-content:safe center}#maps .sub{margin:0 0 14px}#maps h2{margin-bottom:8px}#maplist{margin-bottom:16px}#maplist button{padding-top:5px;padding-bottom:5px}
+.mbtns .hier{color:#f3ead8;border-left-color:var(--blood)}
+.mbtns .hier::after{content:' · hier';font-size:.65em;color:#a49d8e}
 .mbtns #go,.mbtns #resume{color:#f3ead8}
 .mpanel .keys{margin:0 0 28px;max-width:none}
 .mpanel .btns{justify-content:flex-start}
@@ -172,6 +175,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <p class="sub" id="pausewhere">Kapitel 1</p>
     <nav class="mbtns">
       <button id="resume">Weiter</button>
+      <button data-open="maps" id="pmaps">Map wechseln</button>
       <button data-open="opts">Einstellungen</button>
       <button data-open="ctrl">Steuerung</button>
       <button id="pcheck">Vom Checkpoint neu starten</button>
@@ -218,6 +222,15 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
 </div>
 
+<div id="maps" class="layer menu">
+  <div class="mpanel">
+    <h2>Map wechseln</h2>
+    <p class="sub">Du startest am Anfang der Map. Waffen und Fortschritt bleiben. Im Spiel springt [M] zur nächsten Map.</p>
+    <nav class="mbtns" id="maplist"></nav>
+    <div class="btns"><button class="back">Zurück</button></div>
+  </div>
+</div>
+
 <div id="ctrl" class="layer menu">
   <div class="mpanel wide">
     <h2>Steuerung</h2>
@@ -231,6 +244,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
       <b>1 / 2 / 3</b><span>Lange Waffe oder Nahkampf / Pistole / Fäuste</span>
       <b>Q / Mausrad</b><span>Waffe wechseln</span>
       <b>G</b><span>Waffe fallen lassen</span>
+      <b>M</b><span>Nächste Map (nur allein)</span>
       <b>Linke Maustaste</b><span>Zuschlagen / Schießen (gedrückt halten = Dauerfeuer)</span>
       <b>X / Mausrad drücken</b><span>Zielen (Kimme und Korn oder Zielfernrohr)</span>
       <b>I</b><span>Waffe ansehen</span>

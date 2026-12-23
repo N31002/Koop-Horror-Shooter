@@ -104,7 +104,8 @@ function layWeapon(w, p, yaw, fn) {
 }
 // Verteilung: jede Waffe liegt garantiert irgendwo, neben Vorräten in Räumen und Verstecken. Welche wo liegt, wechselt mit jedem Spiel.
 const WPLACE = {
-  yard: ['bat', 'wrench', 'bigwrench', 'hammer', 'sledge', 'pipe', 'shovel', 'saw', 'driver', 'beretta', 'mk1', 'sawed', 'mag7', 'tec9', 'victor'],
+  yard: ['bat', 'wrench', 'bigwrench', 'hammer', 'sledge', 'pipe', 'shovel', 'saw', 'driver', 'beretta', 'mk1', 'sawed', 'mag7', 'tec9', 'victor',
+    'usp', 'p50', 'r8', 'rifle', 'm4', 'famas', 'galil', 'aug', 'sg553', 'm249', 'awp', 'xm'],   // zum Ausprobieren: im Industriegebiet liegt jede Schusswaffe (die Glock kommt aus dem Versteck)
   forest: ['machete', 'sickle', 'pickaxe', 'spikebat', 'fish', 'cross', 'usp', 'm4', 'awp'],
   bunker: ['mallet', 'sawclub', 'r8', 'p50', 'famas', 'm249'],
   hotel: ['victor', 'cleaver', 'rollpin', 'baguette', 'sword', 'beretta', 'xm', 'galil'],

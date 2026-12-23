@@ -340,6 +340,18 @@ function winChapter() {
     drawStats.h = ''; drawStats(); $('wintxt').innerHTML = 'Der Motor heult auf. Im Rückspiegel bleibt die Stadt zurück –<br>und mit ihr alles, was dort wartet.<br><br>Spielzeit: ' + min + ' Min. · Schwierigkeit: ' + dif().n;
   }, 1500);
 }
+// Zum Testen: direkt an den Anfang einer beliebigen Karte. Fortschritt und Waffen bleiben, der normale Weg geht danach weiter
+const MAPGO = [() => [yard.start, 1.25], () => [V(0, -34), 0], () => [bunker.entry, 0], () => [hotel.start, -Math.PI / 2, W.liftH1], () => [office.start, -Math.PI / 2, W.liftO], () => [metro.start, 0], () => [city.start, city.startYaw]];
+function switchMap(i) {
+  if (MP.on || !flags.started || flags.won || flags.fading || player.hp <= 0) return; const [p, yaw, L] = MAPGO[i]();
+  for (const l of lifts) if (l.then) { l.then = null; l.target = 1; }
+  if (scare) { scareScene.remove(scare.model); scare = null; document.body.classList.remove('scaring'); canvas.style.transform = ''; $('static').style.opacity = 0; post.uniforms.uWarp.value = 0; }
+  fadeOut(() => {
+    if (state === 'dead') return; for (const [f, n] of [['inBunker', 2], ['inOffice', 4], ['inMetro', 5], ['inCity', 6]]) flags[f] = i >= n;
+    player.pos.copy(p); player.yaw = yaw; player.pitch = 0; player.vel.set(0, 0, 0); player.hp = 100; player.shake = 0; safePos = null; zone = zoneAt(p);
+    mapStart(i, p, yaw); if (L) liftArrive(L);
+  }, 450, MAPS[i].name);
+}
 function fadeOut(fn, ms = 1200, txt = '') {
   $('fadetxt').textContent = txt; $('fade').style.opacity = 1; flags.fading = true;
   setTimeout(() => { fn(); setTimeout(() => { $('fade').style.opacity = 0; flags.fading = false; }, 200); }, ms);
@@ -363,9 +375,10 @@ function respawn(fall, reset = !MP.on) {
 let noLock = false, uiOpen = null;
 function setState(s) {
   state = s; if (s !== 'play') { player.trig = false; if (player.aim) setZoom(false); } if (MP.on && s !== 'play') for (const k in keys) keys[k] = false;
-  for (const id of ['loading', 'start', 'pause', 'opts', 'ctrl', 'confirm', 'note', 'keypad', 'dead', 'win', 'mp']) $(id).classList.toggle('on', s === id);
+  for (const id of ['loading', 'start', 'pause', 'opts', 'ctrl', 'maps', 'confirm', 'note', 'keypad', 'dead', 'win', 'mp']) $(id).classList.toggle('on', s === id);
+  if (s === 'pause') $('pmaps').hidden = MP.on; if (s === 'maps') $('maplist').replaceChildren(...MAPS.map((m, i) => { const b = document.createElement('button'); b.textContent = m.name; b.classList.toggle('hier', i === mapIdx); b.onclick = () => { setState('play'); lock(); switchMap(i); }; return b; }));
   if (s === 'pause' && typeof mapIdx === 'number' && MAPS[mapIdx]) $('pausewhere').textContent = 'Kapitel 1 · ' + MAPS[mapIdx].name;
-  document.body.classList.toggle('inmenu', ['start', 'pause', 'opts', 'ctrl', 'confirm', 'mp'].includes(s));
+  document.body.classList.toggle('inmenu', ['start', 'pause', 'opts', 'ctrl', 'maps', 'confirm', 'mp'].includes(s));
   $('hud').classList.toggle('on', s === 'play' || s === 'note' || s === 'keypad');
 }
 function lock() { if (noLock || window.__nolock) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { noLock = true; }); } catch (e) { noLock = true; } }
@@ -399,6 +412,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') cycleWeapon(1);
   for (const w of ORDER) if (e.code === 'Digit' + WEAPONS[w].key) selectWeapon(w);
   if (e.code === 'KeyG' && !e.repeat) dropWeapon();
+  if (e.code === 'KeyM' && !e.repeat) { if (MP.on) message('Die Map wechseln geht nur, wenn du allein spielst.', 3); else switchMap((mapIdx + 1) % MAPS.length); }
   if (e.code === 'KeyE' && focus && !e.repeat) useFocus();
   if (e.code === 'KeyP') { psx = SET.psx = !psx; saveSettings(); resize(); }
   if (e.code === 'Escape' && (noLock || window.__nolock)) setState('pause');
@@ -561,11 +575,11 @@ function updateWorld(dt, t) {
   }
   updateLifts(dt);
   // Finale im Hotel
-  if (finale && live()) {
+  if (finale && mapIdx === 3 && live()) {
     finale.t -= dt;
     if (finale.t <= 0 && !flags.exitOpen) { flags.exitOpen = true; liftOpen(W.liftH2); W.liftH2.lamp.on = 1; W.liftLampH.color.set(0x2aff5a); play('button_1', 1, 1.5); message('<b>Der Aufzug ist da! Rein da und Knopf drücken!</b>', 5); }
     $('timer').textContent = flags.exitOpen ? '' : 'Aufzug: ' + Math.ceil(Math.max(0, finale.t)) + ' s';
-  } else $('timer').textContent = flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : hotelRun.hold > 0 ? 'Gitter offen in ' + Math.ceil(hotelRun.hold) + ' s' : bunkerRun.hold > 0 ? (bunkerRun.stage === 1 ? 'Schott offen in ' : 'Aufzug: ') + Math.ceil(bunkerRun.hold) + ' s' : flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
+  } else $('timer').textContent = mapIdx === 0 && flags.gen && !flags.gateOpen ? 'Tor offen in ' + Math.ceil(Math.max(0, yardRun.hold)) + ' s' : mapIdx === 3 && hotelRun.hold > 0 ? 'Gitter offen in ' + Math.ceil(hotelRun.hold) + ' s' : mapIdx === 2 && bunkerRun.hold > 0 ? (bunkerRun.stage === 1 ? 'Schott offen in ' : 'Aufzug: ') + Math.ceil(bunkerRun.hold) + ' s' : mapIdx === 1 && flags.siren && !flags.bunkerDoor ? 'Bunkertür offen in ' + Math.ceil(Math.max(0, forestRun.hold)) + ' s' : '';
   updateYardRun(dt); updateForestRun(dt); updateBunkerRun(dt); updateHotelRun(dt); updateHorde(dt); cleanCorpses(dt);
   // Kartenwechsel Hof → Wald
   if (mapIdx === 0 && flags.gateOpen && player.pos.z < -33 && mpOnce('M1')) mapStart(1, new THREE.Vector3(0, 0, -30), 0);
@@ -632,7 +646,7 @@ function frame() {
   else { camera.position.set(player.pos.x, player.pos.y + EYE, player.pos.z); camera.rotation.set(player.pitch, player.yaw, 0); camera.getWorldDirection(camDir); }
   mpTick(dt);
   if (state === 'start' || (state === 'mp' && !MP.on) || (state === 'confirm' && !MP.on) || ((state === 'opts' || state === 'ctrl') && menuBack === 'start')) { const sw = Math.sin(t * 0.13); camera.rotation.set(player.pitch + Math.sin(t * 0.21) * 0.03, player.yaw + sw * 0.25, 0); }
-  if (state === 'play' || state === 'start' || state === 'mp' || state === 'pause' || state === 'opts' || state === 'ctrl' || state === 'confirm' || state === 'note' || state === 'keypad') updateWorld(dt, t);
+  if (state === 'play' || state === 'start' || state === 'mp' || state === 'pause' || state === 'opts' || state === 'ctrl' || state === 'maps' || state === 'confirm' || state === 'note' || state === 'keypad') updateWorld(dt, t);
   if (state === 'play' || state === 'note' || state === 'keypad') updateHUD(dt);
   if (state === 'mp' && MP.g && !MP.on) updateStage(dt, t);
   if (window.__camO) { camera.position.set(...__camO.p); camera.rotation.set(...__camO.r, 'YXZ'); camera.far = 400; camera.updateProjectionMatrix(); }
@@ -688,6 +702,6 @@ window.__t = { fire: w => ghFire(w), renderer, fpAmb, fpKey, GH, HOLD, ghInspect
   info: () => { renderer.info.autoReset = false; renderer.info.reset(); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); const r = { ...renderer.info.render }; renderer.info.autoReset = true; return r; },
   world: dt => updateWorld(dt), probe: (x, y, z, dx, dz) => { const r = new THREE.Ray(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, 0, dz).normalize()); const h = collider.boundsTree.raycastFirst(r, THREE.DoubleSide); return h ? [h.point.x.toFixed(2), h.point.z.toFixed(2)].join(',') : 'none'; },
   mstate: () => monsters.filter(m => !m.ghost).map(m => m.kind + ':' + m.state + '@' + m.pos.x.toFixed(1) + ',' + m.pos.z.toFixed(1) + (m.zone !== zone ? '(' + m.zone + ')' : '')).join(' | '),
-  spawn: (k, x, z, o) => new Monster(k, V(x, z), o || {}), goHotel, enterBunker, powerBunker, startFinale, giveWeapon, selectWeapon, arms, GRIP, attachGrip, armsPlay, heal, respawn, H, groundY,
+  spawn: (k, x, z, o) => new Monster(k, V(x, z), o || {}), goHotel, enterBunker, powerBunker, startFinale, switchMap, mapIdx: () => mapIdx, MAPS, giveWeapon, selectWeapon, arms, GRIP, attachGrip, armsPlay, heal, respawn, H, groundY,
   navFree: (x, z) => { const N = navFor(new THREE.Vector3(x, 0, z)); return N ? navFreeAt(N, x, z) : null; },
 };
