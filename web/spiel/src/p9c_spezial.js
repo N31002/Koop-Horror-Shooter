@@ -107,7 +107,7 @@ function updateSpecials(dt) {
     if (m.kind === 'wrapper') {
       if (tick) { m.lit = lampOn(m); if (m.state !== 'idle') for (const L of lamps) if (L.on > 0 && L.p.distanceToSquared(m.pos) < 70) { if (!(L.dead > 0)) playAt(L.p, 'z_eat', 0.4, 3, 1.3); L.dead = Math.max(L.dead || 0, 0.6); } }
       m.lk += ((m.lit ? 1 : 0) - m.lk) * Math.min(1, dt * 7); const k = 0.1 + 0.9 * m.lk; for (const [q, c] of m.mats) q.color.copy(c).multiplyScalar(k); m.glow.material.opacity = 0.85 * (1 - m.lk);
-      if (own) m.cfg.run = m.lit ? 2.7 : 5.5; if (d < 10 && wild) dim = Math.max(dim, 1 - d / 14);
+      if (own) { m.cfg.run = m.lit ? 2.7 : 5.5; m.cfg.runRate = m.lit ? 0.85 : 1.6; if (m.cur && m.an && m.an[0] === m.cfg.runA) m.cur.timeScale = m.cfg.runRate; } if (d < 10 && wild) dim = Math.max(dim, 1 - d / 14);
     } else if (m.kind === 'contort') {
       if (!wild && d > 9 && d < 42 && !player.down) { m.echo = (m.echo ?? rnd(5, 16)) - dt; if (m.echo <= 0) { m.echo = rnd(20, 38); echoCall(m); } }
     } else if (m.kind === 'brute') {

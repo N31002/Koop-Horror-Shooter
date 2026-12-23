@@ -130,18 +130,18 @@ const distY = (a, b) => { const dy = Math.max(0, Math.abs(a.y - b.y) - 1.6); ret
 // ================================================================ KREATUREN
 const monsters = [];
 const MCFG = {
-  hound: { h: 0.95, radius: 0.42, hitR: 0.75, hp: 4, walk: 1.4, run: 6.4, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack_Shred'], death: 'Death', hit: 'Hit', alertA: 'Idle_Sniff',
-    walkRate: 1.1, runRate: 1.75, range: 1.8, hitT: 0.38, endT: 0.9, dmg: 13, cool: 0.5, sight: 22, voices: ['dog_hybrid_1', 'monster_mx_1'], roar: 'dog_hybrid_1', why: 'Der Spürer hat dich zerfetzt.' },
-  wrapper: { h: 1.95, radius: 0.4, hitR: 0.6, hp: 7, walk: 1.2, run: 5.1, idle: 'Idle_Watchful', walkA: 'Walk_Nervous', runA: 'Run_Frantic', atk: ['Attack_Lunge'], scream: 'Scream.lol',
-    walkRate: 1, runRate: 1.3, range: 1.75, hitT: 0.35, endT: 0.85, dmg: 22, cool: 0.5, sight: 17, voices: ['monster_2', 'unknown_entity_mx_2'], roar: 'monster_roar_1', why: 'Der Lichtfresser hat dich erwischt.' },
-  contort: { h: 1.5, radius: 0.4, hitR: 0.6, hp: 6, walk: 1.3, run: 5.7, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack'], death: 'Death', hit: 'Hit',
-    walkRate: 1, runRate: 1.45, range: 1.8, hitT: 0.33, endT: 0.85, dmg: 16, cool: 0.45, sight: 19, voices: ['monster_1', 'unknown_entity_1', 'zombie_roar_2'], roar: 'zombie_roar_1', why: 'Das Echo hat dich erwischt.' },
-  brute: { h: 2.6, radius: 0.7, hitR: 1.0, hp: 26, walk: 2.0, run: 4.5, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack_Slam', 'Attack_Swing'], death: 'Death',
-    walkRate: 1.2, runRate: 1.1, range: 2.6, hitT: 0.65, endT: 1.4, dmg: 34, cool: 0.8, stunMul: 0.3, sight: 30, voices: ['monster_2', 'daemon_roar_1'], roar: 'daemon_roar_1', steps: 0.5, why: 'Der Wärter hat dich zerquetscht.' },
-  weaver: { h: 2.2, radius: 0.45, hitR: 0.6, hp: 7, walk: 1.2, run: 4.6, idle: 'Idle_Listen', hang: 'Idle_Hang', walkA: 'Walk', runA: 'Run', atk: ['Attack'], death: 'Death', hit: 'Hit',
-    walkRate: 1, runRate: 1.1, range: 1.9, hitT: 0.5, endT: 1.05, dmg: 22, cool: 0.6, sight: 16, voices: ['unknown_entity_1', 'monster_1'], roar: 'monster_roar_2', why: 'Die Weberin hat dich eingesponnen.' },
-  dragger: { h: 2.2, radius: 0.5, hitR: 0.7, hp: 12, walk: 1.0, run: 3.4, idle: 'Idle_01', walkA: 'Walk', runA: 'Walk', atk: ['Attack'], death: 'Death', hit: 'Hit',
-    walkRate: 1, runRate: 2.3, range: 2.0, hitT: 0.6, endT: 1.2, dmg: 28, cool: 0.8, sight: 18, voices: ['unknown_entity_distant_1', 'unknown_entity_mx_3'], roar: 'monster_roar_1', why: 'Der Fesselmann hat dich geholt.' },
+  hound: { h: 0.95, radius: 0.42, hitR: 0.75, hp: 4, walk: 0.9, run: 6.4, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack_Shred'], death: 'Death', hit: 'Hit', alertA: 'Idle_Sniff',
+    walkRate: 2, runRate: 2.1, range: 1.8, hitT: 0.38, endT: 0.9, dmg: 13, cool: 0.5, sight: 22, voices: ['dog_hybrid_1', 'monster_mx_1'], roar: 'dog_hybrid_1', why: 'Der Spürer hat dich zerfetzt.' },
+  wrapper: { h: 1.95, radius: 0.4, hitR: 0.6, hp: 7, walk: 0.75, run: 5.1, idle: 'Idle_Watchful', walkA: 'Walk_Nervous', runA: 'Run_Frantic', atk: ['Attack_Lunge'], scream: 'Scream.lol',
+    walkRate: 2, runRate: 1.6, range: 1.75, hitT: 0.35, endT: 0.85, dmg: 22, cool: 0.5, sight: 17, voices: ['monster_2', 'unknown_entity_mx_2'], roar: 'monster_roar_1', why: 'Der Lichtfresser hat dich erwischt.', hits: ['N_InjuryBodyHit1', 'N_InjuryBodyHit3'] },
+  contort: { h: 1.5, radius: 0.4, hitR: 0.6, hp: 6, walk: 1.1, run: 5.7, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack'], death: 'Death', hit: 'Hit',
+    walkRate: 1.8, runRate: 2.1, range: 1.8, hitT: 0.33, endT: 0.85, dmg: 16, cool: 0.45, sight: 19, voices: ['monster_1', 'unknown_entity_1', 'zombie_roar_2'], roar: 'zombie_roar_1', why: 'Das Echo hat dich erwischt.' },
+  brute: { h: 2.6, radius: 0.7, hitR: 1.0, hp: 26, walk: 1.3, run: 4.5, idle: 'Idle', walkA: 'Walk', runA: 'Run', atk: ['Attack_Slam', 'Attack_Swing'], death: 'Death',
+    walkRate: 1.6, runRate: 1.23, range: 2.6, hitT: 0.65, endT: 1.4, dmg: 34, cool: 0.8, stunMul: 0.3, sight: 30, voices: ['monster_2', 'daemon_roar_1'], roar: 'daemon_roar_1', steps: 0.5, why: 'Der Wärter hat dich zerquetscht.', hits: ['Hit', 'N_InjuryBodyHit1', 'N_InjuryBodyHit3'] },
+  weaver: { h: 2.2, radius: 0.45, hitR: 0.6, hp: 7, walk: 0.8, run: 4.6, idle: 'Idle_Listen', hang: 'Idle_Hang', walkA: 'Walk', runA: 'N_Sprint1', atk: ['Attack', 'N_AttackL1', 'N_AttackR1', 'N_BerserkAttack'], death: 'Death', hit: 'Hit',
+    walkRate: 1.5, runRate: 0.95, range: 1.9, hitT: 0.5, endT: 1.05, dmg: 22, cool: 0.6, sight: 16, voices: ['unknown_entity_1', 'monster_1'], roar: 'monster_roar_2', why: 'Die Weberin hat dich eingesponnen.', hits: ['Hit', 'N_InjuryBodyHit1', 'N_InjuryBodyHit3', 'N_InjuryLArmHit3'], at: { '*': [0.5, 1.05], N_AttackL1: [1.1, 0.42, 1.1], N_AttackR1: [1.1, 0.35, 1.1], N_BerserkAttack: [1.3, 0.57, 1.4] } },
+  dragger: { h: 2.2, radius: 0.5, hitR: 0.7, hp: 12, walk: 0.85, run: 3.4, idle: 'Idle_01', walkA: 'Walk', runA: 'N_Run1', atk: ['Attack', 'N_AttackL1', 'N_AttackR1', 'N_BerserkAttack'], death: 'Death', hit: 'Hit',
+    walkRate: 1.35, runRate: 1, range: 2.0, hitT: 0.6, endT: 1.2, dmg: 28, cool: 0.8, sight: 18, voices: ['unknown_entity_distant_1', 'unknown_entity_mx_3'], roar: 'monster_roar_1', why: 'Der Fesselmann hat dich geholt.', hits: ['Hit', 'N_InjuryBodyHit1', 'N_InjuryBodyHit3', 'N_InjuryLArmHit3'], at: { '*': [0.6, 1.2], N_AttackL1: [1, 0.46, 1.25], N_AttackR1: [1, 0.4, 1.25], N_BerserkAttack: [1.2, 0.62, 1.55] } },
   doll: { h: 0.75, radius: 0.25, hitR: 0.35, hp: 3, idle: 'Idle', walkA: 'Walk', runA: 'Walk', atk: [], sight: 30, dmg: 15, why: 'Die Puppe war schneller.' },
 };
 const _v = new THREE.Vector3(), _eye = new THREE.Vector3();
@@ -233,7 +233,7 @@ class Monster {
     if (this.kind === 'doll') { this.damage(1); return; }
     this.knock(dir, 5.6); play3D(this.group, sv('h_fist'), 1, 3); if (this.state === 'hang') { this.alert(); return; }
     if (this.state !== 'chase') { this.state = 'chase'; this.t = 0; this.lostT = 0; } this.last.copy(player.pos); this.cool = Math.max(this.cool, 0.5); this.stagger(this.kind === 'brute' ? 0.9 : 0.95);
-    if (this.cfg.hit) this.play(this.cfg.hit, 0.05, 1.1, true); else this.play(this.cfg.idle, 0.1, 1.6); this.wasStun = true;
+    const hA = this.cfg.hits ? pick(this.cfg.hits) : this.cfg.hit; if (hA) this.play(hA, 0.05, 1.1, true); else this.play(this.cfg.idle, 0.1, 1.6); this.wasStun = true;
   }
   damage(n, shot, dir, power = 2) {
     if (!this.alive() || this.ghost) return; if (netHit(this, n, shot, dir, power)) return;
@@ -242,7 +242,7 @@ class Monster {
     spawnBlood(this.hitCenter(new THREE.Vector3()));
     if (this.hp <= 0) return this.die();
     this.stun = Math.max(this.stun, 0.28 * (this.cfg.stunMul ?? 1));
-    if (this.cfg.hit && this.state !== 'attack') { this.play(this.cfg.hit, 0.05, 1.3, true); this.wasStun = true; }
+    const hA = this.cfg.hits ? pick(this.cfg.hits) : this.cfg.hit; if (hA && this.state !== 'attack') { this.play(hA, 0.05, 1.3, true); this.wasStun = true; }
     if (this.state !== 'chase' && this.state !== 'attack') { if (this.state === 'hang') this.alert(); else { this.state = 'idle'; this.alert(); } }
   }
   die() {
@@ -335,7 +335,7 @@ class Monster {
         const target = this.seen ? pp : this.last;
         this.follow(target, c.run, dt, 0.45);
         if (c.steps) { this.stepT = (this.stepT || 0) - dt; if (this.stepT < 0) { this.stepT = c.steps; play3D(this.group, 'blunt_hit_body', 0.6, 5, 0.6); if (dist < 12) player.shake = Math.max(player.shake, 0.14); } }
-        if (!this.blind && dist < c.range && this.cool <= 0 && Math.abs(pp.y - this.pos.y) < 1.6) { this.state = 'attack'; this.t = 0; this.hitDone = false; this.play(pick(c.atk), 0.06, 1.15, true); }
+        if (!this.blind && dist < c.range && this.cool <= 0 && Math.abs(pp.y - this.pos.y) < 1.6) { this.state = 'attack'; this.t = 0; this.hitDone = false; const n = pick(c.atk), A = c.at && c.at[n]; if (c.at) [c.hitT, c.endT] = A ? [A[1], A[2]] : c.at['*']; this.play(n, 0.06, A ? A[0] : 1.15, true); }
         if (!this.seen) { this.lostT += dt; if (this.lostT > 7) { this.state = 'search'; this.play(c.walkA, 0.3, c.walkRate * 1.3); this.path = null; } }
         return;
       }

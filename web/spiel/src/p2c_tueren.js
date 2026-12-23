@@ -118,7 +118,7 @@ function doorPush(m, dt) {
   if (m.ghost || m.climb || m.enter || m.state === 'idle' || m.state === 'hang') return;
   for (const d of doorsNear(m.pos.x, m.pos.z)) {
     if (d.target || d.open > 0.5 || !doorIn(d, m.pos, Math.min(m.cfg.radius, 0.5) + 0.3)) continue; const n = d.alongX ? [0, Math.sign(d.z - m.pos.z)] : [Math.sign(d.x - m.pos.x), 0]; if (Math.sin(m.dir) * n[0] + Math.cos(m.dir) * n[1] < 0.45) continue;
-    m.stuckT = 0; const hot = m.state === 'chase' || m.state === 'attack', was = d.bash; d.bash += dt * (hot ? (m.cfg.z ? 1 : 2) : 1.2) + dt * 0.25; d.bashN = (d.bashN || 0) - dt;
+    m.stuckT = 0; if (m.cfg.z) m.doorT = 0.12; const hot = m.state === 'chase' || m.state === 'attack', was = d.bash; d.bash += dt * (hot ? (m.cfg.z ? 1 : 2) : 1.2) + dt * 0.25; d.bashN = (d.bashN || 0) - dt;
     if (hot && d.bashN <= 0) { d.bashN = rnd(0.35, 0.6); d.shake = 0.3; playAt(_dp.set(d.x, d.y + 1.2, d.z).clone(), dKind(d) === 'holz' ? 'blunt_hit_body' : 'blunt_hit_metal', 0.9, 4, rnd(0.55, 0.75)); }
     if (d.bash > (hot ? 3.4 : 1.4)) doorOpen(d, m.pos, hot); return;
   }
