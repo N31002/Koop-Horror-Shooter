@@ -166,7 +166,7 @@ const shotRay = new THREE.Ray();
 function setZoom(on) { const W = WEAPONS[player.weapon]; player.aim = !!(on && (W.zoom || GH.w) && !player.down && player.reloading <= 0); player.zoom = player.aim ? W.zoom || (isLong(player.weapon) ? 1.35 : 1.2) : 1; $('scope').classList.toggle('on', player.aim && !!W.zoom); $('cross').style.visibility = player.aim ? 'hidden' : ''; }
 // Ein Strahl: alle Gegner bis zur Wand, nach Entfernung
 function castShot(dir, wallMax = 1e9) {
-  shotRay.origin.copy(camera.position); shotRay.direction.copy(dir); const wall = collider.boundsTree.raycastFirst(shotRay, THREE.DoubleSide), wallD = Math.min(wall ? wall.distance : 1e9, wallMax), l = [];
+  shotRay.origin.copy(camera.position); shotRay.direction.copy(dir); const wall = castWorld(shotRay), wallD = Math.min(wall ? wall.distance : 1e9, wallMax), l = [];
   for (const c of monsters) {
     if (!c.alive() || c.ghost) continue;
     if (c.rayHit) { const h = c.rayHit(shotRay); if (h && h.d < wallD) l.push({ c, d: h.d, head: h.head }); continue; }
@@ -189,7 +189,7 @@ function shoot(w) {
     const a = rnd(0, 6.283), r = spr * Math.sqrt(zufall()); shotDir.copy(camDir).addScaledVector(rgt, Math.cos(a) * r).addScaledVector(upv, Math.sin(a) * r).normalize();
     const H = castShot(shotDir), n = 1 + (W.pierce || 0), hit = H.l.slice(0, n), stop = H.l.length >= n ? hit[n - 1].d + 0.4 : H.wallD; ends.push(shotRay.origin.clone().addScaledVector(shotDir, Math.min(60, stop)));
     shootThreads(shotRay, Math.min(H.wallD, 60)); shootBodies(shotRay, Math.min(H.wallD, stop < H.wallD ? stop + 1 : 60), (W.pel ? 6 : 13 + W.kick * 8));
-    if (H.wall && stop >= H.wallD) { const nn = H.wall.face.normal.clone(); if (nn.dot(shotDir) > 0) nn.negate(); fxImpact(H.wall.point.clone(), nn, shotDir.clone(), W.pel ? 0.45 : 1, sparks++ === 0); }
+    if (H.wall && stop >= H.wallD) { const nn = H.wall.face.normal.clone(); if (nn.dot(shotDir) > 0) nn.negate(); FX.nohole = !!H.wall.door; fxImpact(H.wall.point.clone(), nn, shotDir.clone(), W.pel ? 0.45 : 1, sparks++ === 0); FX.nohole = false; }
     for (const h of hit) { const o = hurt.get(h.c) || { n: 0, head: 0, d: h.d, dir: shotDir.clone() }, far = W.pel ? THREE.MathUtils.clamp(1.25 - h.d / 15, 0.12, 1) : 1; if (h.head) o.head++; o.n += (h.c.cfg.z ? W.z : W.dmg * (h.d < 4 ? 1.3 : 1)) * far; hurt.set(h.c, o); }
   }
   kickView(W.kick * rnd(0.85, 1.15), rnd(-0.4, 0.4) * W.kick); player.pitch = Math.min(1.45, player.pitch + W.kick * (W.auto && !W.pel ? 0.0032 : 0.006)); player.yaw += rnd(-1, 1) * W.kick * 0.0022;
@@ -212,7 +212,7 @@ function strike(w) {
     if (!hitAny) for (const b of bodies) if (!b.gone) { const to = b.p.clone().sub(camera.position), d = to.length(); if (d < Wp.range + b.r * 0.6 && to.divideScalar(d).dot(camDir) > 0.75) { if (b.name === 'glass_bottle_1') { b.gone = true; scene.remove(b.o); play('impact_glass', 0.7); } else applyImpulse(b, camDir.clone().multiplyScalar(4 * Math.min(b.m, 12)).add(new THREE.Vector3(0, 1.2 * Math.min(b.m, 12), 0)), b.p.clone().add(new THREE.Vector3(rnd(-0.1, 0.1), 0.1, rnd(-0.1, 0.1)))); hitAny = true; play(sv(MSND[w][1]), 0.6, MSND[w][3] * rnd(0.95, 1.08)); break; } }
     if (!hitAny) {
       shotRay.origin.copy(camera.position); shotRay.direction.copy(camDir);
-      const h = collider.boundsTree.raycastFirst(shotRay, THREE.DoubleSide);
+      const h = castWorld(shotRay);
       if (h && h.distance < Wp.range) { play(sv(MSND[w][1]), w === 'fists' ? 0.6 : 0.75, MSND[w][3] * rnd(0.95, 1.07)); player.shake = Math.max(player.shake, 0.1); if (w !== 'fists') { const n = h.face.normal.clone(); if (n.dot(camDir) > 0) n.negate(); for (let i = 0; i < 6; i++) fxPoint(FX.spark, h.point.x, h.point.y, h.point.z, n.x * 2 + rnd(-2, 2), n.y * 2 + rnd(-0.5, 2.5), n.z * 2 + rnd(-2, 2), 2.2, 1.3, 0.5, 1, 0.009, rnd(0.1, 0.3), 11); fxSmoke(h.point.clone().addScaledVector(n, 0.05), n.multiplyScalar(0.5), 0.08, 0.4, 0.3, 0.5, 0x57524a); } }
     }
     noise(player.pos, 5);
@@ -265,8 +265,8 @@ let focus = null;
 function hiddenBehindWall(it) {
   const c = it.sphere.center, len = c.distanceTo(camera.position);
   ray.origin.copy(camera.position); ray.direction.subVectors(c, camera.position).normalize();
-  const hit = collider.boundsTree.raycastFirst(ray, THREE.DoubleSide);
-  return hit && hit.distance < len - it.sphere.radius - 0.25;
+  const hit = castWorld(ray);
+  return hit && !(it.door !== undefined && hit.door === doors[it.door]) && hit.distance < len - (hit.door ? 0.12 : it.sphere.radius + 0.25);
 }
 function updateFocus() {
   focus = null;
@@ -345,7 +345,7 @@ function updatePlayer(dt) {
     const bx = player.pos.x, bz = player.pos.z, by = player.pos.y, v0 = Math.hypot(player.vel.x, player.vel.z), air = !player.onGround, fall = -player.vel.y;
     player.pos.x += player.vel.x * h; player.pos.z += player.vel.z * h;
     player.pos.y += player.vel.y * h;
-    player.onGround = collide(player.pos, player.vel, RADIUS, crouch ? 1.2 : 1.75, h, true);
+    player.onGround = collide(player.pos, player.vel, RADIUS, crouch ? 1.2 : 1.75, h, true); stepGuard(bx, bz, player.pos);
     // an Wänden entlanggleiten: der Schwung in die Wand geht verloren (Treppen und Hänge bremsen nicht)
     { const mx = (player.pos.x - bx) / h, mz = (player.pos.z - bz) / h, m = Math.hypot(mx, mz); if (m < v0 * 0.98 && !(player.onGround && m > v0 * 0.7 && player.pos.y - by > 0.15 * m * h)) { player.vel.x = mx; player.vel.z = mz; } }
     if (air && player.onGround && fall > 3.5) { kickView(-Math.min(1.6, fall * 0.13), 0); stepSound(true); noise(player.pos, 8); }

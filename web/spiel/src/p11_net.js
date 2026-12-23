@@ -4,7 +4,7 @@
 // Der Kartenbau würfelt aus einem eigenen Topf: three.js zieht für seine Kennungen selbst Math.random, je nach Ladereihenfolge verschieden oft
 function seedRandom(s) { let a = s >>> 0; zufall = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const MP = { on: false, host: false, hostId: null, room: null, me: null, seed: 0, hash: 0, g: null, st: 'menu', name: '', c: 0, t0: Date.now(), log: [], ev: [], evN: 0, av: new Map(), seen: new Map(), remote: false, applying: null, tgt: null, nid: 1, acc: 0, down: 0, err: '' };
-const MV = 12, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
+const MV = 13, STS = ['idle', 'patrol', 'search', 'look', 'return', 'hang', 'drop', 'scream', 'chase', 'attack', 'watch', 'dead'], KINDS = Object.keys(MCFG);
 const num = (v, lo = -5000, hi = 5000, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
 const cleanName = s => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} _.\-!]/gu, '').trim().slice(0, 16) : '') || 'Spieler';
 const live = () => state === 'play' || (MP.on && flags.started && !flags.won);
@@ -15,7 +15,7 @@ const mpSig = () => { const { bandages, ...i } = inv; return JSON.stringify([fla
 // [E]: ausführen und, wenn sich der gemeinsame Fortschritt geändert hat, weitergeben
 function useFocus() {
   const it = focus; if (!it || player.down) return; if (!MP.on) return it.fn();
-  if (it.door !== undefined) { it.fn(); const d = hotel.doors[it.door]; d.mpT = performance.now(); mpEv('d', it.door, d.target, d.swing, d.locked ? 1 : 0); return; }
+  if (it.door !== undefined) { it.fn(); const d = doors[it.door]; d.mpT = performance.now(); mpEv('d', it.door, d.target, d.swing, d.locked ? 1 : 0); return; }
   const a = mpSig(); it.fn(); if (it.id < MP.baseIt && a !== mpSig() && !MP.log.includes('u' + it.id)) MP.log.push('u' + it.id);
 }
 function mpApply(key, who, quiet) {
@@ -107,7 +107,7 @@ function mpEvent(a, ev) {
     case 'k': if (mine && a.id === MP.hostId) { ST.k++; if (v[1]) ST.sp++; } return;
     case 'w': if (WLIST[v[1]] && drops.length < 40) spawnDrop(WLIST[v[1]], new THREE.Vector3(n(2), n(3), n(4)), new THREE.Vector3(num(v[5], -9, 9), num(v[6], -9, 9), num(v[7], -9, 9)), n(8), num(v[9], 0, 10), String(v[0]).slice(0, 24), a.pos.clone()); return;
     case 'W': { const b = drops.find(b => b.key === v[0]); if (b) removeDrop(b); return; }
-    case 'd': { const d = hotel.doors[v[0]]; if (!d) return; d.target = v[1] ? 1 : 0; d.swing = v[2] < 0 ? -1 : 1; d.fast = 0; if (!v[3]) d.locked = false; d.mpT = performance.now(); playAt(new THREE.Vector3(d.x, 1.2, d.z), 'door_1_open', 0.7, 3); return; }
+    case 'd': { const d = doors[v[0]]; if (!d) return; if (d.open < 0.02) d.swing = v[2] < 0 ? -1 : 1; if (!d.roll) doorAngle(d, d.swing); d.target = v[1] ? 1 : 0; d.fast = 0; d.mpT = performance.now(); doorSound(d, 0); return; }
   }
 }
 // ---------------------------------------------------------------- Zu Boden gehen und aufhelfen
@@ -133,7 +133,7 @@ function mpSend() {
     const now = performance.now(), P = player; while (MP.ev.length && (MP.ev.length > 24 || now - MP.evAge[0] > 2500)) { MP.ev.shift(); MP.evAge.shift(); }
     const r = v => Math.round(v * 100) / 100; p.k = Math.floor(now / 1000) % 1000;
     p.s = [r(P.pos.x), r(P.pos.y), r(P.pos.z), r(Math.atan2(Math.sin(P.yaw), Math.cos(P.yaw))), r(P.pitch), r(P.vel.x), r(P.vel.z), (P.crouch ? 1 : 0) | (P.light && P.battery > 0 ? 2 : 0) | (P.down ? 4 : 0) | (P.onGround ? 0 : 8) | (flags.fading ? 16 : 0) | (P.mark > 0 ? 32 : 0), WLIST.indexOf(P.weapon), Math.round(P.hp), Math.round((P.ten || 0) * 10)]; if (flags.won) p.q = statRow();
-    p.e = MP.ev; p.w = MP.log; if (MP.host) { p.m = packMonsters(); if (mapIdx === 3) p.dr = hotel.doors.map(d => d.target > 0.5 ? 1 : 0).join(''); }
+    p.e = MP.ev; p.w = MP.log; if (MP.host) { p.m = packMonsters(); p.dr = doorsPack(); }
     while (p.m && p.m.length > 4 && JSON.stringify(p).length > 3700) p.m.pop();
     if (JSON.stringify(p).length > 3900) p.e = MP.ev.slice(-6);
   }
@@ -161,7 +161,7 @@ function mpReceive() {
     if (!MP.on) continue;
     if (Array.isArray(p.w)) { const neu = p.w.slice(0, 200).filter(k => !MP.log.includes(k)); const lastM = neu.filter(k => typeof k === 'string' && k[0] === 'M').pop(); for (const k of neu) mpApply(k, a, neu.length > 3 && String(k)[0] === 'M' && k !== lastM); }
     if (Array.isArray(p.e)) { const mx = p.e.reduce((q, e) => Math.max(q, Array.isArray(e) ? num(e[0], 0, 1e9) : 0), 0); if (a.evN < 0) a.evN = mx; else { const from = a.evN; a.evN = Math.max(a.evN, mx); for (const e of p.e.slice(0, 40)) if (Array.isArray(e) && e[0] > from) { try { mpEvent(a, e); } catch (x) { console.warn('Ereignis', x); } } } }
-    if (!MP.host && id === MP.hostId) { unpackMonsters(p.m); if (typeof p.dr === 'string') hotel.doors.forEach((d, i) => { const t = p.dr[i] === '1' ? 1 : 0; if (p.dr.length === hotel.doors.length && d.target !== t && performance.now() - (d.mpT || 0) > 1200) { d.target = t; d.fast = 1; } }); }
+    if (!MP.host && id === MP.hostId) { unpackMonsters(p.m); doorsUnpack(p.dr); }
   }
   for (const [id, a] of MP.av) if (!ids.has(id)) { if (a.fig) { a.fig.remove(); for (const q of [a.it, a.it2]) { const i = interactables.indexOf(q); if (i >= 0) interactables.splice(i, 1); } } MP.av.delete(id); if (MP.on && a.play) message(esc(a.name) + ' hat das Spiel verlassen.', 4); }
   if (state === 'mp') drawLobby(); else if (MP.on && mpFreeChar()) mpSend();          // gleiche Figur doppelt: der Spätere weicht aus

@@ -2,7 +2,7 @@
 // Lieferflur → Wäscherei → Küche → Speisesaal → Lobby (Gitter, Durchhalten) → Gästeflure mit durchbrochenen Wänden → Ballsaal → Aufzugshalle (Durchhalten).
 // Keine Hinweise auf den Weg: der Hauptweg ist beleuchtet und offen, Nebenräume liegen dunkel hinter geschlossenen Türen.
 const HX = 600, HZ = 0;
-const hotel = { cells: [], doors: [], rooms: {}, loot: [], keySpots: [], fuseSpots: [[], [], []] };
+const hotel = { cells: [], rooms: {}, loot: [], keySpots: [], fuseSpots: [[], [], []] };
 // Raum: x1, z1, x2, z2 (Raster), Höhe, Aussehen
 const HROOMS = {
   anlieferung: [0, 0, 8, 6, 3.0, 'keller'], waesche: [8, 0, 18, 8, 3.2, 'fliesen'], kueche: [8, 8, 20, 17, 3.2, 'fliesen'], vorrat: [0, 8, 8, 14, 3.0, 'keller'],
@@ -90,7 +90,7 @@ function buildHotel() {
   hotelGrille();
   furnishHotel(R_);
   hotelLights();
-  bakeSince(old, [W.fuseBox.o, W.grilleBox.o, hotel.gate.door, ...hotel.doors.map(d => d.pivot)]);
+  bakeSince(old, [W.fuseBox.o, W.grilleBox.o, hotel.gate.door]);
 }
 
 // Jeder Raum zeichnet seine eigenen Wandhälften, so hat jede Seite ihre eigene Tapete
@@ -122,17 +122,7 @@ function hotelOpening([x, z, ax, w, h, kind, main]) {
   }
   const t = kind === 'weg' ? 0x5a5550 : 0x5e4030, j = kind === 'bogen' ? 0.16 : 0.1;
   for (const s of [-1, 1]) put(s * (w / 2 + j / 2 - 0.02), h / 2, j, h, 0.32, t); put(0, h + j / 2 - 0.02, w + j * 2 - 0.04, j, 0.32, t);
-  if (kind === 'tuer') { const d = addHotelDoor(X, Z, !!ax, x + '/' + z); d.main = !!main; d.open = d.target = main ? 1 : 0; d.swing = ax ? (z === 36 || z === 18 ? 1 : -1) : (x === 42.5 ? 1 : -1); }
-}
-function addHotelDoor(x, z, alongX, k) {
-  const leaf = deco(bP(['door_1_loose', 'door_2_loose']), [0, 0, 0], 0, { shadow: false });
-  const pivot = new THREE.Group(); scene.add(pivot);
-  // Scharnier an einer Seite der Öffnung, Blatt reicht 1 m in die Öffnung
-  pivot.position.set(...(alongX ? [x + 0.55, 0, z] : [x, 0, z + 0.55])); pivot.rotation.y = alongX ? 0 : -Math.PI / 2;
-  scene.remove(leaf); pivot.add(leaf); leaf.position.set(0, 0, 0); leaf.rotation.set(0, 0, 0); leaf.scale.set(1.08, 1.05, 1); pivot.traverse(m => m.userData.noCollide = true);
-  const half = 0.62, d = { pivot, base: pivot.rotation.y, open: 0, target: 0, alongX, x, z, k, locked: false, swing: 1, slamT: 0 };
-  d.box = alongX ? new THREE.Box3(new THREE.Vector3(x - half, -1, z - 0.14), new THREE.Vector3(x + half, 3, z + 0.14)) : new THREE.Box3(new THREE.Vector3(x - 0.14, -1, z - half), new THREE.Vector3(x + 0.14, 3, z + half));
-  hotel.doors.push(d); return d;
+  if (kind !== 'gitter' && kind !== 'lift') tuer(X, 0, Z, ax, w - 0.02, h, kind === 'tuer' ? 'hotel' : kind === 'weg' ? 'holz' : 'saal', { t: 0.16 });
 }
 // Rollgitter zwischen Lobby und Gästeflur: man sieht schon hindurch, kommt aber nicht weiter
 function hotelGrille() {
@@ -287,10 +277,6 @@ function setupHotel() {
   W.masterKey = pickup('key_mp_2', hotelTop(...spot(hotel.keySpots)), 'Generalschlüssel nehmen', () => { inv.masterKey = true; complete('key', 'Der Generalschlüssel des Hotels.'); setTimeout(() => { for (const L of lamps) if (L.group === 'hotel' && L.p.distanceTo(player.pos) < 14) L.dead = 5; flickerT = 1.5; play('impact_glass', 0.9); play('sfx_poltergeist_mx_2', 0.9); }, 1500); }, { s: 1.3, color: 0xffe08a });
   W.fuses = hotel.fuseSpots.map(l => pickup('battery_mp_1', hotelTop(...spot(l)), 'Sicherung nehmen', () => { inv.fuses++; renderTasks(); message('Sicherung (' + inv.fuses + '/3)'); if (inv.fuses >= 3) complete('fuses', 'Drei Sicherungen. Das reicht für einen Aufzug.'); else setTimeout(() => phantom('door') || phantom('lightsout'), 2000); }, { s: 1.6, color: 0x9ad0ff }));
   for (const [t, x, z] of hotel.loot) { const p = hotelTop(x, z); if (t === 'ammo') pickup('ammo_box_mp_1', p, 'Munition nehmen', () => giveAmmo()); else if (t === 'band') pickup('bandage_mp_1', p, 'Verband nehmen', () => { inv.bandages++; message('Verband eingesteckt.'); }); else pickup('car_battery_1', p, 'Batterie nehmen', () => { player.battery = 100; message('Taschenlampe voll geladen.'); }, { s: 0.5 }); }
-  for (const [di, d] of hotel.doors.entries()) {
-    const o = new THREE.Object3D(); o.position.set(d.x, 1.2, d.z); scene.add(o);
-    addInteract(o, () => d.open > 0.5 ? 'Tür schließen' : 'Tür öffnen', () => { d.target = d.open > 0.5 ? 0 : 1; d.fast = 0; d.swing = (d.alongX ? Math.sign(d.z - player.pos.z) : -Math.sign(d.x - player.pos.x)) || 1; playAt(o.position, 'door_1_open', 0.7, 3, rnd(0.9, 1.1)); }, { range: 2.2, radius: 0.55 }).door = di;
-  }
   addInteract(W.grilleBox.o, () => flags.grille ? 'Gitter ist offen' : hotelRun.hold > 0 ? 'Gitter öffnet sich…' : inv.masterKey ? 'Gitter aufschließen' : 'Gitter (Schlüssel fehlt)', () => {
     if (flags.grilleOn) return; if (!inv.masterKey) { play('button_2', 0.6, 0.5); message('Das Schloss braucht den Generalschlüssel.'); return; }
     flags.grilleOn = true; complete('way'); complete('grille', 'Der Alarm geht los! Das Gitter braucht Zeit. <b>Halte durch!</b>'); hotelRun.hold = 45; hotelRun.wave = 0; hotelRun.sn = 0.5; W.grilleLamp.color.set(0xffa020); W.grilleLamp.flick = 0.8; play('heavy_door_lock-unlock_1', 0.9);

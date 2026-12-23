@@ -39,7 +39,7 @@ function buildOfficeMaze() {
   const wall = (cx, cz, alongX, kind, tint) => {
     if (kind === 'none') return;
     if (kind === 'closed') return seg(cx, cz, OC, alongX, tint);
-    const L = (OC - DW) / 2, o = DW / 2 + L / 2;
+    const L = (OC - DW) / 2, o = DW / 2 + L / 2; tuer(cx, 0, cz, alongX, DW - 0.02, DH, 'buero', { t: 0.09 });
     if (alongX) { seg(cx - o, cz, L, true, tint); seg(cx + o, cz, L, true, tint); slab(cx, (DH + OH) / 2, cz, DW, OH - DH, T, 'plaster_1', { tint, cast: false }); }
     else { seg(cx, cz - o, L, false, tint); seg(cx, cz + o, L, false, tint); slab(cx, (DH + OH) / 2, cz, T, OH - DH, DW, 'plaster_1', { tint, cast: false }); }
   };

@@ -70,7 +70,7 @@ const cts = [];
 function stepBody(b) {
   b.age += PH; b.v.y -= PG * PH; b.v.multiplyScalar(0.996); b.w.multiplyScalar(0.985);
   // Weg abtasten: nie durch Wände, auch nicht bei hohem Tempo
-  const d = b.v.length() * PH; if (d > 1e-5) { pRay.origin.copy(b.p); pRay.direction.copy(b.v).normalize(); const h = collider.boundsTree.raycastFirst(pRay, THREE.DoubleSide), lim = Math.min(b.half.x, b.half.y, b.half.z) * 0.8; if (h && h.distance < d + lim) { b.p.addScaledVector(pRay.direction, Math.max(0, h.distance - lim)); const n = h.face.normal.clone(); if (n.dot(pRay.direction) > 0) n.negate(); const vn = b.v.dot(n); if (vn < 0) b.v.addScaledVector(n, -vn * 1.2); } else b.p.addScaledVector(b.v, PH); }
+  const d = b.v.length() * PH; if (d > 1e-5) { pRay.origin.copy(b.p); pRay.direction.copy(b.v).normalize(); const h = castWorld(pRay), lim = Math.min(b.half.x, b.half.y, b.half.z) * 0.8; if (h && h.distance < d + lim) { b.p.addScaledVector(pRay.direction, Math.max(0, h.distance - lim)); const n = h.face.normal.clone(); if (n.dot(pRay.direction) > 0) n.negate(); const vn = b.v.dot(n); if (vn < 0) b.v.addScaledVector(n, -vn * 1.2); } else b.p.addScaledVector(b.v, PH); }
   const wl = b.w.length(); if (wl > 1e-4) b.q.premultiply(_q.setFromAxisAngle(_a.copy(b.w).divideScalar(wl), wl * PH)).normalize();
   cts.length = 0; let hit = 0;
   for (const c of CORNERS) {

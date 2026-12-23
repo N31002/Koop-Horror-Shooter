@@ -85,6 +85,10 @@ function bau(D) {
   const styleAt = (f, c, r) => { let ch = at(f, c, r), g = f; while ((ch === '~' || ch === '^') && g > 0) ch = at(--g, c, r); const R0 = room(g, ch); return BST[(R0 && R0.st) || 'fabrik']; };
   let Q = quadSink(), QF = quadSink(); const pickSink = (f, c, r) => { if (!tief) return; const k = f + ',' + Math.floor(c / 9) + ',' + Math.floor(r / 8); let s = sinks.get(k); if (!s) sinks.set(k, s = [quadSink(), quadSink()]); [Q, QF] = s; };
   const op = new Map(); for (const [f, k, c, r, t] of D.open) { if (t === 'D') { op.set(f + k + c + ',' + r, ['D', 1.14, 2, 0, 2.3]); op.set(f + k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), ['D', 0, 0.86, 0, 2.3]); } else op.set(f + k + c + ',' + r, [t, ...(BOP[t] || [])]); if (t === 'G') op.set(f + k + (k === 'h' ? c + 1 : c) + ',' + (k === 'v' ? r + 1 : r), ['G', 0, 1.5, 0, 2.45]); }
+  for (const [f, k, c, r, t] of D.open) if (t === 'd' || t === 'D') {
+    const v = k === 'v', ro = (v ? at(f, c - 1, r) : at(f, c, r - 1)) === ' ' || at(f, c, r) === ' ', ch = at(f, c, r) !== ' ' ? at(f, c, r) : v ? at(f, c - 1, r) : at(f, c, r - 1), st = (room(f, ch) || {}).st, m = t === 'D' ? 2 : 1;
+    tuer(x + c * BC + (v ? 0 : m), base0 + Y(f) + (f || tief ? 0 : 0.03), z + r * BC + (v ? m : 0), !v, t === 'D' ? (ro && !tief && !skin ? 1.6 : 1.72) : 1.2, t === 'D' ? 2.3 : 2.15, tief ? (t === 'D' ? 'schwer' : 'metall') : skin ? 'holz' : ro ? 'halle' : ['buero', 'holz', 'schlaf'].includes(st) ? 'holz' : 'metall', { t: ro && !tief ? 0.24 : 0.13 });
+  }
   const B = { id, x, z, w, h, nf, D, y: base0, rooms: {}, at, edges: [], ext: [] }; bauten.push(B); const T = D.x * 0 + base0;
   // Treppen: Austrittskante oben bleibt ohne Geländer
   const topEdge = new Set(), stCell = new Set();
@@ -149,7 +153,7 @@ function bau(D) {
     const c = e.k === 'h' ? e.c & ~1 : e.c, r = e.k === 'v' ? e.r & ~1 : e.r, key = e.f + e.k + c + ',' + r + dir; if (done.has(key)) continue; done.add(key);
     const E2 = B.edges.filter(q => q.f === e.f && q.k === e.k && (e.k === 'h' ? q.r === e.r && (q.c === c || q.c === c + 1) : q.c === e.c && (q.r === r || q.r === r + 1)) && q.outer), dr = E2.some(q => q.o && q.o[0] === 'D'), X = e.k === 'h' ? x + (c + 1) * BC : e.x, Zz = e.k === 'v' ? z + (r + 1) * BC : e.z, rot = e.k === 'h' ? (dir < 0 ? 180 : 0) : (dir < 0 ? -90 : 90), y0 = T + Y(e.f), half = E2.length < 2;
     const o = {}; if (half) o.s = [0.5, 1, 1]; const HX0 = half ? (e.k === 'h' ? e.x + 1 : X) : X, HZ0 = half ? (e.k === 'v' ? e.z + 1 : Zz) : Zz; const u = Math.abs(Math.sin(c * 12.9 + r * 78.2 + e.f * 3.7) * 4375.5) % 1, plain = D.plain && D.plain(e, c, r);
-    kit(dr ? 'doorway_' + (ext === 'rg' ? 'hr' : ext) + '_1_wide' : half || plain || u > (D.win ?? 0.6) ? 'wall_' + ext + '_1' : u < (D.win ?? 0.6) * 0.7 ? 'windows_' + ext + '_1' : 'window_' + ext + '_1', HX0, y0, HZ0, rot, dr ? { fix: openLeaf(105) } : o);
+    kit(dr ? 'doorway_' + (ext === 'rg' ? 'hr' : ext) + '_1_wide' : half || plain || u > (D.win ?? 0.6) ? 'wall_' + ext + '_1' : u < (D.win ?? 0.6) * 0.7 ? 'windows_' + ext + '_1' : 'window_' + ext + '_1', HX0, y0, HZ0, rot, dr ? { fix: noLeaf } : o);
     if (dr) { const nx = e.k === 'v' ? dir : 0, nz = e.k === 'h' ? dir : 0; kit('lamp_mx_1_b_on', X + nx * 0.21, y0 + 2.75, Zz + nz * 0.21, rot, { collide: false, s: 1.6 }); lamp([X + nx * 0.5, y0 + 2.55, Zz + nz * 0.5], 0xffc060, 7, 10, { glow: 0.7, flick: 0.05 }); }
     if (at(e.f + 1, ...(dir < 0 ? [e.c, e.r] : e.k === 'h' ? [e.c, e.r - 1] : [e.c - 1, e.r])) === ' ') kit('wall_top_part_' + ext + '_1', HX0, y0 + 3, HZ0, rot, { collide: false, s: [half ? 0.5 : 1, 0.7, 1] });
   }
@@ -162,8 +166,8 @@ function hausFenster(S, e, d, y0) {
   b(0.97, 1.03, 0.95, 2.05); b(0.4, 1.6, 1.47, 1.53); for (const [u0, u1, v0, v1] of [[0.3, 0.42, 0.87, 2.13], [1.58, 1.7, 0.87, 2.13], [0.3, 1.7, 2.03, 2.14], [0.3, 1.7, 0.84, 0.96]]) b(u0, u1, v0, v1, 0.04, 0x8a7a64);
   if (R() < 0.3) for (const v of [1.08, 1.42, 1.76]) if (R() < 0.8) b(R(0.2, 0.35), R(1.65, 1.8), v, v + 0.17, 0.02, 0x8a7050, 0.07);
 }
-// offene Haustür
-function hausTuer(e, d, y0) { const ax = e.k === 'h', k = baseY; baseY = y0; place(RP(['door_hr_12', 'door_hr_13']), ax ? [e.x + 1.6, 0.02, e.z - d * 0.24] : [e.x - d * 0.24, 0.02, e.z + 1.6], ax ? (d > 0 ? -98 : 98) : (d > 0 ? 8 : 172), { collide: false }); baseY = k; }
+// Haustür: das Blatt kommt aus dem Türsystem, hier wird nur weitergewürfelt
+function hausTuer() { RP([0, 1]); }
 // Satteldach mit Überstand, Giebeln und Schornstein
 function satteldach(S, B, D, st, y) {
   const X0 = B.x, X1 = B.x + B.w * BC, Z0 = B.z, Z1 = B.z + B.h * BC, along = D.first ? D.first === 'x' : X1 - X0 >= Z1 - Z0, o = 0.55, W2 = (along ? Z1 - Z0 : X1 - X0) / 2, k = D.pitch || 0.55, hr = W2 * k, c = along ? (Z0 + Z1) / 2 : (X0 + X1) / 2, a0 = (along ? X0 : Z0), a1 = (along ? X1 : Z1), tex = D.dach || 'roofing_2', tt = D.dachT || 0xffffff;

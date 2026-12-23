@@ -57,7 +57,7 @@ function stamp(M, p, n, size) { const i = M.userData.i; M.userData.i = (i + 1) %
 // Einschlag in der Umgebung
 function fxImpact(p, n, dir, k = 1, snd = true) {
   if (!FX.ready || p.distanceToSquared(camera.position) > 3600) return;
-  stamp(FX.holes, p, n, rnd(0.075, 0.115)); const soil = zone === 'forest' && n.y > 0.6 || zone === 'yard' && n.y > 0.9, r = _fv.copy(dir).addScaledVector(n, -2 * dir.dot(n)).multiplyScalar(0.5).add(n).normalize();
+  if (!FX.nohole) stamp(FX.holes, p, n, rnd(0.075, 0.115)); const soil = zone === 'forest' && n.y > 0.6 || zone === 'yard' && n.y > 0.9, r = _fv.copy(dir).addScaledVector(n, -2 * dir.dot(n)).multiplyScalar(0.5).add(n).normalize();
   if (!soil) for (let i = 0; i < 7 * k; i++) { const s = rnd(2, 7.5); fxPoint(FX.spark, p.x, p.y, p.z, r.x * s + rnd(-2, 2), r.y * s + rnd(-1, 2.6), r.z * s + rnd(-2, 2), 1.8, rnd(0.55, 1.05), 0.14, 1, rnd(0.008, 0.016), rnd(0.12, 0.4), 11); }
   for (let i = 0; i < 7 * k; i++) { const s = rnd(0.8, 3.2), g = rnd(0.02, 0.06); fxPoint(FX.bit, p.x, p.y, p.z, n.x * s + rnd(-1.1, 1.1), n.y * s + rnd(0, 1.8), n.z * s + rnd(-1.1, 1.1), soil ? g * 0.9 : g, soil ? g * 0.7 : g * 0.96, soil ? g * 0.45 : g * 0.9, 1, rnd(0.014, 0.034), rnd(0.4, 0.9), 12); }
   const c = soil ? 0x2c241a : 0x57524a; fxSmoke(_fp.copy(p).addScaledVector(n, 0.05), _b.copy(n).multiplyScalar(rnd(0.5, 0.9)), 0.12, 0.75, 0.42, 0.7, c); if (k > 0.6) fxSmoke(_fp.copy(p).addScaledVector(n, 0.1), _b.copy(n).multiplyScalar(rnd(1.2, 2)), 0.08, 0.5, 0.3, 0.45, c);
@@ -98,7 +98,7 @@ function fxShot(w, ends) {
 }
 function fxMateShot(a, w) {
   const G = GUNT[w], h = a.fig?.arms[w]; if (!FX.ready || !h || !a.fig.group.visible) return; const F = a.fig.flashes[w] ||= makeFlash(h.children[0], w); fireFlash(F, 1.5); const p = F.getWorldPosition(new THREE.Vector3()), d = new THREE.Vector3(-Math.sin(a.yaw) * Math.cos(a.pitch), Math.sin(a.pitch), -Math.cos(a.yaw) * Math.cos(a.pitch));
-  if (!G.q) worldFlash(p, G.fl * 0.8); fxSmoke(p, d.clone().multiplyScalar(0.8), 0.1, 0.6, 0.2, 0.6); fxRay.origin.set(a.pos.x, a.pos.y + 1.55, a.pos.z); fxRay.direction.copy(d); const H = collider.boundsTree.raycastFirst(fxRay, THREE.DoubleSide), L = Math.min(60, H ? H.distance : 60), e = fxRay.origin.clone().addScaledVector(d, L);
+  if (!G.q) worldFlash(p, G.fl * 0.8); fxSmoke(p, d.clone().multiplyScalar(0.8), 0.1, 0.6, 0.2, 0.6); fxRay.origin.set(a.pos.x, a.pos.y + 1.55, a.pos.z); fxRay.direction.copy(d); const H = castWorld(fxRay), L = Math.min(60, H ? H.distance : 60), e = fxRay.origin.clone().addScaledVector(d, L);
   if (!G.q) fxTracer(p, e); if (H && L < 60) { _fn.copy(H.face.normal); if (_fn.dot(d) > 0) _fn.negate(); fxImpact(H.point.clone(), _fn.clone(), d, 0.7); }
 }
 function updateEffects(dt) {

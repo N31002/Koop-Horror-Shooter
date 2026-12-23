@@ -274,6 +274,7 @@ function buildBunker() {
   for (const k in RO) for (const w of RO[k].walls) w.open = w.busy.map(b => b.slice());
   // vor jeder Tür und an jedem Treppenfuß bleibt Platz
   for (const k in RO) { const h = RO[k]; h.line = h.line || []; for (const [d, m] of h.doors) { const w = h.walls[d], a = w.face, b = w.face + w.inw * 0.7; h.line.push(w.alongX ? [m, Math.min(a, b), m, Math.max(a, b)] : [Math.min(a, b), m, Math.max(a, b), m]); } }
+  { const e = bunker.entry; RO['2a'].line.push([e.x - 0.8, e.z - 2, e.x + 0.8, e.z + 1.6]); RO['2a'].need.push([e.x, e.z]); }
   RO['0V'].line.push([BUX + 5, BUZ + 55, BUX + 12, BUZ + 56]); RO['1W'].line.push([BUX + 15, BUZ + 15, BUX + 18, BUZ + 15]);
   for (const s of BSTAIRS) for (const [f, u] of [[s.f + 1, -1.2], [s.f, 4.2]]) for (const h of Object.values(RO)) { if (h.f !== f) continue; const cx = BUX + (s.d === 'w' ? s.c + u + 0.5 : s.c + 0.5) * BC, cz = BUZ + (s.d === 'n' ? s.r + u + 0.5 : s.r + 0.5) * BC; if (cx > h.x1 - 1 && cx < h.x2 + 1 && cz > h.z1 - 1 && cz < h.z2 + 1) h.line.push([cx - 0.7, cz - 0.7, cx + 0.7, cz + 0.7]); }
   const X = c => BUX + c * BC, Z = r => BUZ + r * BC;

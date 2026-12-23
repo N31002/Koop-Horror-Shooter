@@ -238,7 +238,7 @@ function setupGame() {
   liftPanel(W.liftH2, 'Knopf drücken: Nach unten', () => { complete('escape'); goOffice(); });
 
   // ---------- Hotel
-  setupHotel();
+  setupHotel(); setupDoors();
   setupNewMaps();
 }
 function powerBunker() {
@@ -567,12 +567,7 @@ function updateWorld(dt, t) {
     if (bunker.outerOpen > 0.6 && zone === 'forest' && player.pos.z < bunker.outerPos.z + 0.6 && Math.abs(player.pos.x) < 1.6) enterBunker();
   }
   updateBunkerGates(dt);
-  // Hoteltüren
-  for (const d of hotel.doors) {
-    const sp = d.fast ? 7 : 2.5;
-    d.open += THREE.MathUtils.clamp(d.target - d.open, -sp * dt, sp * dt);
-    d.pivot.rotation.y = d.base + d.open * d.swing * 95 * DEG;
-  }
+  updateDoors(dt);
   updateLifts(dt);
   // Finale im Hotel
   if (finale && mapIdx === 3 && live()) {
@@ -667,7 +662,7 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
   CODE = String(1 + Math.floor(zufall() * 9)) + String(Math.floor(zufall() * 1000)).padStart(3, '0');
   hotelTextures(); buildSky(); ground(); { const s0 = new Set(scene.children); LT('welt'); buildYard(); LT('werk'); const s1 = new Set(scene.children); buildForest(); buildBunkerEntrance(); const light = o => o.isLight || o === camera; W.yardRoots = scene.children.filter(o => s1.has(o) && !s0.has(o) && !light(o)); W.forestRoots = scene.children.filter(o => !s1.has(o) && !light(o)); } buildBunker(); buildHotel(); buildOfficeMaze(); buildMetro(); buildCity(); buildDust();
   for (const b of [W.gateBox, bunker.outerBox, office.stairBox]) if (b) b.dyn = true;
-  LT('bau'); buildCollider(); snapMounts(); buildCollider(); LT('kollision');
+  LT('bau'); buildCollider(); snapMounts(); buildCollider(); buildDoors(); LT('kollision');
   buildNav('yard', -68, -27, 68, YZ + YH * YT + 0.5, 0.5);
   buildNav('forest', -88, -322, 108, -24, 0.5); buildNav('bunker', BUX - 1, BUZ - 1, BUX + BUW * 2 + 1, BUZ + BUH * 2 + 1, 0.5); buildSafe();   // schon jetzt: Fundorte werden auf Erreichbarkeit geprüft
   setupArms();
@@ -689,7 +684,7 @@ const LT = n => console.debug('zeit', n, performance.now() | 0);
 })().catch(e => { $('loadtxt').textContent = 'Fehler: ' + e.message; console.error(e); });
 
 // Test-Hilfen
-window.__t = { fire: w => ghFire(w), renderer, fpAmb, fpKey, GH, HOLD, ghInspect, ghUpdate, flowTo, hordeSpot, blk: (a, b) => blocked(a, b), MCFG, ZK: ZKINDS, placeGearLog: () => placeGear.log, mk: (k, x, y, z, o) => mkMon(k, new THREE.Vector3(x, y, z), o), gear, ST, SPEC, bonds, threads, thrown, blazes, regie, music, SOLO, known, dif, regieSpecial, regieStep, throwGear, takePills, giveGear, callSmart, callOut, echoCall, addBond, cutThread, blaze, blast, goDown, drawStats, winChapter, updateMusic, SET, wardenWave, lampOn,
+window.__t = { stepGuard, doors, poseDoor, castWorld, doorOpen, doorUse, doorAngle, doorPush, doorRay, updateDoors, doorsPack, fire: w => ghFire(w), renderer, fpAmb, fpKey, GH, HOLD, ghInspect, ghUpdate, flowTo, hordeSpot, blk: (a, b) => blocked(a, b), MCFG, ZK: ZKINDS, placeGearLog: () => placeGear.log, mk: (k, x, y, z, o) => mkMon(k, new THREE.Vector3(x, y, z), o), gear, ST, SPEC, bonds, threads, thrown, blazes, regie, music, SOLO, known, dif, regieSpecial, regieStep, throwGear, takePills, giveGear, callSmart, callOut, echoCall, addBond, cutThread, blaze, blast, goDown, drawStats, winChapter, updateMusic, SET, wardenWave, lampOn,
   buffers, sv, SFXN, MSND, listener, gunSound, underRoof, tails,
   st: () => state, nModels: () => Object.keys(gltfs).length + '/' + MODELS.length, startGame: (low) => { window.__nolock = true; startGame(low); setState('play'); },
   at: (x, y, z, yaw = 0, pitch = 0) => { player.pos.set(x, y, z); player.yaw = yaw * DEG; player.pitch = pitch * DEG; player.vel.set(0, 0, 0); },

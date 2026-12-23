@@ -293,8 +293,8 @@ class Monster {
     this.t += dt; this.cool -= dt; this.stun = Math.max(0, this.stun - dt);
     this.voiceT -= dt;
     if (this.voiceT < 0 && dist < 40) { this.voiceT = rnd(4, 10); if (this.state !== 'idle' && this.state !== 'hang' && c.voices) play3D(this.group, pick(c.voices), 0.9, 4, rnd(0.85, 1.1)); }
-    // Hoteltüren aufstoßen
-    if (this.pos.x > 500) for (const d of hotel.doors) if (d.open < 0.5 && Math.abs(d.x - this.pos.x) + Math.abs(d.z - this.pos.z) < 1.6) { d.target = 1; d.swing = (d.alongX ? Math.sign(d.z - this.pos.z) : Math.sign(d.x - this.pos.x)) || 1; d.fast = 1; playAt(new THREE.Vector3(d.x, 1.2, d.z), 'heavy_door_open-close_1', 1, 4, 1.3); }
+    // Türen aufstoßen
+    doorPush(this, dt);
     this.senseT = (this.senseT || 0) - dt;
     if (this.senseT <= 0) { this.senseT = 0.2; this.seen = this.sees(); if (this.seen) { this.last.copy(pp); this.lostT = 0; } }
     switch (this.state) {
@@ -587,7 +587,7 @@ function phantom(kind) {
     }
     case 'door': {
       if (zone !== 'hotel') return false;
-      const back = hotel.doors.filter(d => d.open > 0.6 && !d.locked && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 9 && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) > 2.2
+      const back = doors.filter(d => d.open > 0.6 && !d.locked && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 9 && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) > 2.2
         && ((d.x - player.pos.x) * fwd.x + (d.z - player.pos.z) * fwd.z) < 0);
       if (!back.length) return false;
       const d = pick(back); d.target = 0; d.fast = 1; d.slamT = 0;

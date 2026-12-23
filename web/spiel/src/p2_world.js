@@ -202,6 +202,7 @@ function collide(pos, vel, radius, height, dt, isPlayer = true) {
   seg.end.set(pos.x, pos.y + height - radius, pos.z);
   tBox.makeEmpty(); tBox.expandByPoint(seg.start); tBox.expandByPoint(seg.end);
   tBox.min.addScalar(-radius); tBox.max.addScalar(radius);
+  if (isPlayer) pushLeaves(seg, radius, height);
   collider.boundsTree.shapecast({
     intersectsBounds: b => b.intersectsBox(tBox),
     intersectsTriangle: tri => {
@@ -216,7 +217,7 @@ function collide(pos, vel, radius, height, dt, isPlayer = true) {
   }
   for (const b of wallsNear(pos.x, pos.z)) if (!b.off) pushOutOfBox(seg, b, radius, height);
   if (seg.start.z < -25.5 && seg.start.x < 200) { const x = seg.start.x, z = seg.start.z; forestClamp(seg.start, radius); seg.end.x += seg.start.x - x; seg.end.z += seg.start.z - z; }
-  if (isPlayer && pos.x > 500) for (const d of hotel.doors) if (d.open < 0.35) pushOutOfBox(seg, d.box, radius, height);
+  pushDoors(seg, radius, height, isPlayer);
   tv.set(seg.start.x, seg.start.y - radius, seg.start.z);
   const delta = tv2.subVectors(tv, pos);
   const onGround = delta.y > Math.abs(dt * vel.y * 0.25);
@@ -226,11 +227,19 @@ function collide(pos, vel, radius, height, dt, isPlayer = true) {
   if (!onGround) { delta.normalize(); vel.addScaledVector(delta, -delta.dot(vel)); } else vel.y = 0;
   return onGround;
 }
+const _gr = new THREE.Ray();
+// Letzte Sperre: ein Schritt, der durch eine Fläche hindurch endet (enge Spalten, Ecken), wird zurückgenommen
+function stepGuard(px, pz, pos) {
+  const dx = pos.x - px, dz = pos.z - pz, d = Math.hypot(dx, dz); if (d < 1e-3 || d > 3) return false;
+  _gr.direction.set(dx / d, 0, dz / d);
+  for (const y of [0.55, 1.05]) { _gr.origin.set(px, pos.y + y, pz); const h = collider.boundsTree.raycastFirst(_gr, THREE.DoubleSide); if (h && h.distance < d) { pos.x = px; pos.z = pz; return true; } }
+  return false;
+}
 const ray = new THREE.Ray();
 function blocked(a, b) {
   const d = tv.subVectors(b, a); const len = d.length();
   ray.origin.copy(a); ray.direction.copy(d).divideScalar(len);
-  const hit = collider.boundsTree.raycastFirst(ray, THREE.DoubleSide);
+  const hit = castWorld(ray);
   return hit && hit.distance < len - 0.3;
 }
 

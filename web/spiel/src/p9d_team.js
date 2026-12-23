@@ -49,7 +49,7 @@ function updateThrown(dt) {
   for (let i = thrown.length - 1; i >= 0; i--) {
     const T = thrown[i]; T.t += dt; T.acc = Math.min(T.acc + dt, 0.1); let hit = null;
     while (T.acc >= PH && !hit) {
-      T.acc -= PH; if (T.rest) continue; T.v.y -= PG * 0.85 * PH; const d = T.v.length() * PH; pRay.origin.copy(T.p); pRay.direction.copy(T.v).normalize(); const h = collider.boundsTree.raycastFirst(pRay, THREE.DoubleSide);
+      T.acc -= PH; if (T.rest) continue; T.v.y -= PG * 0.85 * PH; const d = T.v.length() * PH; pRay.origin.copy(T.p); pRay.direction.copy(T.v).normalize(); const h = castWorld(pRay);
       if (T.k === 'molo' && T.mine) for (const m of monsters) if (m.alive() && !m.ghost && m.group.visible && m.hitCenter(_lt).distanceTo(T.p) < m.cfg.hitR * 0.9) { hit = T.p.clone(); break; }
       if (h && h.distance < d + 0.05) {
         const n = h.face.normal.clone(); if (n.dot(pRay.direction) > 0) n.negate(); T.p.copy(h.point).addScaledVector(n, 0.055); if (T.k === 'molo') { hit = T.p.clone(); break; }

@@ -106,7 +106,7 @@ const YHALL = {
   A: { style: 'rtx', floor: 'kit', name: 'GALERIE' }, B: { style: 'rg', floor: 'concrete_tx_2', name: 'TURBINENHAUS' }, D: { style: 'hr', floor: 'tiles_floor_3', name: 'PUMPENHAUS' },
   E: { style: 'hr', floor: 'tiles_floor_3', name: 'SCHLOSSEREI' }, F: { style: 'hs', floor: 'concrete_7', name: 'VERLADUNG' }, G: { style: 'rg', floor: 'concrete_tx_2', name: 'LAGER 9' }, K: { style: 'hs', floor: 'concrete_tx_2', name: 'DEPOT' },
 };
-const openLeaf = a => c => c.traverse(o => { const m = /piece_(\d)/.exec(o.name || ''); if (m && !o.isMesh || m && o.parent === c.children[0] || m) o.rotation.y = (m[1] === '1' ? -1 : 1) * a * DEG; });
+const noLeaf = c => c.traverse(o => { if (/piece_\d|garage_door_h[rm]_\d$|^door_/.test(o.name || '')) o.traverse(q => { q.visible = false; }); });
 const LOW = { hr: [['wall_hr_1', 34], ['wall_hr_15', 12], ['windows_hr_1', 14], ['window_hr_1', 10], ['doorway_hr_1', 6], ['garage_door_frame_hr_2', 11], ['wall_hr_1_hole_1', 2]], hs: [['wall_hs_1', 36], ['wall_hs_15', 12], ['windows_hs_1', 14], ['window_hs_1', 12], ['garage_door_frame_hs_2', 12]], rg: [['wall_rg_1', 40], ['wall_rg_15', 8], ['windows_rg_1', 14], ['window_rg_1', 12], ['doorway_rg_2_wide', 6], ['garage_door_frame_rg_2', 9]] };
 const pickW = l => { let k = R(0, l.reduce((s, a) => s + a[1], 0)); for (const a of l) if ((k -= a[1]) <= 0) return a[0]; return l[0][0]; };
 
@@ -144,11 +144,11 @@ function buildYard() {
     if (d) {
       if (d[0] === 'g') {
         if (d[1]) return; const o = 2, gx = along ? x + o : x, gz = along ? z : z + o, s = st === 'rtx' || st === 'rg' ? 'rg' : st;
-        kit('garage_door_frame_' + s + '_1', gx, 0, gz, rot, { fix: c0 => { openLeaf(100)(c0); c0.traverse(n => { if (n.name === 'garage_door_hr_1') n.visible = false, n.traverse(q => q.visible = false); }); } });
+        kit('garage_door_frame_' + s + '_1', gx, 0, gz, rot, { fix: noLeaf }); tuer(gx, 0, gz, along, 3.94, 3.7, s === 'hr' ? 'tor' : 'roll', { t: 0.23 });
         if (along) { boundary(gx - 4, gz - 0.2, gx - 2, gz + 0.2, 9); boundary(gx + 2, gz - 0.2, gx + 4, gz + 0.2, 9); } else { boundary(gx - 0.2, gz - 4, gx + 0.2, gz - 2, 9); boundary(gx - 0.2, gz + 2, gx + 0.2, gz + 4, 9); }
         for (const s1 of [1, -1]) { const L = kit('lamp_mx_2_on', gx + nx * 0.22 * s1, 4.6, gz + nz * 0.22 * s1, rot + (s1 < 0 ? 180 : 0), { collide: false }); if (s1 > 0 || R() < 0.5) lamp([gx + nx * 0.6 * s1, 4.4, gz + nz * 0.6 * s1], 0xffb850, s1 > 0 ? 13 : 7, 14, { glow: 1, flick: R() < 0.25 ? 0.4 : 0.03 }); }
       } else {
-        const low = st === 'rtx' ? 'doorway_rtx_1_wide' : st === 'hs' ? 'doorway_hs_1_wide' : 'doorway_hr_1_wide'; kit(low, x, 0, z, rot, { fix: openLeaf(105) }); kit('wall_' + st + '_1', x, 3, z, rot); box(-2, -0.86); box(0.86, 2);
+        const low = st === 'rtx' ? 'doorway_rtx_1_wide' : st === 'hs' ? 'doorway_hs_1_wide' : 'doorway_hr_1_wide'; kit(low, x, 0, z, rot, { fix: noLeaf }); tuer(x, 0, z, along, 1.6, 2.5, st === 'rtx' ? 'rtx' : 'halle', { t: 0.23 }); kit('wall_' + st + '_1', x, 3, z, rot); box(-2, -0.86); box(0.86, 2);
         kit('lamp_mx_1_b_on', x + nx * 0.21, 2.95, z + nz * 0.21, rot, { collide: false, s: 1.6 }); lamp([x + nx * 0.5, 2.75, z + nz * 0.5], 0xffc060, 7, 10, { glow: 0.7, flick: R() < 0.3 ? 0.45 : 0.03 });
       }
       return;

@@ -132,7 +132,7 @@ function fenceLine(x1, z1, x2, z2, o = {}) {
 }
 const forest = { spots: [], b: {} };
 // Schuppen mit offener Tür
-const shedOpen = (n, x, z, r) => place(n, onG(x, z), r).traverse(o => { if (/^door/.test(o.name)) { o.rotation.y += 1.5; o.traverse(m => m.userData.noCollide = true); } });
+const shedOpen = (n, x, z, r) => place(n, onG(x, z), r).traverse(o => { if (/^door/.test(o.name)) { o.visible = false; o.traverse(m => { m.visible = false; m.userData.noCollide = true; }); const s = Math.sin(r * DEG), k = Math.cos(r * DEG); tuer(x + 0.9 * s, onG(x, z)[1], z + 0.9 * k, Math.abs(k) > 0.5, 1, 2.1, 'schuppen', { t: 0.06 }); } });
 
 function buildForest() {
   const old = new Set(scene.children), keep = [];
@@ -149,6 +149,7 @@ function buildForest() {
   haus('f_h2', { x: -20, z: -250, y: 4, holz: 'a_rot', dach: 'metal_roof_tx_1', plans: [plan(4, 3, ['J', 0, 0, 1, 2], ['S', 2, 0, 3, 2])], rooms: { J: { st: 'holz', k: 'wohnkueche' }, S: { st: 'schlaf', k: 'schlafen' } }, open: [[0, 'h', 0, 0, 'd'], [0, 'v', 2, 1, 'd']] });
   // Häuser und Diner aus den Paketen
   W.cottage = place('h_cottage', [-20, 3.66, -264]); W.store = place('h_store', [12, 3.66, -264]); W.church = place('h_church', [-62, 6.66, -280]); W.diner = place('h_diner', [8, 2.48, -172]); slab(9.3, 2.375, -176, 23, 0.1, 23, 'tiles_floor_3', { tint: 0x707880 }); keep.push(W.diner);
+  for (const [hx, hy, hz, L] of [[-20, 3.66, -264, [['z', -0.05, -2.5], ['z', -0.05, 0.55], ['x', 0.85, -5.6], ['x', 1.75, -9.6], ['x', 1.85, 2.7]]], [12, 3.66, -264, [['x', -10.95, 1.2], ['z', -7.9, -4.7], ['x', -6.95, 1.2], ['x', -2, -6.8], ['z', 0.1, 3.3], ['x', 2, 1.2, 1], ['z', 4.1, 0.25]]], [-62, 6.66, -280, [['x', -0.05, -14.7], ['x', 4.95, -10.6], ['x', 0, 9.6]]], [8, 2.48, -172, [['z', -0.35, 4.2], ['x', 0.65, 3.15], ['x', -4.9, -6.45], ['x', 2.5, -6.45], ['z', 5.5, -9.7]]]]) for (const [k, u, v, sw] of L) tuer(hx + u, hy, hz + v, k === 'x', 'mess', 0, 'holz', { t: 0.14, sw });
   const step = (x, y, z, w, d) => slab(x, y, z, w, 0.12, d, 'concrete_7', { tint: 0x9a9284 }); step(6, 4, -257.9, 3, 1.2); step(10, 4, -271.5, 2, 1); step(-18.2, 4, -258.4, 2.4, 1.1); step(-18.2, 4, -274.4, 2.4, 1.1); step(-62, 7, -269.7, 3.4, 1.2); step(-62, 7, -295.4, 2.4, 1); for (const [x, y, z] of [[-21, 1, -65.5], [-21, 1, -78.5], [22, 3.2, -100.5], [85, 5, -98.5]]) step(x, y, z, 2, 1);
   // ---------- Straße: Asphalt mit Rissen, Mittellinie, Strommasten
   const far = (x, z, a, b, r) => Math.hypot(x - a, z - b) < r, brk = (x, z) => far(x, z, -41.5, -155, 5.6), road = ribbon(FROAD, 3.3, 'asphalt_hr_1', 0x9a948a, (x, z) => gridH(x, z) + 0.07, { rough: 0.25, gap: brk });
@@ -210,7 +211,7 @@ function buildForest() {
   W.churchLamp = lamp([-62, 2.6, -288.3], 0xffb060, 8, 14, { flick: 0.15, glow: 1 }); for (const [x, z] of [[-66.8, -274], [-57.2, -281]]) lamp([x, 1.7, z], 0xff9040, 4, 8, { flick: 0.4, glow: 0.5 }); for (const dx of [-0.9, 0.9]) lamp([-62 + dx, 1.25, -289], 0xffa040, 2.5, 6, { flick: 0.5, glow: 0.4 });
   W.churchBox = mount('wall_box_1', [-58.3, 1.45, -289.9], 0, { far: 2 }); W.churchBoxLamp = lamp([-58.3, 2.3, -289.6], 0xff3020, 4, 7, { glow: 0.8 }); lamp([-59, 2.6, -292.8], 0xffd49a, 4, 10, { flick: 0.12, glow: 0.6 }); baseY = 0; lantern(-59, -269); lantern(-64, -297);
   // ---------- Bunkervorplatz: Beton, Lüftung, Notlichter, Schaltkasten
-  buildPortal(Q); shedOpen('shed_ax_1', 27, -292.6, -120);
+  buildPortal(Q); shedOpen('shed_ax_1', 27, -292.6, -90);
   for (const m of Q.done(true)) { m.geometry.computeBoundingBox(); m.userData.cull = true; m.userData.bau = true; }
   bakeSince(old, keep); plantForest();
 }
